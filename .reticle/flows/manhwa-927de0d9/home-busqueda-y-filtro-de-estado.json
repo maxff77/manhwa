@@ -1,0 +1,144 @@
+{
+  "version": 2,
+  "name": "home-busqueda-y-filtro-de-estado",
+  "projectId": "manhwa-927de0d9",
+  "createdAt": 1795810803571,
+  "steps": [
+    {
+      "tool": "reticle_act_sequence",
+      "anchor": {
+        "kind": "role",
+        "role": "searchbox",
+        "name": "Buscar Series",
+        "within": [
+          "group"
+        ]
+      },
+      "steps": [
+        {
+          "tool": "reticle_act",
+          "anchor": {
+            "kind": "role",
+            "role": "searchbox",
+            "name": "Buscar Series",
+            "within": [
+              "group"
+            ]
+          },
+          "args": {
+            "value": "El Héroe Regresa"
+          },
+          "action": "fill",
+          "source": {
+            "file": "src/components/catalog-search.tsx",
+            "line": 37
+          }
+        },
+        {
+          "tool": "reticle_act",
+          "anchor": {
+            "kind": "role",
+            "role": "searchbox",
+            "name": "Buscar Series",
+            "within": [
+              "group"
+            ]
+          },
+          "args": {
+            "text": "Enter"
+          },
+          "action": "press",
+          "source": {
+            "file": "src/components/catalog-search.tsx",
+            "line": 37
+          },
+          "expect": {
+            "kind": "element",
+            "query": {
+              "role": "heading",
+              "name": "Resultados para «El Héroe Regresa»"
+            }
+          }
+        },
+        {
+          "tool": "reticle_act",
+          "anchor": {
+            "kind": "role",
+            "role": "button",
+            "name": "Todos Estado"
+          },
+          "args": {},
+          "action": "click",
+          "source": {
+            "file": "src/components/status-filter.tsx",
+            "line": 26
+          },
+          "expect": {
+            "kind": "element",
+            "query": {
+              "role": "option",
+              "name": "Completada"
+            }
+          }
+        },
+        {
+          "tool": "reticle_act",
+          "anchor": {
+            "kind": "role",
+            "role": "option",
+            "name": "Completada",
+            "within": [
+              "listbox",
+              "dialog"
+            ]
+          },
+          "args": {},
+          "action": "click",
+          "source": {
+            "file": "src/app/layout.tsx",
+            "line": 25
+          },
+          "expect": {
+            "kind": "allOf",
+            "predicates": [
+              {
+                "kind": "route",
+                "pathname": "/"
+              },
+              {
+                "kind": "text",
+                "contains": "Completada"
+              },
+              {
+                "kind": "not",
+                "predicate": {
+                  "kind": "element",
+                  "query": {
+                    "role": "heading",
+                    "name": "Últimos capítulos"
+                  }
+                }
+              }
+            ]
+          }
+        }
+      ],
+      "source": {
+        "file": "src/components/catalog-search.tsx",
+        "line": 37
+      }
+    }
+  ],
+  "startPath": "/",
+  "intent": "A visitor searches the Catalog by title and then filters by status. The home keeps the search, applies the status filter, and shows only Series that satisfy both criteria.",
+  "requires": [
+    {
+      "kind": "route",
+      "pathname": "/"
+    }
+  ],
+  "author": {
+    "agent": "claude-code"
+  },
+  "intentId": "flow:home-busqueda-y-filtro-de-estado"
+}

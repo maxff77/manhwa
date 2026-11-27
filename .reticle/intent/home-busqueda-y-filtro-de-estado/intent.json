@@ -1,0 +1,18 @@
+{
+  "intents": {
+    "flow:home-busqueda-y-filtro-de-estado": {
+      "declaredAt": 1795810803572,
+      "id": "flow:home-busqueda-y-filtro-de-estado",
+      "state": "declared",
+      "statement": "A visitor searches the Catalog by title and then filters by status. The home keeps the search, applies the status filter, and shows only Series that satisfy both criteria.",
+      "status": "proposed",
+      "subject": "home-busqueda-y-filtro-de-estado",
+      "surface": {
+        "flow": "home-busqueda-y-filtro-de-estado"
+      },
+      "updatedAt": 1795810803582
+    }
+  },
+  "subject": "home-busqueda-y-filtro-de-estado",
+  "version": 1
+}

@@ -67,6 +67,12 @@
       "subject": "home-busqueda-por-titulo"
     },
     {
+      "id": "flow:home-busqueda-y-filtro-de-estado",
+      "statement": "A visitor searches the Catalog by title and then filters by status. The…",
+      "status": "proposed",
+      "subject": "home-busqueda-y-filtro-de-estado"
+    },
+    {
       "id": "flow:home-filtro-generos",
       "statement": "A visitor marks one or more genres on the home. The home shows only Ser…",
       "status": "proposed",

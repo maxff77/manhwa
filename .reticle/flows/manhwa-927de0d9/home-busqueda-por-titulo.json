@@ -50,7 +50,11 @@
             ]
           }
         }
-      ]
+      ],
+      "source": {
+        "file": "src/components/catalog-search.tsx",
+        "line": 37
+      }
     }
   ],
   "startPath": "/",
