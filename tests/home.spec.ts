@@ -86,8 +86,45 @@ test("marcar géneros filtra el Catálogo y la URL guarda la selección", async 
   // Sin resultados, el aviso cuelga del h2 de la sección.
   await page.goto("/?genre=Inexistente");
   await expect(
-    page.getByRole("heading", { level: 3, name: "Ninguna Serie con ese género" }),
+    page.getByRole("heading", { level: 3, name: "Ninguna Serie con esos filtros" }),
   ).toBeVisible();
+});
+
+test("el buscador encuentra una Serie por título y la URL guarda q", async ({ page }) => {
+  await seedSeries();
+  await seedSeries({ slug: "beta", title: "Beta", titleNormalized: "beta" });
+
+  await page.goto("/");
+  const search = page.getByRole("searchbox", { name: "Buscar Series" });
+  await search.fill("ACADEMIA");
+  await search.press("Enter");
+
+  await expect(page).toHaveURL("/?q=ACADEMIA");
+  await expect(page.getByRole("link", { name: /Academia de la Ascensión/ })).toBeVisible();
+  await expect(page.getByRole("link", { name: /Beta/ })).toHaveCount(0);
+});
+
+test("el filtro de estado combina con la búsqueda y cambiar un criterio descarta el cursor", async ({ page }) => {
+  await seedSeries();
+  await seedSeries({
+    slug: "academia-completa",
+    title: "Academia Completa",
+    titleNormalized: "academia completa",
+    status: "COMPLETED",
+  });
+
+  await page.goto("/?q=academia");
+  await page.getByRole("button", { name: "Estado" }).click();
+  await page.getByRole("option", { name: "Completada" }).click();
+  await page.keyboard.press("Escape");
+
+  await expect(page).toHaveURL(/status=completed/);
+  await expect(page).toHaveURL(/q=academia/);
+  await expect(page.getByRole("link", { name: /Academia Completa/ })).toBeVisible();
+  await expect(page.getByRole("link", { name: /Academia de la Ascensión/ })).toHaveCount(0);
+
+  // Cambiar cualquier criterio descarta el cursor: la URL nunca lo arrastra.
+  await expect(page).not.toHaveURL(/cursor=/);
 });
 
 test("el tema sigue al sistema y aplica los tokens de HeroUI", async ({ page }) => {

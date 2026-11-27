@@ -1,0 +1,55 @@
+"use client";
+
+import { Label, SearchField } from "@heroui/react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { useEffect, useState, useTransition } from "react";
+
+/**
+ * Buscador del Catálogo: la consulta vive en la URL (`/?q=...`), así que se
+ * comparte y sobrevive a recargar. Conserva los filtros activos y descarta el
+ * cursor: cambiar cualquier criterio invalida la paginación (catalog.md).
+ */
+export function CatalogSearch() {
+  const router = useRouter();
+  const params = useSearchParams();
+  const q = params.get("q") ?? "";
+  const [, startTransition] = useTransition();
+  // Estado local de escritura: el valor viaja a la URL al enviar (Enter o limpiar),
+  // no en cada tecla. Se sincroniza con la URL cuando esta cambia (atrás/adelante).
+  const [value, setValue] = useState(q);
+  useEffect(() => setValue(q), [q]);
+
+  function submit(next: string) {
+    setValue(next);
+    startTransition(() => {
+      const query = new URLSearchParams(params.toString());
+      query.delete("cursor");
+      if (next.trim()) query.set("q", next);
+      else query.delete("q");
+      // sort no aplica en modo búsqueda (search.md): fuera al buscar.
+      if (next.trim()) query.delete("sort");
+      const qs = query.toString();
+      router.push(qs ? `/?${qs}` : "/", { scroll: false });
+    });
+  }
+
+  return (
+    <div className="px-4 sm:px-6">
+      <SearchField
+        fullWidth
+        aria-label="Buscar Series"
+        value={value}
+        onChange={setValue}
+        onSubmit={submit}
+        onClear={() => submit("")}
+      >
+        <Label className="sr-only">Buscar Series</Label>
+        <SearchField.Group>
+          <SearchField.SearchIcon />
+          <SearchField.Input placeholder="Buscar Series…" />
+          <SearchField.ClearButton />
+        </SearchField.Group>
+      </SearchField>
+    </div>
+  );
+}

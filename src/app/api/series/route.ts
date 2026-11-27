@@ -14,6 +14,12 @@ export async function GET(request: Request) {
     return NextResponse.json({ error: "limit fuera de 1..50" }, { status: 400 });
   }
 
+  // search.md: máximo 100 caracteres; los términos sobrantes (más de 8) se ignoran.
+  const rawQ = params.get("q") ?? "";
+  if (rawQ.length > 100) {
+    return NextResponse.json({ error: "q supera los 100 caracteres" }, { status: 400 });
+  }
+
   // ponytail: cursor = offset + huella de los valores normalizados; keyset si la deriva molesta.
   // La huella ignora el orden y los duplicados de los parámetros repetidos (catalog.md).
   const normalizedParams = new URLSearchParams();
@@ -60,6 +66,86 @@ export async function GET(request: Request) {
   const sort = rawSort ?? "title";
   if (sort !== "title" && sort !== "latest") {
     return NextResponse.json({ error: "sort desconocido" }, { status: 400 });
+  }
+
+  // Modo búsqueda (search.md): todos los términos deben coincidir, cada uno como
+  // substring de titleNormalized o originalTitleNormalized. Sin unaccent ni pg_trgm:
+  // el escaneo de ~890 filas es de microsegundos.
+  if (terms.length > 0) {
+    const query = normalizeTitle(params.get("q") ?? "");
+    const escape = (term: string) => term.replace(/[\\%_]/g, (ch) => `\\${ch}`);
+    const where: string[] = [];
+    const values: unknown[] = [];
+    for (const term of terms.slice(0, 8)) {
+      values.push(`%${escape(term)}%`);
+      where.push(
+        `(s."titleNormalized" LIKE $${values.length} OR s."originalTitleNormalized" LIKE $${values.length})`,
+      );
+    }
+    if (genres.length > 0) {
+      values.push(genres);
+      where.push(`s."genres" && $${values.length}::text[]`);
+    }
+    if (statuses.length > 0) {
+      values.push(statuses);
+      where.push(`s."status"::text = ANY($${values.length}::text[])`);
+    }
+    values.push(query, `${escape(query)}%`, limit + 1, offset);
+    const qIndex = values.length - 3;
+    const prefixIndex = values.length - 2;
+    const rows = await prisma.$queryRawUnsafe<
+      Array<{
+        id: string;
+        slug: string;
+        title: string;
+        coverUrl: string | null;
+        status: string;
+        type: string;
+        latestNumber: number | null;
+        latestPublishedAt: Date | null;
+      }>
+    >(
+      `SELECT s."id", s."slug", s."title", s."coverSourceUrl" AS "coverUrl",
+              s."status"::text AS "status", s."type"::text AS "type",
+              c."number" AS "latestNumber", c."publishedAt" AS "latestPublishedAt"
+       FROM "series" s
+       LEFT JOIN LATERAL (
+         SELECT ch."number", ch."publishedAt" FROM "chapters" ch
+         WHERE ch."seriesId" = s."id"
+         ORDER BY ch."publishedAt" DESC NULLS LAST, ch."number" DESC
+         LIMIT 1
+       ) c ON true
+       WHERE ${where.join(" AND ")}
+       ORDER BY
+         CASE WHEN s."titleNormalized" = $${qIndex}
+                OR s."originalTitleNormalized" = $${qIndex} THEN 0
+              WHEN s."titleNormalized" LIKE $${prefixIndex}
+                OR s."originalTitleNormalized" LIKE $${prefixIndex} THEN 1
+              ELSE 2 END,
+         s."titleNormalized" ASC, s."id" ASC
+       LIMIT $${values.length - 1} OFFSET $${values.length}`,
+      ...values,
+    );
+
+    const hasMoreSearch = rows.length > limit;
+    const pageSearch = hasMoreSearch ? rows.slice(0, limit) : rows;
+    return NextResponse.json({
+      items: pageSearch.map((row) => ({
+        id: row.id,
+        slug: row.slug,
+        title: row.title,
+        coverUrl: row.coverUrl,
+        status: row.status,
+        type: row.type,
+        latestChapter:
+          row.latestNumber === null
+            ? null
+            : { number: row.latestNumber, publishedAt: row.latestPublishedAt },
+      })),
+      nextCursor: hasMoreSearch
+        ? Buffer.from(`${offset + limit}|${fingerprint}`, "utf8").toString("base64url")
+        : null,
+    });
   }
 
   // ponytail: MAX(publishedAt) por Serie vía SQL crudo; Prisma no ordena por agregado.

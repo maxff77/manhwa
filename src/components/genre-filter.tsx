@@ -1,7 +1,7 @@
 "use client";
 
 import { Label, ScrollShadow, Tag, TagGroup } from "@heroui/react";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useOptimistic, useTransition } from "react";
 
 import { PagerButton, useScrollPager } from "@/components/rail";
@@ -34,6 +34,7 @@ export function GenreFilter({
   selected: string[];
 }) {
   const router = useRouter();
+  const params = useSearchParams();
   const [, startTransition] = useTransition();
   // La marca cambia al tocar; la página llega cuando el servidor responde.
   const [current, setCurrent] = useOptimistic(selected);
@@ -62,8 +63,14 @@ export function GenreFilter({
           const next = genres.map((genre) => genre.id).filter((id) => keys.has(id));
           startTransition(() => {
             setCurrent(next);
-            const query = new URLSearchParams(next.map((id) => ["genre", id]));
-            router.push(next.length > 0 ? `/?${query}` : "/", { scroll: false });
+            // Conserva la Búsqueda y el resto de filtros; descarta el cursor:
+            // cambiar un criterio invalida la paginación (catalog.md).
+            const query = new URLSearchParams(params.toString());
+            query.delete("cursor");
+            query.delete("genre");
+            for (const id of next) query.append("genre", id);
+            const qs = query.toString();
+            router.push(qs ? `/?${qs}` : "/", { scroll: false });
           });
         }}
       >

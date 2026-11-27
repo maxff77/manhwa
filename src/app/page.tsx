@@ -2,12 +2,15 @@ import { Card, Chip } from "@heroui/react";
 import { linkVariants } from "@heroui/styles";
 import NextLink from "next/link";
 
+import { CatalogSearch } from "@/components/catalog-search";
 import { GenreFilter } from "@/components/genre-filter";
 import { Rail } from "@/components/rail";
+import { StatusFilter } from "@/components/status-filter";
 import { SiteHeader } from "@/components/site-header";
 import { Prisma } from "@/generated/prisma/client";
 import { prisma } from "@/lib/db";
 import { STATUS_LABEL, chapterNumber, genreLabel, timeAgo } from "@/lib/format";
+import { normalizeTitle } from "@/lib/normalize";
 
 // Render por petición: sin esto Next prerenderiza la home en el build con la
 // base del build (.env) y sirve ese HTML aunque el runtime apunte a otra base
@@ -29,7 +32,11 @@ const RAIL_GENRES = 3;
 const FILTER_LIMIT = 50;
 
 /** Series ordenadas por su último Capítulo; `where` filtra sobre `s`. */
-function loadSeries(where: Prisma.Sql, limit: number): Promise<SeriesRow[]> {
+function loadSeries(
+  where: Prisma.Sql,
+  limit: number,
+  orderBy: Prisma.Sql = Prisma.sql`c."publishedAt" DESC NULLS LAST, s."titleNormalized" ASC, s."id" ASC`,
+): Promise<SeriesRow[]> {
   // ponytail: el Capítulo más reciente por Serie vía LATERAL; Prisma no ordena por agregado.
   return prisma.$queryRaw<SeriesRow[]>`
     SELECT s."slug", s."title", s."coverSourceUrl" AS "coverUrl", s."status"::text AS "status",
@@ -42,7 +49,7 @@ function loadSeries(where: Prisma.Sql, limit: number): Promise<SeriesRow[]> {
       LIMIT 1
     ) c ON true
     ${where}
-    ORDER BY c."publishedAt" DESC NULLS LAST, s."titleNormalized" ASC, s."id" ASC
+    ORDER BY ${orderBy}
     LIMIT ${limit}
   `;
 }
@@ -108,13 +115,25 @@ async function loadGenres(): Promise<string[]> {
   return rows.map((row) => row.genre);
 }
 
+const ALLOWED_STATUSES = ["ongoing", "completed", "hiatus", "cancelled"] as const;
+
 export default async function HomePage({
   searchParams,
 }: {
-  searchParams: Promise<{ genre?: string | string[] }>;
+  searchParams: Promise<{
+    q?: string | string[];
+    genre?: string | string[];
+    status?: string | string[];
+  }>;
 }) {
   const params = await searchParams;
   const selected = [...new Set([params.genre ?? []].flat().filter(Boolean))];
+  const q = ([params.q ?? []].flat()[0] ?? "").slice(0, 100);
+  const terms = normalizeTitle(q).split(" ").filter(Boolean).slice(0, 8);
+  const statuses = [...new Set([params.status ?? []].flat())].filter((value): value is string =>
+    (ALLOWED_STATUSES as readonly string[]).includes(value),
+  );
+  const filtering = terms.length > 0 || selected.length > 0 || statuses.length > 0;
   const [genres, stats] = await Promise.all([loadGenres(), catalogStats()]);
 
   let content: React.ReactNode;
@@ -125,14 +144,49 @@ export default async function HomePage({
         <EmptyCard title="El Catálogo está vacío" description="Vuelve pronto para descubrir Series." />
       </div>
     );
-  } else if (selected.length > 0) {
-    const where = Prisma.sql`WHERE s."genres" && ${selected}::text[]`;
+  } else if (filtering) {
+    // Mismas reglas que GET /api/series (search.md + catalog.md): todos los
+    // términos como substring, OR dentro del filtro y AND entre filtros.
+    const conditions: Prisma.Sql[] = [];
+    for (const term of terms) {
+      const pattern = `%${term.replace(/[\\%_]/g, (ch) => `\\${ch}`)}%`;
+      conditions.push(
+        Prisma.sql`(s."titleNormalized" LIKE ${pattern} OR s."originalTitleNormalized" LIKE ${pattern})`,
+      );
+    }
+    if (selected.length > 0) conditions.push(Prisma.sql`s."genres" && ${selected}::text[]`);
+    if (statuses.length > 0) {
+      const upper = statuses.map((value) => value.toUpperCase());
+      conditions.push(Prisma.sql`s."status"::text = ANY(${upper}::text[])`);
+    }
+    const where = Prisma.sql`WHERE ${Prisma.join(conditions, " AND ")}`;
+    // search.md §Orden: en modo búsqueda manda la relevancia (exacto > prefijo > resto);
+    // sin términos, el catálogo ordena por último Capítulo. El prefijo escapa % _ \ igual que los términos.
+    const normalizedQ = normalizeTitle(q);
+    const prefix = `${normalizedQ.replace(/[\\%_]/g, (ch) => `\\${ch}`)}%`;
+    const orderBy =
+      terms.length > 0
+        ? Prisma.sql`CASE WHEN s."titleNormalized" = ${normalizedQ}
+                              OR s."originalTitleNormalized" = ${normalizedQ} THEN 0
+                         WHEN s."titleNormalized" LIKE ${prefix}
+                              OR s."originalTitleNormalized" LIKE ${prefix} THEN 1
+                         ELSE 2 END,
+                     s."titleNormalized" ASC, s."id" ASC`
+        : undefined;
     const [items, [{ count }]] = await Promise.all([
-      loadSeries(where, FILTER_LIMIT),
+      loadSeries(where, FILTER_LIMIT, orderBy),
       prisma.$queryRaw<[{ count: bigint }]>`SELECT count(*) FROM "series" s ${where}`,
     ]);
-    content = <Results selected={selected} items={items} total={Number(count)} />;
-    status = `${seriesCount(Number(count))} de ${anyOf.format(selected.map(genreLabel))}`;
+    content = (
+      <Results
+        selected={selected}
+        q={terms.length > 0 ? q : ""}
+        statuses={statuses}
+        items={items}
+        total={Number(count)}
+      />
+    );
+    status = `${seriesCount(Number(count))}${describeCriteria(q, selected, statuses)}`;
   } else {
     if (
       !shelvesCache ||
@@ -163,12 +217,14 @@ export default async function HomePage({
               <p className="text-sm text-muted tabular-nums">{seriesCount(stats.total)}</p>
             ) : null}
           </div>
+          <CatalogSearch />
           {genres.length > 0 ? (
             <GenreFilter
               genres={genres.map((genre) => ({ id: genre, label: genreLabel(genre) }))}
               selected={selected}
             />
           ) : null}
+          <StatusFilter selected={statuses} />
           {/* Anuncia el resultado al filtrar (WCAG 4.1.3). Vive aquí, fuera del contenido
               que cambia: una región viva recién montada no se anuncia de forma fiable. */}
           <p role="status" className="sr-only">
@@ -213,22 +269,50 @@ function ShelvesView({ shelves }: { shelves: Shelves }) {
 const anyOf = new Intl.ListFormat("es", { type: "disjunction" });
 const link = linkVariants();
 
+const STATUS_FILTER_LABEL: Record<string, string> = {
+  ongoing: "En emisión",
+  completed: "Completada",
+  hiatus: "En pausa",
+  cancelled: "Cancelada",
+};
+
+/** « de Acción o Romance», « que coinciden con «academia»»: el criterio en palabras. */
+function describeCriteria(q: string, genres: string[], statuses: string[]): string {
+  const parts: string[] = [];
+  if (q.trim()) parts.push(`que coinciden con «${q.trim()}»`);
+  if (genres.length > 0) parts.push(`de ${anyOf.format(genres.map(genreLabel))}`);
+  if (statuses.length > 0) {
+    parts.push(anyOf.format(statuses.map((value) => STATUS_FILTER_LABEL[value] ?? value)));
+  }
+  return parts.length > 0 ? ` ${parts.join(", ")}` : "";
+}
+
 function Results({
   selected,
+  q,
+  statuses,
   items,
   total,
 }: {
   selected: string[];
+  q: string;
+  statuses: string[];
   items: SeriesRow[];
   total: number;
 }) {
   const now = Date.now();
+  const heading =
+    q.trim()
+      ? `Resultados para «${q.trim()}»`
+      : selected.length > 0
+        ? anyOf.format(selected.map(genreLabel))
+        : anyOf.format(statuses.map((value) => STATUS_FILTER_LABEL[value] ?? value));
   return (
     <section aria-labelledby="results-title" className="flex flex-col gap-5 px-4 sm:px-6">
       <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
         <div className="flex flex-col gap-1">
           <h2 id="results-title" className="text-xl font-semibold tracking-tight text-balance">
-            {anyOf.format(selected.map(genreLabel))}
+            {heading}
           </h2>
           <p className="text-sm text-muted tabular-nums">
             {seriesCount(total)}
@@ -243,8 +327,12 @@ function Results({
       {items.length === 0 ? (
         <EmptyCard
           level={3}
-          title="Ninguna Serie con ese género"
-          description="Prueba con otro género o quita los filtros."
+          title={q.trim() ? "Ninguna Serie coincide" : "Ninguna Serie con esos filtros"}
+          description={
+            q.trim()
+              ? "Prueba con otras palabras o quita los filtros."
+              : "Prueba con otros filtros o quítalos."
+          }
         />
       ) : (
         <ul className="grid grid-cols-2 gap-x-3 gap-y-6 sm:grid-cols-3 sm:gap-x-4 md:grid-cols-4 lg:grid-cols-6">
@@ -289,7 +377,7 @@ function SeriesItem({ serie, now, eager = false }: { serie: SeriesRow; now: numb
       href={`/series/${serie.slug}`}
       className="group flex flex-col gap-2 rounded-lg text-foreground no-underline outline-none focus-visible:status-focused"
     >
-      <div className="relative aspect-[2/3] overflow-hidden rounded-lg bg-surface-tertiary">
+      <div className="relative aspect-2/3 overflow-hidden rounded-lg bg-surface-tertiary">
         {serie.coverUrl ? (
           <img
             alt=""

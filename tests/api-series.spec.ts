@@ -173,6 +173,135 @@ test("GET /api/series rechaza un cursor emitido con otros filtros u orden", asyn
   }
 });
 
+test("GET /api/series busca por título sin importar mayúsculas ni tildes", async ({ request }) => {
+  await seedSeries();
+  await seedSeries({ slug: "beta", title: "Beta", titleNormalized: "beta" });
+
+  const upper = await request.get("/api/series?q=ACADEMIA");
+  expect(upper.status()).toBe(200);
+  const accented = await request.get("/api/series?q=acad%C3%A9mia");
+  expect(accented.status()).toBe(200);
+
+  const expected = ["Academia de la Ascensión"];
+  expect((await upper.json()).items.map((s: { title: string }) => s.title)).toEqual(expected);
+  expect((await accented.json()).items.map((s: { title: string }) => s.title)).toEqual(expected);
+});
+
+test("GET /api/series exige todos los términos y escapa % _ y \\ en la búsqueda", async ({ request }) => {
+  await seedSeries();
+  await seedSeries({ slug: "beta", title: "Beta", titleNormalized: "beta" });
+  await seedSeries({
+    slug: "cien-por-ciento",
+    title: "100% Amor",
+    titleNormalized: "100% amor",
+  });
+
+  // Términos separados, cualquier orden, sobre el mismo título.
+  const both = await request.get("/api/series?q=ascension%20academia");
+  expect(both.status()).toBe(200);
+  expect((await both.json()).items.map((s: { title: string }) => s.title)).toEqual([
+    "Academia de la Ascensión",
+  ]);
+
+  // Un término que no aparece descarta la Serie aunque el otro coincida.
+  const missing = await request.get("/api/series?q=academia%20inexistente");
+  expect(missing.status()).toBe(200);
+  expect(await missing.json()).toEqual({ items: [], nextCursor: null });
+
+  // El wildcard se escapa: «100%» no devuelve todo el Catálogo.
+  const literal = await request.get("/api/series?q=100%25");
+  expect(literal.status()).toBe(200);
+  expect((await literal.json()).items.map((s: { title: string }) => s.title)).toEqual(["100% Amor"]);
+});
+
+test("GET /api/series busca también por originalTitleNormalized, término a término", async ({ request }) => {
+  await seedSeries({
+    slug: "rezero",
+    title: "Re:Zero",
+    titleNormalized: "re:zero",
+    originalTitle: "Re:Zero kara Hajimeru Isekai Seikatsu",
+    originalTitleNormalized: "re:zero kara hajimeru isekai seikatsu",
+  });
+  await seedSeries();
+
+  // «isekai» solo está en el título original; «ascension» solo en el traducido.
+  const response = await request.get("/api/series?q=isekai%20seikatsu");
+  expect(response.status()).toBe(200);
+  expect((await response.json()).items.map((s: { title: string }) => s.title)).toEqual(["Re:Zero"]);
+});
+
+test("GET /api/series pone coincidencias exactas y de prefijo antes que las internas", async ({ request }) => {
+  await seedSeries({ slug: "zeta-sol", title: "Sol Interior", titleNormalized: "sol interior" });
+  await seedSeries({ slug: "sol-y-luna", title: "Sol y Luna", titleNormalized: "sol y luna" });
+  await seedSeries({ slug: "sol", title: "Sol", titleNormalized: "sol" });
+
+  const response = await request.get("/api/series?q=sol");
+  expect(response.status()).toBe(200);
+  expect((await response.json()).items.map((s: { title: string }) => s.title)).toEqual([
+    "Sol",
+    "Sol Interior",
+    "Sol y Luna",
+  ]);
+});
+
+test("GET /api/series pagina la búsqueda con cursor y rechaza el de otra consulta", async ({ request }) => {
+  await seedSeries();
+  await seedSeries({ slug: "academia-2", title: "Academia Dos", titleNormalized: "academia dos" });
+  await seedSeries({ slug: "academia-3", title: "Academia Tres", titleNormalized: "academia tres" });
+
+  const first = await request.get("/api/series?q=academia&limit=2");
+  expect(first.status()).toBe(200);
+  const page1 = await first.json();
+  expect(page1.items).toHaveLength(2);
+  expect(typeof page1.nextCursor).toBe("string");
+
+  const second = await request.get(
+    `/api/series?q=academia&limit=2&cursor=${encodeURIComponent(page1.nextCursor)}`,
+  );
+  expect(second.status()).toBe(200);
+  const page2 = await second.json();
+  expect(page2.items).toHaveLength(1);
+  expect(page2.nextCursor).toBeNull();
+  const ids = [...page1.items, ...page2.items].map((s: { id: string }) => s.id);
+  expect(new Set(ids).size).toBe(3);
+
+  const foreign = await request.get(
+    `/api/series?q=otra&limit=2&cursor=${encodeURIComponent(page1.nextCursor)}`,
+  );
+  expect(foreign.status()).toBe(400);
+});
+
+test("GET /api/series aplica filtros junto a q y valida la longitud de q", async ({ request }) => {
+  await seedSeries();
+  await seedSeries({
+    slug: "academia-completa",
+    title: "Academia Completa",
+    titleNormalized: "academia completa",
+    status: "COMPLETED",
+    genres: ["Romance"],
+  });
+
+  const filtered = await request.get("/api/series?q=academia&status=completed&genre=Romance");
+  expect(filtered.status()).toBe(200);
+  expect((await filtered.json()).items.map((s: { title: string }) => s.title)).toEqual([
+    "Academia Completa",
+  ]);
+
+  const tooLong = await request.get(`/api/series?q=${"a".repeat(101)}`);
+  expect(tooLong.status()).toBe(400);
+  expect(await tooLong.json()).toHaveProperty("error");
+});
+
+test("GET /api/series ignora los términos sobrantes a partir del octavo", async ({ request }) => {
+  await seedSeries();
+
+  const eight = "uno dos tres cuatro cinco seis siete academia";
+  const response = await request.get(`/api/series?q=${encodeURIComponent(eight)}%20inexistente`);
+  expect(response.status()).toBe(200);
+  // El noveno término se ignora; los ocho primeros deben coincidir todos.
+  expect(await response.json()).toEqual({ items: [], nextCursor: null });
+});
+
 test("GET /api/series acepta los mismos filtros repetidos en otro orden o duplicados", async ({ request }) => {
   await seedSeries();
   await seedSeries({ slug: "beta", title: "Beta", titleNormalized: "beta" });
