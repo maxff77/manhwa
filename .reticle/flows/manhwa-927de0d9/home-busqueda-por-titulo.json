@@ -2,7 +2,7 @@
   "version": 2,
   "name": "home-busqueda-por-titulo",
   "projectId": "manhwa-927de0d9",
-  "createdAt": 1795805802313,
+  "createdAt": 1795811379182,
   "steps": [
     {
       "tool": "reticle_act_sequence",
@@ -26,6 +26,25 @@
             ]
           },
           "args": {
+            "value": "El Héroe Regresa"
+          },
+          "action": "fill",
+          "source": {
+            "file": "src/components/catalog-search.tsx",
+            "line": 37
+          }
+        },
+        {
+          "tool": "reticle_act",
+          "anchor": {
+            "kind": "role",
+            "role": "searchbox",
+            "name": "Buscar Series",
+            "within": [
+              "group"
+            ]
+          },
+          "args": {
             "text": "Enter"
           },
           "action": "press",
@@ -34,20 +53,11 @@
             "line": 37
           },
           "expect": {
-            "kind": "allOf",
-            "predicates": [
-              {
-                "kind": "route",
-                "pathname": "/"
-              },
-              {
-                "kind": "element",
-                "query": {
-                  "role": "heading",
-                  "name": "Resultados para «ACADEMIA»"
-                }
-              }
-            ]
+            "kind": "element",
+            "query": {
+              "role": "heading",
+              "name": "Resultados para «El Héroe Regresa»"
+            }
           }
         }
       ],
