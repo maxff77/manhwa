@@ -7,6 +7,12 @@
       "subject": "drive-a-visitor-opens-a-serie-from-the-h"
     },
     {
+      "id": "flow:drive-el-bot-n-de-tema-cambia-la-app-al-modo-claro-del",
+      "statement": "El botón de tema cambia la app al modo claro del theme monocromo.",
+      "status": "proposed",
+      "subject": "drive-el-bot-n-de-tema-cambia-la-app-al"
+    },
+    {
       "id": "flow:drive-el-bot-n-de-tema-cambia-la-app-al-modo-oscuro-de",
       "statement": "El botón de tema cambia la app al modo oscuro del theme monocromo.",
       "status": "proposed",
@@ -53,6 +59,12 @@
       "statement": "The reader offers a Chapter list. Opening it shows every Chapter of the…",
       "status": "proposed",
       "subject": "drive-the-reader-offers-a-chapter-list-o"
+    },
+    {
+      "id": "flow:home-busqueda-por-titulo",
+      "statement": "A visitor types a title in the Catalog search box and presses Enter. Th…",
+      "status": "proposed",
+      "subject": "home-busqueda-por-titulo"
     },
     {
       "id": "flow:home-filtro-generos",
@@ -121,9 +133,15 @@
       "subject": "series"
     },
     {
+      "id": "inline:el-bot-n-de-tema-cambia-la-app-al-modo-claro-del-0f10eb37",
+      "statement": "El botón de tema cambia la app al modo claro del theme monocromo.",
+      "status": "proved",
+      "subject": "unsorted"
+    },
+    {
       "id": "inline:el-bot-n-de-tema-cambia-la-app-al-modo-oscuro-de-24b68ba8",
       "statement": "El botón de tema cambia la app al modo oscuro del theme monocromo.",
-      "status": "proved",
+      "status": "agreed",
       "subject": "unsorted"
     },
     {
@@ -153,6 +171,12 @@
     {
       "id": "inline:the-reader-offers-a-chapter-list-opening-it-show-af677c24",
       "statement": "The reader offers a Chapter list. Opening it shows every Chapter of the…",
+      "status": "proposed",
+      "subject": "unsorted"
+    },
+    {
+      "id": "inline:ticket-25-b-squeda-y-filtros-del-cat-logo-el-vis-6e66ba45",
+      "statement": "ticket #25 — Búsqueda y filtros del Catálogo: el visitante busca por tí…",
       "status": "proposed",
       "subject": "unsorted"
     }

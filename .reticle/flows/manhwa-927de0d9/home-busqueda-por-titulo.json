@@ -1,0 +1,68 @@
+{
+  "version": 2,
+  "name": "home-busqueda-por-titulo",
+  "projectId": "manhwa-927de0d9",
+  "createdAt": 1795805802313,
+  "steps": [
+    {
+      "tool": "reticle_act_sequence",
+      "anchor": {
+        "kind": "role",
+        "role": "searchbox",
+        "name": "Buscar Series",
+        "within": [
+          "group"
+        ]
+      },
+      "steps": [
+        {
+          "tool": "reticle_act",
+          "anchor": {
+            "kind": "role",
+            "role": "searchbox",
+            "name": "Buscar Series",
+            "within": [
+              "group"
+            ]
+          },
+          "args": {
+            "text": "Enter"
+          },
+          "action": "press",
+          "source": {
+            "file": "src/components/catalog-search.tsx",
+            "line": 37
+          },
+          "expect": {
+            "kind": "allOf",
+            "predicates": [
+              {
+                "kind": "route",
+                "pathname": "/"
+              },
+              {
+                "kind": "element",
+                "query": {
+                  "role": "heading",
+                  "name": "Resultados para «ACADEMIA»"
+                }
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ],
+  "startPath": "/",
+  "intent": "A visitor types a title in the Catalog search box and presses Enter. The home shows only the Series whose title matches, under a heading that names the query.",
+  "requires": [
+    {
+      "kind": "route",
+      "pathname": "/"
+    }
+  ],
+  "author": {
+    "agent": "claude-code"
+  },
+  "intentId": "flow:home-busqueda-por-titulo"
+}

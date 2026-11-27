@@ -1,0 +1,18 @@
+{
+  "intents": {
+    "flow:home-busqueda-por-titulo": {
+      "declaredAt": 1795805802313,
+      "id": "flow:home-busqueda-por-titulo",
+      "state": "declared",
+      "statement": "A visitor types a title in the Catalog search box and presses Enter. The home shows only the Series whose title matches, under a heading that names the query.",
+      "status": "proposed",
+      "subject": "home-busqueda-por-titulo",
+      "surface": {
+        "flow": "home-busqueda-por-titulo"
+      },
+      "updatedAt": 1795805802318
+    }
+  },
+  "subject": "home-busqueda-por-titulo",
+  "version": 1
+}

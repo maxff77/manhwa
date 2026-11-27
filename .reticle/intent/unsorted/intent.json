@@ -1,5 +1,32 @@
 {
   "intents": {
+    "inline:el-bot-n-de-tema-cambia-la-app-al-modo-claro-del-0f10eb37": {
+      "binding": {
+        "kind": "element",
+        "query": {
+          "name": "Usar tema oscuro",
+          "role": "button"
+        }
+      },
+      "declaredAt": 1795805539660,
+      "id": "inline:el-bot-n-de-tema-cambia-la-app-al-modo-claro-del-0f10eb37",
+      "provenBy": {
+        "at": 1795805540240,
+        "grade": "presence",
+        "runId": "drive-1424b0e7f904b785",
+        "verdictId": "reticle_act_and_wait:1795805540240"
+      },
+      "state": "proved",
+      "statement": "El botón de tema cambia la app al modo claro del theme monocromo.",
+      "status": "proved",
+      "subject": "unsorted",
+      "surface": {
+        "files": [
+          "src/components/site-header.tsx"
+        ]
+      },
+      "updatedAt": 1795805540247
+    },
     "inline:el-bot-n-de-tema-cambia-la-app-al-modo-oscuro-de-24b68ba8": {
       "binding": {
         "kind": "element",
@@ -16,16 +43,16 @@
         "runId": "drive-40847fa1b8d39ee6",
         "verdictId": "reticle_act_and_wait:1795651853034"
       },
-      "state": "proved",
+      "state": "bound",
       "statement": "El botón de tema cambia la app al modo oscuro del theme monocromo.",
-      "status": "proved",
+      "status": "agreed",
       "subject": "unsorted",
       "surface": {
         "files": [
           "src/app/page.tsx"
         ]
       },
-      "updatedAt": 1795651853040
+      "updatedAt": 1795805520897
     },
     "inline:en-el-lector-el-bot-n-de-la-casa-en-la-barra-de-84ca2bff": {
       "binding": {
@@ -175,6 +202,22 @@
       "status": "proposed",
       "subject": "unsorted",
       "updatedAt": 1795798750267
+    },
+    "inline:ticket-25-b-squeda-y-filtros-del-cat-logo-el-vis-6e66ba45": {
+      "binding": {
+        "kind": "element",
+        "query": {
+          "name": "Buscar Series",
+          "role": "searchbox"
+        }
+      },
+      "declaredAt": 1795805636640,
+      "id": "inline:ticket-25-b-squeda-y-filtros-del-cat-logo-el-vis-6e66ba45",
+      "state": "bound",
+      "statement": "ticket #25 — Búsqueda y filtros del Catálogo: el visitante busca por título sin importar mayúsculas ni tildes, filtra por varios géneros y estados, y combina búsqueda y filtros.",
+      "status": "proposed",
+      "subject": "unsorted",
+      "updatedAt": 1795805636649
     }
   },
   "subject": "unsorted",
