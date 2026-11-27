@@ -380,6 +380,9 @@ function SeriesItem({ serie, now, eager = false }: { serie: SeriesRow; now: numb
     serie.latestNumber === null ? null : `Capítulo ${chapterNumber.format(serie.latestNumber)}`;
   return (
     <NextLink
+      // El slug es la identidad estable de la Serie: los flujos guardados anclan
+      // por él en vez del nombre accesible, que lleva el Capítulo y «hace N días».
+      data-testid={`serie-${serie.slug}`}
       href={`/series/${serie.slug}`}
       className="group flex flex-col gap-2 rounded-lg text-foreground no-underline outline-none focus-visible:status-focused"
     >

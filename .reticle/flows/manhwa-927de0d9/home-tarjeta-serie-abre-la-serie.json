@@ -2,43 +2,43 @@
   "version": 2,
   "name": "home-tarjeta-serie-abre-la-serie",
   "projectId": "manhwa-927de0d9",
-  "createdAt": 1795812556879,
+  "createdAt": 1795819436179,
   "steps": [
     {
       "tool": "reticle_act_sequence",
       "anchor": {
-        "kind": "role",
-        "role": "link",
-        "name": "El Dios Demonio Capítulo 59, En emisión · hace 23 horas",
-        "within": [
-          "listitem",
-          "list"
-        ]
+        "kind": "testid",
+        "value": "serie-el-dios-demonio",
+        "source": {
+          "file": "src/app/page.tsx",
+          "line": 247,
+          "column": 10
+        }
       },
       "steps": [
         {
           "tool": "reticle_act",
           "anchor": {
-            "kind": "role",
-            "role": "link",
-            "name": "El Dios Demonio Capítulo 59, En emisión · hace 23 horas",
-            "within": [
-              "listitem",
-              "list"
-            ]
+            "kind": "testid",
+            "value": "serie-el-dios-demonio",
+            "source": {
+              "file": "src/app/page.tsx",
+              "line": 247,
+              "column": 10
+            }
           },
           "args": {},
           "action": "click",
-          "source": {
-            "file": "src/app/page.tsx",
-            "line": 247
-          },
           "expect": {
             "kind": "element",
             "query": {
               "role": "heading",
               "name": "El Dios Demonio"
             }
+          },
+          "source": {
+            "file": "src/app/page.tsx",
+            "line": 247
           }
         }
       ],
