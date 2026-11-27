@@ -1,0 +1,18 @@
+{
+  "intents": {
+    "flow:home-tarjeta-serie-abre-la-serie": {
+      "declaredAt": 1795812556879,
+      "id": "flow:home-tarjeta-serie-abre-la-serie",
+      "state": "declared",
+      "statement": "A visitor clicks a Serie card on the home. The browser moves to that Serie page and shows its title.",
+      "status": "proposed",
+      "subject": "home-tarjeta-serie-abre-la-serie",
+      "surface": {
+        "flow": "home-tarjeta-serie-abre-la-serie"
+      },
+      "updatedAt": 1795812556883
+    }
+  },
+  "subject": "home-tarjeta-serie-abre-la-serie",
+  "version": 1
+}

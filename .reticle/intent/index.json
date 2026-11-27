@@ -85,6 +85,12 @@
       "subject": "home-filtro-generos-chip"
     },
     {
+      "id": "flow:home-tarjeta-serie-abre-la-serie",
+      "statement": "A visitor clicks a Serie card on the home. The browser moves to that Se…",
+      "status": "proposed",
+      "subject": "home-tarjeta-serie-abre-la-serie"
+    },
+    {
       "id": "flow:la-home-carga-sin-errores",
       "statement": "Un visitante abre la home: carga sin errores de consola, muestra el Cat…",
       "status": "proposed",
