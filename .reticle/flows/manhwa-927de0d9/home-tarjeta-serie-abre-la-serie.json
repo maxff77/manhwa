@@ -41,7 +41,11 @@
             }
           }
         }
-      ]
+      ],
+      "source": {
+        "file": "src/app/page.tsx",
+        "line": 247
+      }
     }
   ],
   "startPath": "/",
