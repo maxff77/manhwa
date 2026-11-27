@@ -104,6 +104,20 @@ test("el buscador encuentra una Serie por título y la URL guarda q", async ({ p
   await expect(page.getByRole("link", { name: /Beta/ })).toHaveCount(0);
 });
 
+test("la rejilla de búsqueda ordena por relevancia: exacto, prefijo y luego el resto", async ({ page }) => {
+  await seedSeries({ slug: "sol-interior", title: "Sol Interior", titleNormalized: "sol interior" });
+  await seedSeries({ slug: "sol-y-luna", title: "Sol y Luna", titleNormalized: "sol y luna" });
+  await seedSeries({ slug: "sol", title: "Sol", titleNormalized: "sol" });
+
+  await page.goto("/?q=sol");
+
+  const titles = page.locator('section[aria-labelledby="results-title"] ul > li a');
+  await expect(titles).toHaveCount(3);
+  await expect(titles.nth(0)).toContainText("Sol");
+  await expect(titles.nth(1)).toContainText("Sol Interior");
+  await expect(titles.nth(2)).toContainText("Sol y Luna");
+});
+
 test("el filtro de estado combina con la búsqueda y cambiar un criterio descarta el cursor", async ({ page }) => {
   await seedSeries();
   await seedSeries({
