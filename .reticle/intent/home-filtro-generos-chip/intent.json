@@ -1,0 +1,18 @@
+{
+  "intents": {
+    "flow:home-filtro-generos-chip": {
+      "declaredAt": 1795812234626,
+      "id": "flow:home-filtro-generos-chip",
+      "state": "declared",
+      "statement": "A visitor marks a genre chip on the home. The home shows only Series of that genre, with the genre name as the heading.",
+      "status": "proposed",
+      "subject": "home-filtro-generos-chip",
+      "surface": {
+        "flow": "home-filtro-generos-chip"
+      },
+      "updatedAt": 1795812234630
+    }
+  },
+  "subject": "home-filtro-generos-chip",
+  "version": 1
+}

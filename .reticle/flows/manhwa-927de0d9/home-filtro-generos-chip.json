@@ -1,0 +1,70 @@
+{
+  "version": 2,
+  "name": "home-filtro-generos-chip",
+  "projectId": "manhwa-927de0d9",
+  "createdAt": 1795812234625,
+  "steps": [
+    {
+      "tool": "reticle_act_sequence",
+      "anchor": {
+        "kind": "role",
+        "role": "row",
+        "name": "Acción",
+        "within": [
+          "grid"
+        ]
+      },
+      "steps": [
+        {
+          "tool": "reticle_act",
+          "anchor": {
+            "kind": "role",
+            "role": "row",
+            "name": "Acción",
+            "within": [
+              "grid"
+            ]
+          },
+          "args": {},
+          "action": "click",
+          "source": {
+            "file": "src/components/genre-filter.tsx",
+            "line": 55
+          },
+          "expect": {
+            "kind": "allOf",
+            "predicates": [
+              {
+                "kind": "route",
+                "pathname": "/"
+              },
+              {
+                "kind": "element",
+                "query": {
+                  "role": "heading",
+                  "name": "Acción"
+                }
+              }
+            ]
+          }
+        }
+      ],
+      "source": {
+        "file": "src/components/genre-filter.tsx",
+        "line": 55
+      }
+    }
+  ],
+  "startPath": "/",
+  "intent": "A visitor marks a genre chip on the home. The home shows only Series of that genre, with the genre name as the heading.",
+  "requires": [
+    {
+      "kind": "route",
+      "pathname": "/"
+    }
+  ],
+  "author": {
+    "agent": "claude-code"
+  },
+  "intentId": "flow:home-filtro-generos-chip"
+}
