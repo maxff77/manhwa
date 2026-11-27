@@ -316,7 +316,13 @@ function Results({
           </h2>
           <p className="text-sm text-muted tabular-nums">
             {seriesCount(total)}
-            {total > items.length ? ` · las ${items.length} con Capítulo más reciente` : null}
+            {/* El texto nombra el orden real de la rejilla: relevancia al buscar,
+                último Capítulo cuando solo hay filtros (search.md / catalog.md). */}
+            {total > items.length
+              ? q.trim()
+                ? ` · las ${items.length} más relevantes`
+                : ` · las ${items.length} con Capítulo más reciente`
+              : null}
           </p>
         </div>
         <NextLink href="/" className={link.base({ className: "text-sm underline underline-offset-4" })}>
