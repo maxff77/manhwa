@@ -33,9 +33,9 @@
           }
         ]
       },
-      "timeoutMs": 20000,
       "page": "/series/el-dios-demonio/capitulo/1",
-      "endPage": "/"
+      "endPage": "/",
+      "timeoutMs": 20000
     }
   ],
   "startPath": "/series/el-dios-demonio/capitulo/1",

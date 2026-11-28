@@ -103,6 +103,12 @@
       "subject": "la-home-carga-sin-errores"
     },
     {
+      "id": "flow:lector-inicio-vuelve-al-catalogo",
+      "statement": "A reader taps the house button in the reader top bar. The browser retur…",
+      "status": "proposed",
+      "subject": "lector-inicio-vuelve-al-catalogo"
+    },
+    {
       "id": "flow:serie-sync-y-enlace-al-lector",
       "statement": "A visitor opens a Serie. The page shows the full Chapter list and each…",
       "status": "proved",
@@ -163,6 +169,12 @@
       "subject": "series"
     },
     {
+      "id": "inline:a-reader-taps-the-house-button-in-the-reader-top-d184b1ab",
+      "statement": "A reader taps the house button in the reader top bar. The browser retur…",
+      "status": "proved",
+      "subject": "unsorted"
+    },
+    {
       "id": "inline:el-bot-n-de-tema-cambia-la-app-al-modo-claro-del-0f10eb37",
       "statement": "El botón de tema cambia la app al modo claro del theme monocromo.",
       "status": "proved",
@@ -201,6 +213,12 @@
     {
       "id": "inline:opening-the-email-verification-link-signs-the-vi-d9ba3c2e",
       "statement": "Opening the email verification link signs the visitor in: the Catalog h…",
+      "status": "proved",
+      "subject": "unsorted"
+    },
+    {
+      "id": "inline:the-house-button-in-the-reader-top-bar-returns-t-f5eb501d",
+      "statement": "The house button in the reader top bar returns to the Catalog home.",
       "status": "proved",
       "subject": "unsorted"
     },

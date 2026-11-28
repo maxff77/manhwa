@@ -1,5 +1,41 @@
 {
   "intents": {
+    "inline:a-reader-taps-the-house-button-in-the-reader-top-d184b1ab": {
+      "binding": {
+        "kind": "allOf",
+        "predicates": [
+          {
+            "kind": "route",
+            "pathname": "/"
+          },
+          {
+            "kind": "element",
+            "query": {
+              "name": "Catálogo",
+              "role": "heading"
+            }
+          }
+        ]
+      },
+      "declaredAt": 1795873532753,
+      "id": "inline:a-reader-taps-the-house-button-in-the-reader-top-d184b1ab",
+      "provenBy": {
+        "at": 1795873533537,
+        "grade": "presence",
+        "runId": "drive-0c78a483acf128ae",
+        "verdictId": "reticle_act_and_wait:1795873533537"
+      },
+      "state": "proved",
+      "statement": "A reader taps the house button in the reader top bar. The browser returns to the Catalog home and shows its heading.",
+      "status": "proved",
+      "subject": "unsorted",
+      "surface": {
+        "files": [
+          "src/components/reader.tsx"
+        ]
+      },
+      "updatedAt": 1795873533551
+    },
     "inline:el-bot-n-de-tema-cambia-la-app-al-modo-claro-del-0f10eb37": {
       "binding": {
         "kind": "element",
@@ -215,6 +251,42 @@
       "status": "proved",
       "subject": "unsorted",
       "updatedAt": 1795865769574
+    },
+    "inline:the-house-button-in-the-reader-top-bar-returns-t-f5eb501d": {
+      "binding": {
+        "kind": "allOf",
+        "predicates": [
+          {
+            "kind": "route",
+            "pathname": "/"
+          },
+          {
+            "kind": "element",
+            "query": {
+              "name": "Catálogo",
+              "role": "heading"
+            }
+          }
+        ]
+      },
+      "declaredAt": 1795873408856,
+      "id": "inline:the-house-button-in-the-reader-top-bar-returns-t-f5eb501d",
+      "provenBy": {
+        "at": 1795873410000,
+        "grade": "presence",
+        "runId": "drive-0c78a483acf128ae",
+        "verdictId": "reticle_act_and_wait:1795873410000"
+      },
+      "state": "proved",
+      "statement": "The house button in the reader top bar returns to the Catalog home.",
+      "status": "proved",
+      "subject": "unsorted",
+      "surface": {
+        "files": [
+          "src/components/reader.tsx"
+        ]
+      },
+      "updatedAt": 1795873410014
     },
     "inline:the-reader-offers-a-chapter-list-opening-it-show-af677c24": {
       "binding": {
