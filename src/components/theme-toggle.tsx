@@ -47,7 +47,14 @@ export function ThemeToggle() {
 
   if (!mounted) {
     return (
-      <Button isIconOnly isDisabled size="lg" variant="ghost" aria-label="Cambiar tema">
+      <Button
+        data-testid="theme-toggle"
+        isIconOnly
+        isDisabled
+        size="lg"
+        variant="ghost"
+        aria-label="Cambiar tema"
+      >
         <MoonIcon />
       </Button>
     );
@@ -57,6 +64,8 @@ export function ThemeToggle() {
 
   return (
     <Button
+      // El nombre accesible cambia con el tema: los flujos anclan por testid.
+      data-testid="theme-toggle"
       isIconOnly
       size="lg"
       variant="ghost"

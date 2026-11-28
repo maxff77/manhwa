@@ -7,9 +7,8 @@
     {
       "tool": "reticle_act",
       "anchor": {
-        "kind": "role",
-        "role": "button",
-        "name": "Usar tema claro"
+        "kind": "testid",
+        "value": "theme-toggle"
       },
       "args": {},
       "action": "click",
