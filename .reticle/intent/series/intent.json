@@ -217,6 +217,40 @@
       "subject": "series",
       "updatedAt": 1795779500422
     },
+    "inline:tapping-the-serie-title-block-in-the-reader-top-d00ee55a": {
+      "binding": {
+        "kind": "allOf",
+        "predicates": [
+          {
+            "kind": "route",
+            "pathname": "/series/el-dios-demonio"
+          },
+          {
+            "kind": "element",
+            "query": {
+              "name": "Catálogo",
+              "role": "link"
+            }
+          }
+        ]
+      },
+      "declaredAt": 1795872806626,
+      "id": "inline:tapping-the-serie-title-block-in-the-reader-top-d00ee55a",
+      "provenBy": {
+        "at": 1795872806692,
+        "grade": "presence",
+        "runId": "drive-0c78a483acf128ae",
+        "verdictId": "reticle_assert:1795872806692"
+      },
+      "state": "proved",
+      "statement": "Tapping the Serie title block in the reader top bar returns to the Serie page, whose header offers the way up to the Catalog.",
+      "status": "proved",
+      "subject": "series",
+      "surface": {
+        "route": "/series/el-dios-demonio"
+      },
+      "updatedAt": 1795872806713
+    },
     "inline:the-chapter-list-in-the-reader-lets-a-reader-jum-b5942459": {
       "binding": {
         "kind": "allOf",

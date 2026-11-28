@@ -151,6 +151,12 @@
       "subject": "series"
     },
     {
+      "id": "inline:tapping-the-serie-title-block-in-the-reader-top-d00ee55a",
+      "statement": "Tapping the Serie title block in the reader top bar returns to the Seri…",
+      "status": "proved",
+      "subject": "series"
+    },
+    {
       "id": "inline:the-chapter-list-in-the-reader-lets-a-reader-jum-b5942459",
       "statement": "The Chapter list in the reader lets a reader jump to another Chapter of…",
       "status": "proved",

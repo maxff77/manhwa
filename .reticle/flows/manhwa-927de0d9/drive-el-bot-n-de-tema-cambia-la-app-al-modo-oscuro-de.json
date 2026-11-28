@@ -1,33 +1,10 @@
 {
   "version": 2,
   "name": "drive-el-bot-n-de-tema-cambia-la-app-al-modo-oscuro-de",
-  "projectId": "manhwa-927de0d9",
-  "createdAt": 1795651871212,
-  "steps": [
-    {
-      "tool": "reticle_act",
-      "anchor": {
-        "kind": "testid",
-        "value": "theme-toggle"
-      },
-      "args": {},
-      "action": "click",
-      "source": {
-        "file": "src/app/page.tsx",
-        "line": 146
-      },
-      "expect": {
-        "kind": "element",
-        "query": {
-          "role": "button",
-          "name": "Usar tema claro"
-        }
-      },
-      "page": "/"
-    }
-  ],
-  "startPath": "/",
   "intent": "El botón de tema cambia la app al modo oscuro del theme monocromo.",
+  "intentDerived": true,
+  "projectId": "manhwa-927de0d9",
+  "startPath": "/",
   "requires": [
     {
       "kind": "route",
@@ -43,5 +20,29 @@
   "author": {
     "agent": "claude-code"
   },
+  "createdAt": 1795651871212,
+  "steps": [
+    {
+      "tool": "reticle_act",
+      "anchor": {
+        "kind": "testid",
+        "value": "theme-toggle"
+      },
+      "source": {
+        "file": "src/app/page.tsx",
+        "line": 146
+      },
+      "action": "click",
+      "args": {},
+      "expect": {
+        "kind": "element",
+        "query": {
+          "role": "button",
+          "name": "Usar tema claro"
+        }
+      },
+      "page": "/"
+    }
+  ],
   "intentId": "flow:drive-el-bot-n-de-tema-cambia-la-app-al-modo-oscuro-de"
 }
