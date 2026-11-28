@@ -7,12 +7,8 @@
     {
       "tool": "reticle_act",
       "anchor": {
-        "kind": "role",
-        "role": "link",
-        "name": "Volver a la Serie",
-        "within": [
-          "navigation"
-        ]
+        "kind": "testid",
+        "value": "lector-volver-serie"
       },
       "args": {},
       "action": "click",

@@ -79,7 +79,11 @@
             "contains": "Revisa tu email"
           }
         }
-      ]
+      ],
+      "source": {
+        "file": "src/app/(auth)/registro/page.tsx",
+        "line": 9
+      }
     }
   ],
   "startPath": "/registro",

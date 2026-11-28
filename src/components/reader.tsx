@@ -292,6 +292,9 @@ export function Reader({ slug, externalId }: { slug: string; externalId: string 
           {/* Todo el bloque vuelve a la Serie: la flecha sola era un blanco de 44 px fácil de fallar. */}
           <NextLink
             href={seriesHref}
+            // El nombre accesible lleva el título y «Capítulo N · x/y», que cambian:
+            // los flujos guardados anclan por testid.
+            data-testid="lector-volver-serie"
             className="flex h-11 min-w-0 flex-1 items-center gap-1 rounded-3xl pr-3 outline-none transition-colors duration-100 hover:bg-default focus-visible:status-focused active:bg-default motion-reduce:transition-none md:h-10"
           >
             <span className="grid w-11 shrink-0 place-items-center md:w-10">
