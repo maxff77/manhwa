@@ -3,7 +3,7 @@ title: El registro devuelve 409 explícito y los POST con cookie exigen Origin
 author: Richard
 date: 2026-11-28
 branch: design/theme-uber
-cost: { minutes: 1, tokens: 0 }
+cost: { minutes: 165, tokens: 87221051 }
 id: l-1a1921eb
 scope: repo
 status: active
@@ -15,16 +15,27 @@ touches:
   - src/lib/email.tsx
   - playwright.config.ts
   - package.json
+  - ".reticle/flows/manhwa-927de0d9/drive-the-text-cap-tulo-162-2-appears-series-los-gemelos-baek.json"
+  - src/components/theme-toggle.tsx
+  - src/components/reader.tsx
+  - ".reticle/flows/manhwa-927de0d9/cuentas-registro-y-verificacion.json"
 ---
 
 ## Decided
 - El ticket #26 pide email duplicado → 409 y username duplicado → 409. Better Auth responde 200 con un Usuario sintético para el email repetido (anti-enumeración) y 400 para el username repetido. Se decidió cumplir el ticket: un hook before comprueba la unicidad del username contra Prisma y lanza CONFLICT, y un hook after detecta que el id devuelto no existe en la base y lanza CONFLICT. Esto revela si un email está registrado; es una decisión explícita del spec, no un descuido.
 - El nombre vacío se rellena con la parte local del email en el hook before de /sign-up/email: Better Auth exige name NOT NULL y no lo hace por su cuenta.
 - El emisor de email es inyectable por EMAIL_SENDER=fake; guarda los mensajes en memoria del proceso de la app y se leen por GET /api/test/emails. Los tests nunca fabrican tokens: abren el enlace real del email.
+- Un flujo guardado cuyo primer paso ancla sobre algo que monta el cliente necesita un paso previo de navegación con expect sobre ese elemento. El presupuesto para resolver un ancla es fijo (1,2 s) y no se estira con el timeoutMs del paso; el manifiesto del lector tarda ~1,8 s en desarrollo, así que el replay leía la Página antes de que existiera y terminaba sin probar nada. Con el paso de espera los siete flujos del lector vuelven a pasar.
+- El source de cada paso debe nombrar el componente que renderiza el control, no la página que lo contiene. El gate decide qué archivos están cubiertos leyendo esos source: con el source apuntando a la página, dos componentes modificados quedaban sin flujo y el gate fallaba aunque todos los flujos pasaran.
+- Un control cuyo nombre accesible cambia con el estado (el botón de tema dice «Usar tema claro» u «oscuro»; el bloque de volver del lector lleva el título y el contador de Página) se ancla por testid, nunca por role+name: el flujo derivaba según el estado que dejara el flujo anterior.
 
 ## Tried and ruled out
 - src/proxy.ts con matcher vacío para los redirects optimistas de páginas protegidas: next build falla con «matcher needs to be a static string or array of static strings». No hay ninguna página protegida todavía (Biblioteca es #30), así que el archivo se borró en vez de inventarle una ruta.
 - Mover las rutas stub de follow/progress a [id] para casar con <seriesId> del spec: Next rechaza dos nombres dinámicos distintos en el mismo nivel («You cannot use different slug names for the same dynamic path»). Se quedan en [slug], como /chapters/[externalId].
+- Subir el timeoutMs del paso para dar tiempo al manifiesto: no sirve, el presupuesto de resolución del ancla es una constante aparte.
+- Limpiar la posición guardada del lector entre replays: el problema no era la posición restaurada sino que las Páginas aún no estaban montadas.
+- Guardar un flujo nuevo por cada viaje conducido a mano: se descartaron dos por ser subconjuntos de flujos ya commiteados, y uno porque su estado final declarado contradecía lo que su propio paso afirmaba.
+- Un proxy con lista de rutas vacía para los redirects de páginas protegidas: el build rechaza una lista vacía y no hay ninguna página protegida todavía.
 
 ## Watch out
 - Todo POST a Better Auth que lleva cookie valida el header Origin (CSRF). El request de Playwright no lo manda: sin él, sign-out responde 403 MISSING_OR_NULL_ORIGIN. Y sin cuerpo JSON responde 415. Los helpers de tests mandan ambos.
@@ -38,3 +49,13 @@ In the code:
 - tests/support/auth.ts (ORIGIN, signOut, verifiedUser), tests/support/db.ts (vaciado de bandeja)
 - package.json build:test, playwright.config.ts webServer.env
 - Commit 4da0893. Suite completa: 59 passed. Reticle verificó registro → verificación → sesión (verified: yes).
+- Un nombre de flujo de más de 64 caracteres se guarda bien pero el gate no lo lee: lo reporta como ilegible y no cuenta su cobertura. Hay que renombrar el archivo y el campo name interno.
+- Los flujos de registro usan un email fijo: si ese Usuario ya existe en la base de desarrollo, el replay recibe 409 y deriva. Antes de reproducir hay que borrar esos Usuarios, las filas de rate limit y vaciar la bandeja del emisor falso.
+- El gate solo cuenta un flujo como cubierto si tiene un artefacto de replay en verde posterior a la última edición de los archivos que toca: editar el flujo invalida su propia cobertura hasta volver a reproducirlo.
+
+- Paso de espera: {"tool":"reticle_navigate","navigate":<startPath>,"expect":{"kind":"element","query":{"by":"testid","value":"pagina-0"}},"timeoutMs":30000} insertado como steps[0] en los siete flujos del lector.
+- src/components/theme-toggle.tsx: data-testid=theme-toggle en ambas ramas (montado y no montado).
+- src/components/reader.tsx: data-testid=lector-volver-serie en el bloque superior.
+- Presupuesto de ancla: ANCHOR_SETTLE_BUDGET_MS = 8 * 150 ms en language/flows/flow-anchor.js del server de Reticle.
+- Regla de cobertura por source: unflowedFiles() en language/flows/change/affected.js; patrón de nombre: FLOW_NAME_PATTERN (<=64 por segmento) en @reticlehq/core/dist/artifacts/flow-constants.js.
+- Estado final: gate pass:true, coverage 22/31; suite e2e 60 passed.

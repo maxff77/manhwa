@@ -214,3 +214,17 @@ test("el rate limit del reset devuelve 429 en el cuarto intento", async ({ reque
   }
   expect(statuses).toEqual([200, 200, 200, 429]);
 });
+
+test("pedir el reset de un email inexistente responde igual que si existiera", async ({ request }) => {
+  // auth.md: la UI responde igual exista o no la cuenta, para no enumerar emails.
+  const unknown = await request.post("/api/auth/request-password-reset", {
+    data: { email: "nadie@example.com", redirectTo: "/restablecer" },
+    headers: ORIGIN,
+  });
+  expect(unknown.status()).toBe(200);
+  expect((await unknown.json()).status).toBe(true);
+
+  // Y no sale ningún email a esa dirección.
+  const emails = await readEmails(request);
+  expect(emails.filter((e) => e.to === "nadie@example.com")).toHaveLength(0);
+});
