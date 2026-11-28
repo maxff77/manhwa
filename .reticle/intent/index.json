@@ -1,6 +1,12 @@
 {
   "entries": [
     {
+      "id": "flow:cuentas-login-verificado",
+      "statement": "A verified Usuario signs in with email and password on the login page.…",
+      "status": "proposed",
+      "subject": "cuentas-login-verificado"
+    },
+    {
       "id": "flow:cuentas-registro-y-verificacion",
       "statement": "A visitor registers with email, password and username. The app sends a…",
       "status": "proposed",
@@ -165,6 +171,12 @@
     {
       "id": "inline:a-reader-taps-the-house-button-in-the-reader-top-d184b1ab",
       "statement": "A reader taps the house button in the reader top bar. The browser retur…",
+      "status": "proved",
+      "subject": "unsorted"
+    },
+    {
+      "id": "inline:a-verified-usuario-signs-in-with-email-and-passw-9cdf6007",
+      "statement": "A verified Usuario signs in with email and password on the login page.…",
       "status": "proved",
       "subject": "unsorted"
     },

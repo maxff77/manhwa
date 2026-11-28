@@ -1,0 +1,114 @@
+{
+  "version": 2,
+  "name": "cuentas-login-verificado",
+  "projectId": "manhwa-927de0d9",
+  "createdAt": 1795878218886,
+  "steps": [
+    {
+      "tool": "reticle_act_sequence",
+      "anchor": {
+        "kind": "role",
+        "role": "textbox",
+        "name": "Email"
+      },
+      "steps": [
+        {
+          "tool": "reticle_act",
+          "anchor": {
+            "kind": "role",
+            "role": "textbox",
+            "name": "Email"
+          },
+          "args": {
+            "value": "reticlelogin@example.com"
+          },
+          "action": "fill",
+          "source": {
+            "file": "src/app/(auth)/entrar/page.tsx",
+            "line": 9
+          }
+        },
+        {
+          "tool": "reticle_act",
+          "anchor": {
+            "kind": "role",
+            "role": "textbox",
+            "name": "Contraseña"
+          },
+          "args": {
+            "value": "<redacted: supply at replay>",
+            "secret": "RETICLE_SECRET_FIELD_EDF9CF90"
+          },
+          "action": "fill",
+          "source": {
+            "file": "src/app/(auth)/entrar/page.tsx",
+            "line": 9
+          }
+        },
+        {
+          "tool": "reticle_act",
+          "anchor": {
+            "kind": "role",
+            "role": "button",
+            "name": "Entrar"
+          },
+          "args": {},
+          "action": "click",
+          "source": {
+            "file": "src/app/(auth)/entrar/page.tsx",
+            "line": 9
+          },
+          "expect": {
+            "kind": "allOf",
+            "predicates": [
+              {
+                "kind": "route",
+                "pathname": "/"
+              },
+              {
+                "kind": "text",
+                "contains": "@reticle_login"
+              }
+            ]
+          }
+        }
+      ],
+      "expect": {
+        "kind": "allOf",
+        "predicates": [
+          {
+            "kind": "route",
+            "pathname": "/"
+          },
+          {
+            "kind": "text",
+            "contains": "@reticle_login"
+          }
+        ]
+      },
+      "page": "/entrar",
+      "source": {
+        "file": "src/app/(auth)/entrar/page.tsx",
+        "line": 9
+      }
+    }
+  ],
+  "startPath": "/entrar",
+  "intent": "A verified Usuario signs in with email and password on the login page. The browser returns to the Catalog and the header shows their @username.",
+  "requires": [
+    {
+      "kind": "route",
+      "pathname": "/entrar"
+    }
+  ],
+  "ensures": [
+    {
+      "kind": "route",
+      "pathname": "/"
+    }
+  ],
+  "author": {
+    "agent": "claude-code"
+  },
+  "intentId": "flow:cuentas-login-verificado"
+}

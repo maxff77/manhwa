@@ -2,6 +2,7 @@
 
 import { Alert, Button, Description, FieldError, Form, Input, Label, TextField } from "@heroui/react";
 import NextLink from "next/link";
+import { useRouter } from "next/navigation";
 import { useState } from "react";
 
 import { authClient } from "@/lib/auth-client";
@@ -33,6 +34,7 @@ function mensaje(code: string | undefined): string {
 
 export function AuthForm({ mode }: { mode: "registro" | "login" }) {
   const registro = mode === "registro";
+  const router = useRouter();
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [sent, setSent] = useState(false);
@@ -54,7 +56,10 @@ export function AuthForm({ mode }: { mode: "registro" | "login" }) {
           username: String(data.get("username") ?? ""),
           callbackURL,
         })
-      : await authClient.signIn.email({ email, password, callbackURL });
+      : // Sin callbackURL en la petición: Better Auth responde `redirect: true`
+        // y su cliente hace window.location.href, una recarga completa que
+        // desconecta el documento. La navegación la hace el router abajo.
+        await authClient.signIn.email({ email, password });
     setPending(false);
     if (result.error) {
       // El rate limit responde 429 sin código de dominio.
@@ -65,7 +70,11 @@ export function AuthForm({ mode }: { mode: "registro" | "login" }) {
       setSent(true);
       return;
     }
-    window.location.assign(callbackURL);
+    // Navegación de cliente: una recarga completa desconecta el documento y
+    // Reticle no puede juzgar el paso (DocumentLostDuringReplay). refresh()
+    // re-lee los server components para que la barra muestre la sesión.
+    router.push(callbackURL);
+    router.refresh();
   }
 
   if (sent) {

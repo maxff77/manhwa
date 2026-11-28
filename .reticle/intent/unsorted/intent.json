@@ -36,6 +36,34 @@
       },
       "updatedAt": 1795873533551
     },
+    "inline:a-verified-usuario-signs-in-with-email-and-passw-9cdf6007": {
+      "binding": {
+        "kind": "allOf",
+        "predicates": [
+          {
+            "kind": "route",
+            "pathname": "/"
+          },
+          {
+            "contains": "@reticle_login",
+            "kind": "text"
+          }
+        ]
+      },
+      "declaredAt": 1795878086891,
+      "id": "inline:a-verified-usuario-signs-in-with-email-and-passw-9cdf6007",
+      "provenBy": {
+        "at": 1795878086986,
+        "grade": "presence",
+        "runId": "drive-0c78a483acf128ae",
+        "verdictId": "reticle_assert:1795878086986"
+      },
+      "state": "proved",
+      "statement": "A verified Usuario signs in with email and password on the login page. The browser returns to the Catalog and the header shows their @username.",
+      "status": "proved",
+      "subject": "unsorted",
+      "updatedAt": 1795878086998
+    },
     "inline:el-bot-n-de-tema-cambia-la-app-al-modo-claro-del-0f10eb37": {
       "binding": {
         "kind": "element",

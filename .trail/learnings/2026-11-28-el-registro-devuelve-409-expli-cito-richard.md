@@ -3,7 +3,7 @@ title: El registro devuelve 409 explícito y los POST con cookie exigen Origin
 author: Richard
 date: 2026-11-28
 branch: design/theme-uber
-cost: { minutes: 165, tokens: 87221051 }
+cost: { minutes: 166, tokens: 87221051 }
 id: l-1a1921eb
 scope: repo
 status: active
@@ -28,6 +28,8 @@ touches:
 - Un flujo guardado cuyo primer paso ancla sobre algo que monta el cliente necesita un paso previo de navegación con expect sobre ese elemento. El presupuesto para resolver un ancla es fijo (1,2 s) y no se estira con el timeoutMs del paso; el manifiesto del lector tarda ~1,8 s en desarrollo, así que el replay leía la Página antes de que existiera y terminaba sin probar nada. Con el paso de espera los siete flujos del lector vuelven a pasar.
 - El source de cada paso debe nombrar el componente que renderiza el control, no la página que lo contiene. El gate decide qué archivos están cubiertos leyendo esos source: con el source apuntando a la página, dos componentes modificados quedaban sin flujo y el gate fallaba aunque todos los flujos pasaran.
 - Un control cuyo nombre accesible cambia con el estado (el botón de tema dice «Usar tema claro» u «oscuro»; el bloque de volver del lector lleva el título y el contador de Página) se ancla por testid, nunca por role+name: el flujo derivaba según el estado que dejara el flujo anterior.
+- El formulario de login no manda callbackURL a signIn.email porque con ese campo Better Auth responde redirect:true y su propio cliente hace window.location.href: una recarga completa del documento. La navegación la hace el router de Next (push + refresh) después de la respuesta; refresh hace falta porque la barra es un server component y sin re-leerla seguiría mostrando «Entrar» con la sesión ya creada.
+- Un viaje que termina en una recarga completa queda sin veredicto en Reticle porque el socket muere con el documento: el replay falla con «the page's connection to Reticle was replaced while step 0 was running» (DocumentLostDuringReplay). Con navegación de cliente el mismo flujo pasa, medido: verified:yes en 2,6 s.
 
 ## Tried and ruled out
 - src/proxy.ts con matcher vacío para los redirects optimistas de páginas protegidas: next build falla con «matcher needs to be a static string or array of static strings». No hay ninguna página protegida todavía (Biblioteca es #30), así que el archivo se borró en vez de inventarle una ruta.
@@ -36,6 +38,7 @@ touches:
 - Limpiar la posición guardada del lector entre replays: el problema no era la posición restaurada sino que las Páginas aún no estaban montadas.
 - Guardar un flujo nuevo por cada viaje conducido a mano: se descartaron dos por ser subconjuntos de flujos ya commiteados, y uno porque su estado final declarado contradecía lo que su propio paso afirmaba.
 - Un proxy con lista de rutas vacía para los redirects de páginas protegidas: el build rechaza una lista vacía y no hay ninguna página protegida todavía.
+- Cambiar solo window.location.assign por router.push manteniendo callbackURL en la petición: descartado porque seguía recargando. La recarga la dispara el redirectPlugin del cliente de Better Auth antes de que el router llegue a ejecutarse, así que el cambio no tenía efecto sobre el veredicto.
 
 ## Watch out
 - Todo POST a Better Auth que lleva cookie valida el header Origin (CSRF). El request de Playwright no lo manda: sin él, sign-out responde 403 MISSING_OR_NULL_ORIGIN. Y sin cuerpo JSON responde 415. Los helpers de tests mandan ambos.
@@ -59,3 +62,10 @@ In the code:
 - Presupuesto de ancla: ANCHOR_SETTLE_BUDGET_MS = 8 * 150 ms en language/flows/flow-anchor.js del server de Reticle.
 - Regla de cobertura por source: unflowedFiles() en language/flows/change/affected.js; patrón de nombre: FLOW_NAME_PATTERN (<=64 por segmento) en @reticlehq/core/dist/artifacts/flow-constants.js.
 - Estado final: gate pass:true, coverage 22/31; suite e2e 60 passed.
+- El flujo guardado de login necesita un Usuario verificado que ya exista en la base de desarrollo, porque el login de un email inexistente responde 401 y el paso nunca llega al Catálogo. Crearlo por HTTP (sign-up + abrir el enlace del emisor falso) antes de reproducir.
+- Los flujos de registro necesitan lo contrario: que esos Usuarios NO existan, porque el 409 de email duplicado hace derivar el paso. Borrarlos junto a las filas de rate limit antes de cada replay.
+
+- src/components/auth-form.tsx: signIn.email({ email, password }) sin callbackURL; router.push(callbackURL) + router.refresh() tras el éxito.
+- node_modules/better-auth/dist/client/fetch-plugins.mjs: redirectPlugin hace window.location.href cuando data.url && data.redirect.
+- .reticle/flows/manhwa-927de0d9/cuentas-login-verificado.json: startPath /entrar, expect allOf(route /, text @reticle_login); replay verified:yes.
+- Commit 758f5ea. Suite e2e 60 passed; gate pass:true coverage 23/32.

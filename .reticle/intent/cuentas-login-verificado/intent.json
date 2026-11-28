@@ -1,0 +1,18 @@
+{
+  "intents": {
+    "flow:cuentas-login-verificado": {
+      "declaredAt": 1795878218887,
+      "id": "flow:cuentas-login-verificado",
+      "state": "declared",
+      "statement": "A verified Usuario signs in with email and password on the login page. The browser returns to the Catalog and the header shows their @username.",
+      "status": "proposed",
+      "subject": "cuentas-login-verificado",
+      "surface": {
+        "flow": "cuentas-login-verificado"
+      },
+      "updatedAt": 1795878218892
+    }
+  },
+  "subject": "cuentas-login-verificado",
+  "version": 1
+}
