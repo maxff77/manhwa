@@ -103,12 +103,6 @@
       "subject": "la-home-carga-sin-errores"
     },
     {
-      "id": "flow:lector-inicio-vuelve-al-catalogo",
-      "statement": "A reader taps the house button in the reader top bar. The browser retur…",
-      "status": "proposed",
-      "subject": "lector-inicio-vuelve-al-catalogo"
-    },
-    {
       "id": "flow:serie-sync-y-enlace-al-lector",
       "statement": "A visitor opens a Serie. The page shows the full Chapter list and each…",
       "status": "proved",
@@ -214,6 +208,24 @@
       "id": "inline:opening-the-email-verification-link-signs-the-vi-d9ba3c2e",
       "statement": "Opening the email verification link signs the visitor in: the Catalog h…",
       "status": "proved",
+      "subject": "unsorted"
+    },
+    {
+      "id": "inline:scrolling-pagina-20-into-view-updates-the-positi-d84497bd",
+      "statement": "Scrolling pagina-20 into view updates the position counter to show page…",
+      "status": "proposed",
+      "subject": "unsorted"
+    },
+    {
+      "id": "inline:scrolling-the-reader-to-a-distant-page-updates-t-3b95df42",
+      "statement": "Scrolling the reader to a distant Page updates the position counter in…",
+      "status": "proposed",
+      "subject": "unsorted"
+    },
+    {
+      "id": "inline:scrolling-the-reader-to-a-distant-page-updates-t-f67c06de",
+      "statement": "Scrolling the reader to a distant Page updates the position counter in…",
+      "status": "proposed",
       "subject": "unsorted"
     },
     {

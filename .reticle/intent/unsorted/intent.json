@@ -252,6 +252,49 @@
       "subject": "unsorted",
       "updatedAt": 1795865769574
     },
+    "inline:scrolling-pagina-20-into-view-updates-the-positi-d84497bd": {
+      "binding": {
+        "contains": "Capítulo 162 · 21/49",
+        "kind": "text"
+      },
+      "declaredAt": 1795874221268,
+      "id": "inline:scrolling-pagina-20-into-view-updates-the-positi-d84497bd",
+      "state": "bound",
+      "statement": "Scrolling pagina-20 into view updates the position counter to show page 21 of 49.",
+      "status": "proposed",
+      "subject": "unsorted",
+      "updatedAt": 1795874221278
+    },
+    "inline:scrolling-the-reader-to-a-distant-page-updates-t-3b95df42": {
+      "binding": {
+        "contains": "Capítulo 162 · 21/49",
+        "kind": "text"
+      },
+      "declaredAt": 1795874261451,
+      "id": "inline:scrolling-the-reader-to-a-distant-page-updates-t-3b95df42",
+      "state": "bound",
+      "statement": "Scrolling the reader to a distant Page updates the position counter in the top bar to that Page.",
+      "status": "proposed",
+      "subject": "unsorted",
+      "updatedAt": 1795874261463
+    },
+    "inline:scrolling-the-reader-to-a-distant-page-updates-t-f67c06de": {
+      "binding": {
+        "contains": "Capítulo",
+        "kind": "text",
+        "satisfies": {
+          "pattern": "Capítulo \\d[\\d,.]* · \\d[\\d,.]*",
+          "property": "matchesPattern"
+        }
+      },
+      "declaredAt": 1795874099281,
+      "id": "inline:scrolling-the-reader-to-a-distant-page-updates-t-f67c06de",
+      "state": "bound",
+      "statement": "Scrolling the reader to a distant Page updates the position counter in the top bar.",
+      "status": "proposed",
+      "subject": "unsorted",
+      "updatedAt": 1795874099296
+    },
     "inline:the-house-button-in-the-reader-top-bar-returns-t-f5eb501d": {
       "binding": {
         "kind": "allOf",
