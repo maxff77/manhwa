@@ -1,0 +1,104 @@
+{
+  "version": 2,
+  "name": "drive-the-text-revisa-tu-email-appears-registro",
+  "projectId": "manhwa-927de0d9",
+  "createdAt": 1795842030524,
+  "steps": [
+    {
+      "tool": "reticle_act_sequence",
+      "anchor": {
+        "kind": "role",
+        "role": "textbox",
+        "name": "Email"
+      },
+      "steps": [
+        {
+          "tool": "reticle_act",
+          "anchor": {
+            "kind": "role",
+            "role": "textbox",
+            "name": "Email"
+          },
+          "args": {
+            "value": "reticle26@example.com"
+          },
+          "action": "fill",
+          "source": {
+            "file": "src/app/(auth)/registro/page.tsx",
+            "line": 9
+          }
+        },
+        {
+          "tool": "reticle_act",
+          "anchor": {
+            "kind": "role",
+            "role": "textbox",
+            "name": "Username"
+          },
+          "args": {
+            "value": "reticle_lectora"
+          },
+          "action": "fill",
+          "source": {
+            "file": "src/app/(auth)/registro/page.tsx",
+            "line": 9
+          }
+        },
+        {
+          "tool": "reticle_act",
+          "anchor": {
+            "kind": "role",
+            "role": "textbox",
+            "name": "Contraseña"
+          },
+          "args": {
+            "value": "<redacted: supply at replay>",
+            "secret": "RETICLE_SECRET_FIELD_EDF9CF90"
+          },
+          "action": "fill",
+          "source": {
+            "file": "src/app/(auth)/registro/page.tsx",
+            "line": 9
+          }
+        },
+        {
+          "tool": "reticle_act",
+          "anchor": {
+            "kind": "role",
+            "role": "button",
+            "name": "Crear cuenta"
+          },
+          "args": {},
+          "action": "click",
+          "source": {
+            "file": "src/app/(auth)/registro/page.tsx",
+            "line": 9
+          },
+          "expect": {
+            "kind": "text",
+            "contains": "Revisa tu email"
+          }
+        }
+      ],
+      "page": "/registro"
+    }
+  ],
+  "startPath": "/registro",
+  "intent": "The text \"Revisa tu email\" appears",
+  "intentDerived": true,
+  "requires": [
+    {
+      "kind": "route",
+      "pathname": "/registro"
+    }
+  ],
+  "ensures": [
+    {
+      "kind": "route",
+      "pathname": "/registro"
+    }
+  ],
+  "author": {
+    "agent": "claude-code"
+  }
+}

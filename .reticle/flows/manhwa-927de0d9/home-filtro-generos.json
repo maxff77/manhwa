@@ -1,0 +1,136 @@
+{
+  "version": 2,
+  "name": "home-filtro-generos",
+  "projectId": "manhwa-927de0d9",
+  "createdAt": 1795653407451,
+  "steps": [
+    {
+      "tool": "reticle_act_sequence",
+      "anchor": {
+        "kind": "role",
+        "role": "row",
+        "name": "Romance",
+        "within": [
+          "grid"
+        ]
+      },
+      "steps": [
+        {
+          "tool": "reticle_act",
+          "anchor": {
+            "kind": "role",
+            "role": "row",
+            "name": "Romance",
+            "within": [
+              "grid"
+            ]
+          },
+          "args": {},
+          "action": "click",
+          "source": {
+            "file": "src/app/page.tsx",
+            "line": 175
+          },
+          "expect": {
+            "kind": "allOf",
+            "predicates": [
+              {
+                "kind": "route",
+                "pathname": "/"
+              },
+              {
+                "kind": "element",
+                "query": {
+                  "role": "heading",
+                  "name": "Romance"
+                }
+              },
+              {
+                "kind": "text",
+                "contains": "Quitar filtros"
+              }
+            ]
+          }
+        },
+        {
+          "tool": "reticle_act",
+          "anchor": {
+            "kind": "role",
+            "role": "row",
+            "name": "Drama",
+            "within": [
+              "grid"
+            ]
+          },
+          "args": {},
+          "action": "click",
+          "source": {
+            "file": "src/app/page.tsx",
+            "line": 175
+          },
+          "expect": {
+            "kind": "element",
+            "query": {
+              "role": "heading",
+              "name": "Drama o Romance"
+            }
+          }
+        },
+        {
+          "tool": "reticle_act",
+          "anchor": {
+            "kind": "role",
+            "role": "link",
+            "name": "Quitar filtros",
+            "within": [
+              "region"
+            ]
+          },
+          "args": {},
+          "action": "click",
+          "source": {
+            "file": "src/app/page.tsx",
+            "line": 239
+          },
+          "expect": {
+            "kind": "allOf",
+            "predicates": [
+              {
+                "kind": "element",
+                "query": {
+                  "role": "heading",
+                  "name": "Últimos capítulos"
+                }
+              },
+              {
+                "kind": "element",
+                "query": {
+                  "role": "heading",
+                  "name": "Drama o Romance"
+                },
+                "absent": true
+              }
+            ]
+          }
+        }
+      ],
+      "timeoutMs": 15000,
+      "source": {
+        "file": "src/components/genre-filter.tsx",
+        "line": 55
+      }
+    }
+  ],
+  "startPath": "/",
+  "intent": "A visitor marks one or more genres on the home. The home shows only Series of those genres, with the genre names as the heading. Quitar filtros returns to the rails.",
+  "requires": [
+    {
+      "kind": "route",
+      "pathname": "/"
+    }
+  ],
+  "author": {
+    "agent": "claude-code"
+  },
+  "intentId": "flow:home-filtro-generos"
+}

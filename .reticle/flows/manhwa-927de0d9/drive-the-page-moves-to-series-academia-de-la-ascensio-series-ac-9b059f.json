@@ -1,0 +1,50 @@
+{
+  "version": 2,
+  "name": "drive-the-page-moves-to-series-academia-de-la-ascensio-series-ac-9b059f",
+  "projectId": "manhwa-927de0d9",
+  "createdAt": 1795740558048,
+  "steps": [
+    {
+      "tool": "reticle_act",
+      "anchor": {
+        "kind": "role",
+        "role": "link",
+        "name": "Capítulo 3 2 ene 2026",
+        "within": [
+          "listitem",
+          "list"
+        ]
+      },
+      "args": {},
+      "action": "click",
+      "source": {
+        "file": "src/app/series/[slug]/page.tsx",
+        "line": 121
+      },
+      "expect": {
+        "kind": "route",
+        "pathname": "/series/academia-de-la-ascension/capitulo/capitulo-3"
+      },
+      "page": "/series/academia-de-la-ascension",
+      "endPage": "/series/academia-de-la-ascension/capitulo/capitulo-3"
+    }
+  ],
+  "startPath": "/series/academia-de-la-ascension",
+  "intent": "The page moves to /series/academia-de-la-ascension/capitulo/capitulo-3",
+  "intentDerived": true,
+  "requires": [
+    {
+      "kind": "route",
+      "pathname": "/series/academia-de-la-ascension"
+    }
+  ],
+  "ensures": [
+    {
+      "kind": "route",
+      "pathname": "/series/academia-de-la-ascension/capitulo/capitulo-3"
+    }
+  ],
+  "author": {
+    "agent": "claude-code"
+  }
+}

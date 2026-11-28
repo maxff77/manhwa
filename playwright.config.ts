@@ -15,6 +15,11 @@ process.env.TEST_IMAGE_ORIGIN ??= "http://127.0.0.1:* http://localhost:*";
 const PORT = 3100;
 const BASE_URL = `http://127.0.0.1:${PORT}`;
 
+// Better Auth firma los tokens de verificación con este secreto y arma los
+// enlaces con BETTER_AUTH_URL: sin él los emails apuntarían a otro origen.
+process.env.BETTER_AUTH_SECRET ??= "test-secret-de-32-caracteres-minimo-ok";
+process.env.BETTER_AUTH_URL ??= BASE_URL;
+
 export default defineConfig({
   testDir: "./tests",
   // El smoke contra Olympus (tests/smoke) usa red real y lo corre una persona:
@@ -42,6 +47,9 @@ export default defineConfig({
       // El arnés sirve las imágenes de fixture desde un origen local; la CSP
       // lo permite solo con esta variable (v1.md), nunca en producción real.
       TEST_IMAGE_ORIGIN: "http://127.0.0.1:* http://localhost:*",
+      BETTER_AUTH_SECRET: process.env.BETTER_AUTH_SECRET,
+      BETTER_AUTH_URL: BASE_URL,
+      EMAIL_SENDER: "fake",
     },
   },
 });

@@ -1,0 +1,30 @@
+{
+  "intents": {
+    "flow:drive-el-bot-n-de-tema-cambia-la-app-al-modo-claro-del": {
+      "declaredAt": 1795806091448,
+      "id": "flow:drive-el-bot-n-de-tema-cambia-la-app-al-modo-claro-del",
+      "state": "declared",
+      "statement": "El botón de tema cambia la app al modo claro del theme monocromo.",
+      "status": "proposed",
+      "subject": "drive-el-bot-n-de-tema-cambia-la-app-al",
+      "surface": {
+        "flow": "drive-el-bot-n-de-tema-cambia-la-app-al-modo-claro-del"
+      },
+      "updatedAt": 1795806091450
+    },
+    "flow:drive-el-bot-n-de-tema-cambia-la-app-al-modo-oscuro-de": {
+      "declaredAt": 1795651871271,
+      "id": "flow:drive-el-bot-n-de-tema-cambia-la-app-al-modo-oscuro-de",
+      "state": "declared",
+      "statement": "El botón de tema cambia la app al modo oscuro del theme monocromo.",
+      "status": "proposed",
+      "subject": "drive-el-bot-n-de-tema-cambia-la-app-al",
+      "surface": {
+        "flow": "drive-el-bot-n-de-tema-cambia-la-app-al-modo-oscuro-de"
+      },
+      "updatedAt": 1795651871274
+    }
+  },
+  "subject": "drive-el-bot-n-de-tema-cambia-la-app-al",
+  "version": 1
+}

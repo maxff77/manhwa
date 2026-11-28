@@ -200,6 +200,7 @@ Variables de entorno:
 | `DISCORD_CLIENT_ID` / `DISCORD_CLIENT_SECRET` | OAuth Discord |
 | `RESEND_API_KEY` | Envío de email |
 | `EMAIL_FROM` | `noreply@send.<dominio>` |
+| `EMAIL_SENDER` | `fake` selecciona el emisor de tests; sin valor se usa Resend |
 
 ## Email
 
@@ -208,6 +209,13 @@ Variables de entorno:
 - `onboarding@resend.dev` solo puede enviar a la dirección de la propia cuenta y es únicamente para la prueba inicial. Producción exige dominio verificado.
 - Dos plantillas con React Email, en español: verificación de email y reset de contraseña.
 - Plan gratuito: 3.000 emails/mes con tope de 100/día. Con verificación obligatoria, cada registro consume uno.
+
+### Emisor inyectable (#26)
+
+- `src/lib/email.tsx` expone `EmailSender` y `getEmailSender()`. La configuración real es Resend (`RESEND_API_KEY` + `EMAIL_FROM`); si falta alguna de las dos, el envío lanza error en vez de fallar en silencio.
+- `EMAIL_SENDER=fake` guarda los mensajes en memoria del proceso de la app. El arnés de Playwright lo fija en `webServer.env`, así que ningún test sale a la red.
+- `GET /api/test/emails` devuelve la bandeja y `DELETE` la vacía; ambos responden 404 sin `EMAIL_SENDER=fake`. Los tests leen de ahí el enlace real de verificación (no fabrican tokens) y `tests/support/db.ts` vacía la bandeja entre tests junto al TRUNCATE.
+- Configuración real pendiente de pre-lanzamiento: verificar `send.<dominio>` en Resend, cargar `RESEND_API_KEY` y `EMAIL_FROM`, y dejar `EMAIL_SENDER` sin valor.
 
 ## Pendientes de pre-lanzamiento
 

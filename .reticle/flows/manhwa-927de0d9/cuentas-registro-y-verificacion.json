@@ -1,0 +1,97 @@
+{
+  "version": 2,
+  "name": "cuentas-registro-y-verificacion",
+  "projectId": "manhwa-927de0d9",
+  "createdAt": 1795865536541,
+  "steps": [
+    {
+      "tool": "reticle_act_sequence",
+      "anchor": {
+        "kind": "role",
+        "role": "textbox",
+        "name": "Email"
+      },
+      "steps": [
+        {
+          "tool": "reticle_act",
+          "anchor": {
+            "kind": "role",
+            "role": "textbox",
+            "name": "Email"
+          },
+          "args": {
+            "value": "reticle26b@example.com"
+          },
+          "action": "fill",
+          "source": {
+            "file": "src/app/(auth)/registro/page.tsx",
+            "line": 9
+          }
+        },
+        {
+          "tool": "reticle_act",
+          "anchor": {
+            "kind": "role",
+            "role": "textbox",
+            "name": "Username"
+          },
+          "args": {
+            "value": "reticle_lectora_b"
+          },
+          "action": "fill",
+          "source": {
+            "file": "src/app/(auth)/registro/page.tsx",
+            "line": 9
+          }
+        },
+        {
+          "tool": "reticle_act",
+          "anchor": {
+            "kind": "role",
+            "role": "textbox",
+            "name": "Contraseña"
+          },
+          "args": {
+            "value": "<redacted: supply at replay>",
+            "secret": "RETICLE_SECRET_FIELD_EDF9CF90"
+          },
+          "action": "fill",
+          "source": {
+            "file": "src/app/(auth)/registro/page.tsx",
+            "line": 9
+          }
+        },
+        {
+          "tool": "reticle_act",
+          "anchor": {
+            "kind": "role",
+            "role": "button",
+            "name": "Crear cuenta"
+          },
+          "args": {},
+          "action": "click",
+          "source": {
+            "file": "src/app/(auth)/registro/page.tsx",
+            "line": 9
+          },
+          "expect": {
+            "kind": "text",
+            "contains": "Revisa tu email"
+          }
+        }
+      ]
+    }
+  ],
+  "startPath": "/registro",
+  "intent": "A visitor registers with email, password and username. The app sends a verification link. The visitor opens the link and lands on the Catalog with an active session shown in the header.",
+  "requires": [
+    {
+      "kind": "route",
+      "pathname": "/registro"
+    }
+  ],
+  "author": {
+    "agent": "claude-code"
+  },
+  "intentId": "flow:cuentas-registro-y-verificacion"
+}

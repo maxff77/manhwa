@@ -1,0 +1,120 @@
+{
+  "version": 2,
+  "name": "drive-the-page-moves-to-and-the-text-series-de-drama-a-genre-rom",
+  "projectId": "manhwa-927de0d9",
+  "createdAt": 1795659087372,
+  "steps": [
+    {
+      "tool": "reticle_act_sequence",
+      "anchor": {
+        "kind": "role",
+        "role": "row",
+        "name": "Romance",
+        "within": [
+          "grid"
+        ]
+      },
+      "steps": [
+        {
+          "tool": "reticle_act",
+          "anchor": {
+            "kind": "role",
+            "role": "row",
+            "name": "Romance",
+            "within": [
+              "grid"
+            ]
+          },
+          "args": {},
+          "action": "click",
+          "source": {
+            "file": "src/components/genre-filter.tsx",
+            "line": 54
+          },
+          "expect": {
+            "kind": "allOf",
+            "predicates": [
+              {
+                "kind": "route",
+                "pathname": "/"
+              },
+              {
+                "kind": "text",
+                "contains": "Series de Drama"
+              },
+              {
+                "kind": "element",
+                "query": {
+                  "role": "heading",
+                  "name": "Drama"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "tool": "reticle_act",
+          "anchor": {
+            "kind": "role",
+            "role": "link",
+            "name": "Quitar filtros",
+            "within": [
+              "region"
+            ]
+          },
+          "args": {},
+          "action": "click",
+          "source": {
+            "file": "src/app/page.tsx",
+            "line": 248
+          },
+          "expect": {
+            "kind": "allOf",
+            "predicates": [
+              {
+                "kind": "text",
+                "contains": "Series",
+                "satisfies": {
+                  "property": "matchesPattern",
+                  "pattern": "\\d[\\d,.]* Series"
+                }
+              },
+              {
+                "kind": "element",
+                "query": {
+                  "role": "heading",
+                  "name": "Últimos capítulos"
+                }
+              }
+            ]
+          }
+        }
+      ],
+      "timeoutMs": 15000,
+      "page": "/?genre=Romance&genre=Drama",
+      "endPage": "/",
+      "source": {
+        "file": "src/components/genre-filter.tsx",
+        "line": 55
+      }
+    }
+  ],
+  "startPath": "/?genre=Romance&genre=Drama",
+  "intent": "The page moves to / and the text \"Series de Drama\" appears and the heading \"Drama\" appears, then the text \"896 Series\" appears and the heading \"Últimos capítulos\" appears",
+  "intentDerived": true,
+  "requires": [
+    {
+      "kind": "route",
+      "pathname": "/?genre=Romance&genre=Drama"
+    }
+  ],
+  "ensures": [
+    {
+      "kind": "route",
+      "pathname": "/"
+    }
+  ],
+  "author": {
+    "agent": "claude-code"
+  }
+}

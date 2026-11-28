@@ -1,0 +1,64 @@
+{
+  "version": 2,
+  "name": "drive-the-text-cap-tulo-162-2-appears-series-los-gemelos-baek",
+  "projectId": "manhwa-927de0d9",
+  "createdAt": 1795798657927,
+  "steps": [
+    {
+      "tool": "reticle_act_sequence",
+      "anchor": {
+        "kind": "testid",
+        "value": "pagina-20",
+        "source": {
+          "file": "src/components/reader.tsx",
+          "line": 330,
+          "column": 12
+        }
+      },
+      "steps": [
+        {
+          "tool": "reticle_act",
+          "anchor": {
+            "kind": "testid",
+            "value": "pagina-20",
+            "source": {
+              "file": "src/components/reader.tsx",
+              "line": 330,
+              "column": 12
+            }
+          },
+          "args": {},
+          "action": "scrollIntoView",
+          "expect": {
+            "kind": "text",
+            "contains": "Capítulo",
+            "satisfies": {
+              "property": "matchesPattern",
+              "pattern": "Capítulo \\d[\\d,.]* · \\d[\\d,.]*"
+            }
+          }
+        }
+      ],
+      "timeoutMs": 30000,
+      "page": "/series/los-gemelos-baek/capitulo/162"
+    }
+  ],
+  "startPath": "/series/los-gemelos-baek/capitulo/162",
+  "intent": "The text \"Capítulo 162 · 2\" appears",
+  "intentDerived": true,
+  "requires": [
+    {
+      "kind": "route",
+      "pathname": "/series/los-gemelos-baek/capitulo/162"
+    }
+  ],
+  "ensures": [
+    {
+      "kind": "route",
+      "pathname": "/series/los-gemelos-baek/capitulo/162"
+    }
+  ],
+  "author": {
+    "agent": "claude-code"
+  }
+}

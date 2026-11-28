@@ -1,0 +1,158 @@
+"use client";
+
+import { Alert, Button, Description, FieldError, Form, Input, Label, TextField } from "@heroui/react";
+import NextLink from "next/link";
+import { useState } from "react";
+
+import { authClient } from "@/lib/auth-client";
+
+/** Traduce los códigos de Better Auth a mensajes del producto (#26). */
+function mensaje(code: string | undefined): string {
+  switch (code) {
+    case "EMAIL_NOT_VERIFIED":
+      return "Verifica tu email antes de entrar. Te reenviamos el enlace.";
+    case "USER_ALREADY_EXISTS":
+      return "Ya existe una cuenta con ese email.";
+    case "USERNAME_IS_ALREADY_TAKEN":
+      return "Ese username ya está en uso.";
+    case "USERNAME_REQUIRED":
+      return "Elige un username.";
+    case "INVALID_USERNAME":
+      return "Username no válido: 3–20 caracteres, empieza por letra, sin palabras reservadas.";
+    case "USERNAME_TOO_SHORT":
+    case "USERNAME_TOO_LONG":
+      return "El username mide entre 3 y 20 caracteres.";
+    case "INVALID_EMAIL_OR_PASSWORD":
+    case "INVALID_PASSWORD":
+      return "Email o contraseña incorrectos.";
+    default:
+      if (code?.startsWith("TOO_MANY")) return "Demasiados intentos. Espera un minuto.";
+      return "No se pudo completar. Inténtalo de nuevo.";
+  }
+}
+
+export function AuthForm({ mode }: { mode: "registro" | "login" }) {
+  const registro = mode === "registro";
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [sent, setSent] = useState(false);
+
+  async function onSubmit(event: React.SyntheticEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const data = new FormData(event.currentTarget);
+    const email = String(data.get("email") ?? "");
+    const password = String(data.get("password") ?? "");
+    // Volver a la página que inició el registro (auth.md).
+    const callbackURL = new URLSearchParams(window.location.search).get("next") ?? "/";
+    setPending(true);
+    setError(null);
+    const result = registro
+      ? await authClient.signUp.email({
+          email,
+          password,
+          name: String(data.get("name") ?? ""),
+          username: String(data.get("username") ?? ""),
+          callbackURL,
+        })
+      : await authClient.signIn.email({ email, password, callbackURL });
+    setPending(false);
+    if (result.error) {
+      // El rate limit responde 429 sin código de dominio.
+      setError(mensaje(result.error.code ?? (result.error.status === 429 ? "TOO_MANY" : undefined)));
+      return;
+    }
+    if (registro) {
+      setSent(true);
+      return;
+    }
+    window.location.assign(callbackURL);
+  }
+
+  if (sent) {
+    return (
+      <Alert status="success">
+        <Alert.Indicator />
+        <Alert.Content>
+          <Alert.Title>Revisa tu email</Alert.Title>
+          <Alert.Description>
+            Enviamos un enlace de verificación. Ábrelo para iniciar sesión; caduca en una hora.
+          </Alert.Description>
+        </Alert.Content>
+      </Alert>
+    );
+  }
+
+  return (
+    <Form className="flex flex-col gap-4" onSubmit={onSubmit}>
+      {error ? (
+        <Alert status="danger">
+          <Alert.Indicator />
+          <Alert.Content>
+            <Alert.Description>{error}</Alert.Description>
+          </Alert.Content>
+        </Alert>
+      ) : null}
+      <TextField isRequired fullWidth name="email" type="email" autoComplete="email">
+        <Label>Email</Label>
+        <Input placeholder="tu@email.com" />
+        <FieldError />
+      </TextField>
+      {registro ? (
+        <TextField
+          isRequired
+          fullWidth
+          name="username"
+          minLength={3}
+          maxLength={20}
+          autoComplete="username"
+        >
+          <Label>Username</Label>
+          <Input placeholder="ana_lectora" />
+          <Description>3–20 caracteres: letras minúsculas, números y guion bajo.</Description>
+          <FieldError />
+        </TextField>
+      ) : null}
+      <TextField
+        isRequired
+        fullWidth
+        name="password"
+        type="password"
+        minLength={8}
+        maxLength={128}
+        autoComplete={registro ? "new-password" : "current-password"}
+      >
+        <Label>Contraseña</Label>
+        <Input />
+        <Description>Mínimo 8 caracteres.</Description>
+        <FieldError />
+      </TextField>
+      {registro ? (
+        <TextField fullWidth name="name" autoComplete="name">
+          <Label>Nombre (opcional)</Label>
+          <Input />
+          <Description>Si lo dejas vacío usamos la parte local de tu email.</Description>
+        </TextField>
+      ) : null}
+      <Button fullWidth isPending={pending} type="submit">
+        {registro ? "Crear cuenta" : "Entrar"}
+      </Button>
+      <p className="text-sm text-muted">
+        {registro ? (
+          <>
+            ¿Ya tienes cuenta?{" "}
+            <NextLink className="underline" href="/entrar">
+              Entrar
+            </NextLink>
+          </>
+        ) : (
+          <>
+            ¿Sin cuenta?{" "}
+            <NextLink className="underline" href="/registro">
+              Crear cuenta
+            </NextLink>
+          </>
+        )}
+      </p>
+    </Form>
+  );
+}

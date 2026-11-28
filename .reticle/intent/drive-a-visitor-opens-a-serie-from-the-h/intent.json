@@ -1,0 +1,18 @@
+{
+  "intents": {
+    "flow:drive-a-visitor-opens-a-serie-from-the-home-the-serie": {
+      "declaredAt": 1795781350914,
+      "id": "flow:drive-a-visitor-opens-a-serie-from-the-home-the-serie",
+      "state": "declared",
+      "statement": "A visitor opens a Serie from the home. The Serie page shows its Chapter list and each Chapter links to the reader route.",
+      "status": "proposed",
+      "subject": "drive-a-visitor-opens-a-serie-from-the-h",
+      "surface": {
+        "flow": "drive-a-visitor-opens-a-serie-from-the-home-the-serie"
+      },
+      "updatedAt": 1795781350917
+    }
+  },
+  "subject": "drive-a-visitor-opens-a-serie-from-the-h",
+  "version": 1
+}

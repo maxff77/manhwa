@@ -1,0 +1,151 @@
+{
+  "version": 2,
+  "name": "drive-the-heading-resultados-para-el-h-roe-regresa-app-q-el-h-c3",
+  "projectId": "manhwa-927de0d9",
+  "createdAt": 1795815898498,
+  "steps": [
+    {
+      "tool": "reticle_act_sequence",
+      "anchor": {
+        "kind": "role",
+        "role": "searchbox",
+        "name": "Buscar Series",
+        "within": [
+          "group"
+        ]
+      },
+      "steps": [
+        {
+          "tool": "reticle_act",
+          "anchor": {
+            "kind": "role",
+            "role": "searchbox",
+            "name": "Buscar Series",
+            "within": [
+              "group"
+            ]
+          },
+          "args": {
+            "value": "El Héroe Regresa"
+          },
+          "action": "fill",
+          "source": {
+            "file": "src/components/catalog-search.tsx",
+            "line": 37
+          }
+        },
+        {
+          "tool": "reticle_act",
+          "anchor": {
+            "kind": "role",
+            "role": "searchbox",
+            "name": "Buscar Series",
+            "within": [
+              "group"
+            ]
+          },
+          "args": {
+            "text": "Enter"
+          },
+          "action": "press",
+          "source": {
+            "file": "src/components/catalog-search.tsx",
+            "line": 37
+          },
+          "expect": {
+            "kind": "element",
+            "query": {
+              "role": "heading",
+              "name": "Resultados para «El Héroe Regresa»"
+            }
+          }
+        }
+      ],
+      "page": "/?q=El+H%C3%A9roe+Regresa&status=completed"
+    },
+    {
+      "tool": "reticle_act_sequence",
+      "anchor": {
+        "kind": "role",
+        "role": "button",
+        "name": "Completada Estado"
+      },
+      "steps": [
+        {
+          "tool": "reticle_act",
+          "anchor": {
+            "kind": "role",
+            "role": "button",
+            "name": "Completada Estado"
+          },
+          "args": {},
+          "action": "click",
+          "source": {
+            "file": "src/components/status-filter.tsx",
+            "line": 26
+          },
+          "expect": {
+            "kind": "element",
+            "query": {
+              "role": "option",
+              "name": "Completada"
+            }
+          }
+        }
+      ],
+      "page": "/?q=El+H%C3%A9roe+Regresa&status=completed"
+    },
+    {
+      "tool": "reticle_act_sequence",
+      "anchor": {
+        "kind": "role",
+        "role": "option",
+        "name": "Completada",
+        "within": [
+          "listbox",
+          "dialog"
+        ]
+      },
+      "steps": [
+        {
+          "tool": "reticle_act",
+          "anchor": {
+            "kind": "role",
+            "role": "option",
+            "name": "Completada",
+            "within": [
+              "listbox",
+              "dialog"
+            ]
+          },
+          "args": {},
+          "action": "click",
+          "source": {
+            "file": "src/app/layout.tsx",
+            "line": 25
+          }
+        }
+      ],
+      "page": "/?q=El+H%C3%A9roe+Regresa&status=completed",
+      "endPage": "/?q=El+H%C3%A9roe+Regresa"
+    }
+  ],
+  "startPath": "/?q=El+H%C3%A9roe+Regresa&status=completed",
+  "intent": "The heading \"Resultados para «El Héroe Regresa»\" appears, then the option \"Completada\" appears",
+  "intentDerived": true,
+  "requires": [
+    {
+      "kind": "route",
+      "pathname": "/?q=El+H%C3%A9roe+Regresa&status=completed"
+    }
+  ],
+  "ensures": [
+    {
+      "kind": "route",
+      "pathname": "/?q=El+H%C3%A9roe+Regresa"
+    }
+  ],
+  "author": {
+    "agent": "claude-code"
+  }
+}

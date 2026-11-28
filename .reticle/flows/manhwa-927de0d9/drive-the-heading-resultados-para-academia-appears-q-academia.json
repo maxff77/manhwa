@@ -1,0 +1,90 @@
+{
+  "version": 2,
+  "name": "drive-the-heading-resultados-para-academia-appears-q-academia",
+  "projectId": "manhwa-927de0d9",
+  "createdAt": 1795809808556,
+  "steps": [
+    {
+      "tool": "reticle_act_sequence",
+      "anchor": {
+        "kind": "role",
+        "role": "searchbox",
+        "name": "Buscar Series",
+        "within": [
+          "group"
+        ]
+      },
+      "steps": [
+        {
+          "tool": "reticle_act",
+          "anchor": {
+            "kind": "role",
+            "role": "searchbox",
+            "name": "Buscar Series",
+            "within": [
+              "group"
+            ]
+          },
+          "args": {
+            "value": "academia"
+          },
+          "action": "fill",
+          "source": {
+            "file": "src/components/catalog-search.tsx",
+            "line": 37
+          }
+        },
+        {
+          "tool": "reticle_act",
+          "anchor": {
+            "kind": "role",
+            "role": "searchbox",
+            "name": "Buscar Series",
+            "within": [
+              "group"
+            ]
+          },
+          "args": {
+            "text": "Enter"
+          },
+          "action": "press",
+          "source": {
+            "file": "src/components/catalog-search.tsx",
+            "line": 37
+          },
+          "expect": {
+            "kind": "element",
+            "query": {
+              "role": "heading",
+              "name": "Resultados para «academia»"
+            }
+          }
+        }
+      ],
+      "page": "/?q=ACADEMIA",
+      "endPage": "/?q=academia",
+      "source": {
+        "file": "src/components/catalog-search.tsx",
+        "line": 37
+      }
+    }
+  ],
+  "startPath": "/?q=ACADEMIA",
+  "intent": "The heading \"Resultados para «academia»\" appears",
+  "intentDerived": true,
+  "requires": [
+    {
+      "kind": "route",
+      "pathname": "/?q=ACADEMIA"
+    }
+  ],
+  "ensures": [
+    {
+      "kind": "route",
+      "pathname": "/?q=academia"
+    }
+  ],
+  "author": {
+    "agent": "claude-code"
+  }
+}

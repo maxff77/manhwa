@@ -1,0 +1,48 @@
+{
+  "version": 2,
+  "name": "drive-the-button-usar-tema-oscuro-appears",
+  "projectId": "manhwa-927de0d9",
+  "createdAt": 1795811952489,
+  "steps": [
+    {
+      "tool": "reticle_act",
+      "anchor": {
+        "kind": "role",
+        "role": "button",
+        "name": "Usar tema claro"
+      },
+      "args": {},
+      "action": "click",
+      "source": {
+        "file": "src/components/site-header.tsx",
+        "line": 21
+      },
+      "expect": {
+        "kind": "element",
+        "query": {
+          "role": "button",
+          "name": "Usar tema oscuro"
+        }
+      },
+      "page": "/"
+    }
+  ],
+  "startPath": "/",
+  "intent": "The button \"Usar tema oscuro\" appears",
+  "intentDerived": true,
+  "requires": [
+    {
+      "kind": "route",
+      "pathname": "/"
+    }
+  ],
+  "ensures": [
+    {
+      "kind": "route",
+      "pathname": "/"
+    }
+  ],
+  "author": {
+    "agent": "claude-code"
+  }
+}

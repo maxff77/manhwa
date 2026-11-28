@@ -23,8 +23,11 @@ export async function resetDb() {
 
 export const test = base.extend<{ cleanDb: void }>({
   cleanDb: [
-    async ({}, use) => {
+    async ({ request }, use) => {
       await resetDb();
+      // La bandeja del emisor falso vive en el proceso de la app, no en la
+      // base: truncar no la vacía y los emails del test anterior se mezclaban.
+      await request.delete("/api/test/emails");
       await use();
     },
     { auto: true },

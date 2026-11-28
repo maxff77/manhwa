@@ -2,12 +2,14 @@ import { buttonVariants } from "@heroui/styles";
 import NextLink from "next/link";
 
 import { ThemeToggle } from "@/components/theme-toggle";
+import { getSession } from "@/lib/session";
 
 /**
  * Barra de la app fuera del lector. La raíz (el Catálogo) muestra la marca; las
  * pantallas de debajo muestran «‹ Destino» para subir un nivel, como en el móvil.
  */
-export function SiteHeader({ back }: { back?: { href: string; label: string } }) {
+export async function SiteHeader({ back }: { back?: { href: string; label: string } }) {
+  const session = await getSession();
   return (
     <>
       <a
@@ -46,7 +48,19 @@ export function SiteHeader({ back }: { back?: { href: string; label: string } })
               Manhwa
             </NextLink>
           )}
-          <ThemeToggle />
+          <div className="flex items-center gap-1">
+            {session ? (
+              <span className="px-3 text-sm text-muted">@{session.user.username ?? session.user.name}</span>
+            ) : (
+              <NextLink
+                href="/entrar"
+                className={buttonVariants({ variant: "ghost", size: "lg", className: "px-3" })}
+              >
+                Entrar
+              </NextLink>
+            )}
+            <ThemeToggle />
+          </div>
         </div>
       </header>
     </>

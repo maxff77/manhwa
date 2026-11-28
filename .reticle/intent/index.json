@@ -1,6 +1,12 @@
 {
   "entries": [
     {
+      "id": "flow:cuentas-registro-y-verificacion",
+      "statement": "A visitor registers with email, password and username. The app sends a…",
+      "status": "proposed",
+      "subject": "cuentas-registro-y-verificacion"
+    },
+    {
       "id": "flow:drive-a-visitor-opens-a-serie-from-the-home-the-serie",
       "statement": "A visitor opens a Serie from the home. The Serie page shows its Chapter…",
       "status": "proposed",
@@ -183,6 +189,12 @@
     {
       "id": "inline:la-home-carga-sin-errores-y-muestra-el-cat-logo-0be5ce5f",
       "statement": "la home carga sin errores y muestra el Catálogo vacío",
+      "status": "proved",
+      "subject": "unsorted"
+    },
+    {
+      "id": "inline:opening-the-email-verification-link-signs-the-vi-d9ba3c2e",
+      "statement": "Opening the email verification link signs the visitor in: the Catalog h…",
       "status": "proved",
       "subject": "unsorted"
     },

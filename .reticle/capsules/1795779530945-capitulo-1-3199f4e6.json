@@ -1,0 +1,25 @@
+{
+  "version": 1,
+  "origin": "failed-assert",
+  "expected": "net",
+  "observed": "/chapters/1/pages responded 404 (expected 200)",
+  "steps": [
+    {
+      "tool": "reticle_act",
+      "anchor": {
+        "kind": "testid",
+        "value": "capitulo-1",
+        "source": {
+          "file": "src/app/series/[slug]/page.tsx",
+          "line": 281,
+          "column": 30
+        }
+      },
+      "action": "click"
+    }
+  ],
+  "id": "1795779530945-capitulo-1-3199f4e6",
+  "createdAt": 1795779530946,
+  "seen": 1,
+  "lastSeenAt": 1795779530946
+}

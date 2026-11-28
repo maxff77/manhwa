@@ -1,0 +1,18 @@
+{
+  "intents": {
+    "flow:home-filtro-generos": {
+      "declaredAt": 1795653407451,
+      "id": "flow:home-filtro-generos",
+      "state": "declared",
+      "statement": "A visitor marks one or more genres on the home. The home shows only Series of those genres, with the genre names as the heading. Quitar filtros returns to the rails.",
+      "status": "proposed",
+      "subject": "home-filtro-generos",
+      "surface": {
+        "flow": "home-filtro-generos"
+      },
+      "updatedAt": 1795653407453
+    }
+  },
+  "subject": "home-filtro-generos",
+  "version": 1
+}

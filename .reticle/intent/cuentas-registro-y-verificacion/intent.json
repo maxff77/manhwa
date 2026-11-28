@@ -1,0 +1,18 @@
+{
+  "intents": {
+    "flow:cuentas-registro-y-verificacion": {
+      "declaredAt": 1795865536541,
+      "id": "flow:cuentas-registro-y-verificacion",
+      "state": "declared",
+      "statement": "A visitor registers with email, password and username. The app sends a verification link. The visitor opens the link and lands on the Catalog with an active session shown in the header.",
+      "status": "proposed",
+      "subject": "cuentas-registro-y-verificacion",
+      "surface": {
+        "flow": "cuentas-registro-y-verificacion"
+      },
+      "updatedAt": 1795865536547
+    }
+  },
+  "subject": "cuentas-registro-y-verificacion",
+  "version": 1
+}

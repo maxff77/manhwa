@@ -1,0 +1,48 @@
+{
+  "version": 2,
+  "name": "drive-el-bot-n-de-tema-cambia-la-app-al-modo-oscuro-de",
+  "projectId": "manhwa-927de0d9",
+  "createdAt": 1795651871212,
+  "steps": [
+    {
+      "tool": "reticle_act",
+      "anchor": {
+        "kind": "role",
+        "role": "button",
+        "name": "Usar tema oscuro"
+      },
+      "args": {},
+      "action": "click",
+      "source": {
+        "file": "src/app/page.tsx",
+        "line": 146
+      },
+      "expect": {
+        "kind": "element",
+        "query": {
+          "role": "button",
+          "name": "Usar tema claro"
+        }
+      },
+      "page": "/"
+    }
+  ],
+  "startPath": "/",
+  "intent": "El botón de tema cambia la app al modo oscuro del theme monocromo.",
+  "requires": [
+    {
+      "kind": "route",
+      "pathname": "/"
+    }
+  ],
+  "ensures": [
+    {
+      "kind": "route",
+      "pathname": "/"
+    }
+  ],
+  "author": {
+    "agent": "claude-code"
+  },
+  "intentId": "flow:drive-el-bot-n-de-tema-cambia-la-app-al-modo-oscuro-de"
+}

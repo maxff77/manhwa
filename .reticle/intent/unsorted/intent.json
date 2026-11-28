@@ -188,6 +188,34 @@
       "subject": "unsorted",
       "updatedAt": 1794851090594
     },
+    "inline:opening-the-email-verification-link-signs-the-vi-d9ba3c2e": {
+      "binding": {
+        "kind": "allOf",
+        "predicates": [
+          {
+            "kind": "route",
+            "pathname": "/"
+          },
+          {
+            "contains": "@reticle_lectora_b",
+            "kind": "text"
+          }
+        ]
+      },
+      "declaredAt": 1795865769527,
+      "id": "inline:opening-the-email-verification-link-signs-the-vi-d9ba3c2e",
+      "provenBy": {
+        "at": 1795865769569,
+        "grade": "presence",
+        "runId": "drive-de4ab6c34bca0009",
+        "verdictId": "reticle_assert:1795865769569"
+      },
+      "state": "proved",
+      "statement": "Opening the email verification link signs the visitor in: the Catalog header shows their @username instead of the Entrar link.",
+      "status": "proved",
+      "subject": "unsorted",
+      "updatedAt": 1795865769574
+    },
     "inline:the-reader-offers-a-chapter-list-opening-it-show-af677c24": {
       "binding": {
         "kind": "element",
