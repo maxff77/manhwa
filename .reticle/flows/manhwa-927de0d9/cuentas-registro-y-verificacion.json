@@ -24,8 +24,7 @@
           },
           "action": "fill",
           "source": {
-            "file": "src/app/(auth)/registro/page.tsx",
-            "line": 9
+            "file": "src/components/auth-form.tsx"
           }
         },
         {
@@ -40,8 +39,7 @@
           },
           "action": "fill",
           "source": {
-            "file": "src/app/(auth)/registro/page.tsx",
-            "line": 9
+            "file": "src/components/auth-form.tsx"
           }
         },
         {
@@ -57,8 +55,7 @@
           },
           "action": "fill",
           "source": {
-            "file": "src/app/(auth)/registro/page.tsx",
-            "line": 9
+            "file": "src/components/auth-form.tsx"
           }
         },
         {
@@ -71,8 +68,7 @@
           "args": {},
           "action": "click",
           "source": {
-            "file": "src/app/(auth)/registro/page.tsx",
-            "line": 9
+            "file": "src/components/auth-form.tsx"
           },
           "expect": {
             "kind": "text",
@@ -81,8 +77,7 @@
         }
       ],
       "source": {
-        "file": "src/app/(auth)/registro/page.tsx",
-        "line": 9
+        "file": "src/components/auth-form.tsx"
       }
     }
   ],

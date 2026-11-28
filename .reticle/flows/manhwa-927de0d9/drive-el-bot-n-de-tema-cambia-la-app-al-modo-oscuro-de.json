@@ -29,8 +29,7 @@
         "value": "theme-toggle"
       },
       "source": {
-        "file": "src/app/page.tsx",
-        "line": 146
+        "file": "src/components/theme-toggle.tsx"
       },
       "action": "click",
       "args": {},

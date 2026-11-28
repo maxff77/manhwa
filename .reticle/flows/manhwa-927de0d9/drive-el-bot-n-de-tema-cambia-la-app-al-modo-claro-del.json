@@ -13,8 +13,7 @@
       "args": {},
       "action": "click",
       "source": {
-        "file": "src/components/site-header.tsx",
-        "line": 21
+        "file": "src/components/theme-toggle.tsx"
       },
       "expect": {
         "kind": "element",
