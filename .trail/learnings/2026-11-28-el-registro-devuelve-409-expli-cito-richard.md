@@ -3,7 +3,7 @@ title: El registro devuelve 409 explícito y los POST con cookie exigen Origin
 author: Richard
 date: 2026-11-28
 branch: design/theme-uber
-cost: { minutes: 166, tokens: 87221051 }
+cost: { minutes: 173, tokens: 92139982 }
 id: l-1a1921eb
 scope: repo
 status: active
@@ -30,6 +30,8 @@ touches:
 - Un control cuyo nombre accesible cambia con el estado (el botón de tema dice «Usar tema claro» u «oscuro»; el bloque de volver del lector lleva el título y el contador de Página) se ancla por testid, nunca por role+name: el flujo derivaba según el estado que dejara el flujo anterior.
 - El formulario de login no manda callbackURL a signIn.email porque con ese campo Better Auth responde redirect:true y su propio cliente hace window.location.href: una recarga completa del documento. La navegación la hace el router de Next (push + refresh) después de la respuesta; refresh hace falta porque la barra es un server component y sin re-leerla seguiría mostrando «Entrar» con la sesión ya creada.
 - Un viaje que termina en una recarga completa queda sin veredicto en Reticle porque el socket muere con el documento: el replay falla con «the page's connection to Reticle was replaced while step 0 was running» (DocumentLostDuringReplay). Con navegación de cliente el mismo flujo pasa, medido: verified:yes en 2,6 s.
+- El criterio «cookies HttpOnly, Secure y SameSite=Lax en producción» no se puede observar en una respuesta real del arnés porque Playwright sirve la app sobre http://127.0.0.1:3100 y Better Auth solo pone Secure cuando la URL pública es https. Se afirma el contrato de la configuración con getCookies de better-auth/cookies: con baseURL https y useSecureCookies:true la cookie se llama __Secure-better-auth.session_token y trae secure:true; con http no lleva ni prefijo ni atributo. Ambos casos mantienen httpOnly, sameSite lax y path /.
+- src/lib/auth.ts deriva useSecureCookies de BETTER_AUTH_URL.startsWith('https://') porque el default de Better Auth mira isProduction, y el arnés de tests corre un build de producción sobre http: sin el override explícito la cookie llevaría Secure en una URL http y el navegador la descartaría.
 
 ## Tried and ruled out
 - src/proxy.ts con matcher vacío para los redirects optimistas de páginas protegidas: next build falla con «matcher needs to be a static string or array of static strings». No hay ninguna página protegida todavía (Biblioteca es #30), así que el archivo se borró en vez de inventarle una ruta.
@@ -39,6 +41,7 @@ touches:
 - Guardar un flujo nuevo por cada viaje conducido a mano: se descartaron dos por ser subconjuntos de flujos ya commiteados, y uno porque su estado final declarado contradecía lo que su propio paso afirmaba.
 - Un proxy con lista de rutas vacía para los redirects de páginas protegidas: el build rechaza una lista vacía y no hay ninguna página protegida todavía.
 - Cambiar solo window.location.assign por router.push manteniendo callbackURL en la petición: descartado porque seguía recargando. La recarga la dispara el redirectPlugin del cliente de Better Auth antes de que el router llegue a ejecutarse, así que el cambio no tenía efecto sobre el veredicto.
+- Levantar un segundo servidor con BETTER_AUTH_URL https para ver el Set-Cookie real: descartado porque exige TLS local y un puerto más, y el contrato que decide el atributo es una función pura ya exportada; probarla cuesta dos asserts.
 
 ## Watch out
 - Todo POST a Better Auth que lleva cookie valida el header Origin (CSRF). El request de Playwright no lo manda: sin él, sign-out responde 403 MISSING_OR_NULL_ORIGIN. Y sin cuerpo JSON responde 415. Los helpers de tests mandan ambos.
@@ -69,3 +72,9 @@ In the code:
 - node_modules/better-auth/dist/client/fetch-plugins.mjs: redirectPlugin hace window.location.href cuando data.url && data.redirect.
 - .reticle/flows/manhwa-927de0d9/cuentas-login-verificado.json: startPath /entrar, expect allOf(route /, text @reticle_login); replay verified:yes.
 - Commit 758f5ea. Suite e2e 60 passed; gate pass:true coverage 23/32.
+- getCookies está exportado en runtime desde better-auth/cookies (verificado: typeof function), no solo en tipos: se puede llamar desde un test sin levantar la app.
+- El maxAge que devuelve getCookies sin opciones de sesión es 604800 (7 días, el default de la librería), no los 30 días configurados: ese número no prueba la duración de sesión, solo la forma de la cookie.
+
+- tests/auth-cookies.spec.ts: dos tests sobre getCookies({baseURL, advanced:{useSecureCookies}}).
+- src/lib/auth.ts: advanced.useSecureCookies = process.env.BETTER_AUTH_URL?.startsWith('https://') ?? false.
+- Commit 1854382. Suite e2e completa: 62 passed. Gate Reticle: pass:true, coverage 23/32.
