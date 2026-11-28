@@ -5,6 +5,23 @@
   "createdAt": 1795802289430,
   "steps": [
     {
+      "tool": "reticle_navigate",
+      "anchor": {
+        "kind": "testid",
+        "value": "pagina-0"
+      },
+      "navigate": "/series/el-dios-demonio/capitulo/1",
+      "expect": {
+        "kind": "element",
+        "query": {
+          "by": "testid",
+          "value": "pagina-0"
+        }
+      },
+      "timeoutMs": 30000,
+      "page": "/series/el-dios-demonio/capitulo/1"
+    },
+    {
       "tool": "reticle_act",
       "anchor": {
         "kind": "role",

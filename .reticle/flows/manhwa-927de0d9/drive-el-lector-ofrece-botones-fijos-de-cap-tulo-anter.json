@@ -5,6 +5,23 @@
   "createdAt": 1795798626519,
   "steps": [
     {
+      "tool": "reticle_navigate",
+      "anchor": {
+        "kind": "testid",
+        "value": "pagina-0"
+      },
+      "navigate": "/series/los-gemelos-baek/capitulo/162",
+      "expect": {
+        "kind": "element",
+        "query": {
+          "by": "testid",
+          "value": "pagina-0"
+        }
+      },
+      "timeoutMs": 30000,
+      "page": "/series/los-gemelos-baek/capitulo/162"
+    },
+    {
       "tool": "reticle_act_sequence",
       "anchor": {
         "kind": "role",
@@ -77,7 +94,11 @@
       ],
       "timeoutMs": 20000,
       "page": "/series/los-gemelos-baek/capitulo/162",
-      "endPage": "/series/los-gemelos-baek/capitulo/163"
+      "endPage": "/series/los-gemelos-baek/capitulo/163",
+      "source": {
+        "file": "src/components/reader.tsx",
+        "line": 444
+      }
     },
     {
       "tool": "reticle_act",

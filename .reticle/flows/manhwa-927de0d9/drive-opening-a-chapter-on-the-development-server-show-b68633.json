@@ -5,6 +5,23 @@
   "createdAt": 1795790295598,
   "steps": [
     {
+      "tool": "reticle_navigate",
+      "anchor": {
+        "kind": "testid",
+        "value": "pagina-0"
+      },
+      "navigate": "/series/convirtiendome-en-el-perro-loco-del-clan-cheon-2/capitulo/1",
+      "expect": {
+        "kind": "element",
+        "query": {
+          "by": "testid",
+          "value": "pagina-0"
+        }
+      },
+      "timeoutMs": 30000,
+      "page": "/series/convirtiendome-en-el-perro-loco-del-clan-cheon-2/capitulo/1"
+    },
+    {
       "tool": "reticle_act",
       "anchor": {
         "kind": "testid",
@@ -26,7 +43,11 @@
         }
       },
       "timeoutMs": 30000,
-      "page": "/series/convirtiendome-en-el-perro-loco-del-clan-cheon-2/capitulo/1"
+      "page": "/series/convirtiendome-en-el-perro-loco-del-clan-cheon-2/capitulo/1",
+      "source": {
+        "file": "src/components/reader.tsx",
+        "line": 345
+      }
     }
   ],
   "startPath": "/series/convirtiendome-en-el-perro-loco-del-clan-cheon-2/capitulo/1",
