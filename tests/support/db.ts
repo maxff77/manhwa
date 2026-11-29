@@ -28,6 +28,9 @@ export const test = base.extend<{ cleanDb: void }>({
       // La bandeja del emisor falso vive en el proceso de la app, no en la
       // base: truncar no la vacía y los emails del test anterior se mezclaban.
       await request.delete("/api/test/emails");
+      // Igual con el perfil del proveedor OAuth falso (#27): sin limpiarlo,
+      // un test hereda el email y el sub que fijó el anterior.
+      await request.delete("/api/test/oauth");
       await use();
     },
     { auto: true },

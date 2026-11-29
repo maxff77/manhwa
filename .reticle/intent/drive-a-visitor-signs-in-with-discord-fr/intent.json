@@ -1,0 +1,21 @@
+{
+  "intents": {
+    "flow:drive-a-visitor-signs-in-with-discord-from-the-login-s": {
+      "binding": {
+        "flow": "drive-a-visitor-signs-in-with-discord-from-the-login-s"
+      },
+      "declaredAt": 1795904623378,
+      "id": "flow:drive-a-visitor-signs-in-with-discord-from-the-login-s",
+      "state": "bound",
+      "statement": "A visitor signs in with Discord from the login screen and lands on the Catalog with an active session shown in the header.",
+      "status": "proposed",
+      "subject": "drive-a-visitor-signs-in-with-discord-fr",
+      "surface": {
+        "flow": "drive-a-visitor-signs-in-with-discord-from-the-login-s"
+      },
+      "updatedAt": 1795904623400
+    }
+  },
+  "subject": "drive-a-visitor-signs-in-with-discord-fr",
+  "version": 1
+}

@@ -57,6 +57,16 @@ La decisión acepta los defaults de Better Auth salvo lo marcado como **override
 - Discord puede devolver `email: null` en cuentas creadas solo con teléfono. Sin email no se puede crear el Usuario (`email` NOT NULL): la UI muestra un error y sugiere otro método.
 - **Username en OAuth**: el plugin de username es opcional en el alta. El Usuario de Google o Discord entra sin username y lo elige una vez antes de su primer comentario; sin username no puede comentar. `POST /api/auth/update-user` solo lo acepta si aún no tiene (`immutableUsername: true`).
 - Vinculación: defaults de Better Auth (`enabled: true`, `trustedProviders: []`, `disableImplicitLinking: false`). La vinculación implícita exige que el proveedor reporte el email como verificado **y** que el Usuario local tenga `emailVerified` (`requireLocalEmailVerified` default `true`). No se marcan proveedores como confiables.
+- Errores del callback: Better Auth redirige al `errorCallbackURL` con `?error=<código>`. La pantalla de Entrar traduce `email_not_found` (Discord sin email) y `account_not_linked` (email existente que no cumple las dos verificaciones); el resto cae en el mensaje genérico.
+
+### Proveedor falso (#27)
+
+- `src/lib/oauth-fake.ts` registra `google` y `discord` con el plugin `genericOAuth` cuando `OAUTH_PROVIDER=fake`. El plugin antepone sus proveedores a los built-in y Better Auth resuelve el primero que coincide por id, así que el falso gana aunque haya credenciales reales en el entorno. Sin la variable su config va vacía y mandan Google y Discord reales.
+- El proveedor falso vive en la propia app: `/api/test/oauth/authorize` redirige al callback real con `code` y el mismo `state`, y `getToken`/`getUserInfo` resuelven el perfil en memoria. El camino recorrido es el real (estado en base, PKCE, canje de código, cookie de sesión); lo único simulado es el otro extremo.
+- `POST /api/test/oauth` fija el perfil que devolverá el proveedor (`provider`, `sub`, `email`, `emailVerified`, `name`) y `DELETE` lo limpia; ambos responden 404 sin `OAUTH_PROVIDER=fake`. Los tests fijan ahí el caso que quieren (email verificado o no, `email: null`) en vez de fabricar tokens.
+- El arnés de Playwright fija `OAUTH_PROVIDER=fake` en `webServer.env`, igual que `EMAIL_SENDER=fake`: ningún test sale a la red.
+- El plugin ocupa siempre su lugar en la tupla `plugins` de `lib/auth.ts`. Un spread condicional la ensancha a array y TypeScript pierde los campos que aporta el plugin `username` (`session.user.username` desaparece del tipo).
+- **Verificación con los proveedores reales queda para staging**: crear las apps de Google y Discord, cargar sus credenciales, quitar `OAUTH_PROVIDER` y comprobar el consentimiento y el callback contra cada proveedor. El arnés prueba el contrato del callback, no la integración con Google ni con Discord.
 
 ### Recuperación de contraseña
 
@@ -201,6 +211,7 @@ Variables de entorno:
 | `RESEND_API_KEY` | Envío de email |
 | `EMAIL_FROM` | `noreply@send.<dominio>` |
 | `EMAIL_SENDER` | `fake` selecciona el emisor de tests; sin valor se usa Resend |
+| `OAUTH_PROVIDER` | `fake` registra proveedores OAuth locales para el arnés; sin valor mandan Google y Discord reales |
 
 ## Email
 

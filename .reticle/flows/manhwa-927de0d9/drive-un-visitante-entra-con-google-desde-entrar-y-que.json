@@ -1,0 +1,151 @@
+{
+  "version": 2,
+  "name": "drive-un-visitante-entra-con-google-desde-entrar-y-que",
+  "projectId": "manhwa-927de0d9",
+  "createdAt": 1795892018997,
+  "steps": [
+    {
+      "tool": "reticle_act",
+      "anchor": {
+        "kind": "role",
+        "role": "button",
+        "name": "Continuar con Google"
+      },
+      "args": {},
+      "action": "click",
+      "source": {
+        "file": "src/app/(auth)/entrar/page.tsx",
+        "line": 9
+      },
+      "expect": {
+        "kind": "text",
+        "contains": "Lectora OAuth"
+      },
+      "timeoutMs": 20000,
+      "page": "/entrar",
+      "endPage": "/"
+    },
+    {
+      "tool": "reticle_act_sequence",
+      "anchor": {
+        "kind": "role",
+        "role": "link",
+        "name": "@Lectora OAuth"
+      },
+      "steps": [
+        {
+          "tool": "reticle_act",
+          "anchor": {
+            "kind": "role",
+            "role": "link",
+            "name": "@Lectora OAuth"
+          },
+          "args": {},
+          "action": "click",
+          "source": {
+            "file": "src/components/site-header.tsx",
+            "line": 51
+          },
+          "expect": {
+            "kind": "route",
+            "pathname": "/ajustes"
+          }
+        },
+        {
+          "tool": "reticle_act",
+          "anchor": {
+            "kind": "role",
+            "role": "textbox",
+            "name": "Username"
+          },
+          "args": {
+            "value": "ana_oauth_reticle"
+          },
+          "action": "fill",
+          "source": {
+            "file": "src/components/account-settings.tsx",
+            "line": 97
+          }
+        },
+        {
+          "tool": "reticle_act",
+          "anchor": {
+            "kind": "role",
+            "role": "button",
+            "name": "Guardar username"
+          },
+          "args": {},
+          "action": "click",
+          "source": {
+            "file": "src/components/account-settings.tsx",
+            "line": 97
+          },
+          "expect": {
+            "kind": "allOf",
+            "predicates": [
+              {
+                "kind": "route",
+                "pathname": "/ajustes"
+              },
+              {
+                "kind": "text",
+                "contains": "@ana_oauth_reticle"
+              },
+              {
+                "kind": "net",
+                "method": "POST",
+                "urlContains": "/api/auth/update-user",
+                "status": 200
+              }
+            ]
+          },
+          "writes": true
+        }
+      ],
+      "timeoutMs": 20000,
+      "page": "/",
+      "endPage": "/ajustes",
+      "writes": true,
+      "expect": {
+        "kind": "allOf",
+        "predicates": [
+          {
+            "kind": "route",
+            "pathname": "/ajustes"
+          },
+          {
+            "kind": "text",
+            "contains": "@ana_oauth_reticle"
+          },
+          {
+            "kind": "net",
+            "method": "POST",
+            "urlContains": "/api/auth/update-user",
+            "status": 200
+          }
+        ]
+      }
+    }
+  ],
+  "startPath": "/entrar",
+  "intent": "Un visitante entra con Google desde Entrar y queda con sesión iniciada en el Catálogo.",
+  "requires": [
+    {
+      "kind": "route",
+      "pathname": "/entrar"
+    }
+  ],
+  "ensures": [
+    {
+      "kind": "route",
+      "pathname": "/ajustes"
+    }
+  ],
+  "author": {
+    "agent": "claude-code"
+  },
+  "intentId": "flow:drive-un-visitante-entra-con-google-desde-entrar-y-que",
+  "labels": [
+    "oauth"
+  ]
+}

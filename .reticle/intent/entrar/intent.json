@@ -1,0 +1,57 @@
+{
+  "intents": {
+    "inline:a-visitor-signs-in-with-discord-from-the-login-s-fa8c7f08": {
+      "binding": {
+        "kind": "element",
+        "query": {
+          "name": "@Lectora OAuth",
+          "role": "link"
+        }
+      },
+      "declaredAt": 1795892235585,
+      "id": "inline:a-visitor-signs-in-with-discord-from-the-login-s-fa8c7f08",
+      "provenBy": {
+        "at": 1795892375362,
+        "grade": "presence",
+        "runId": "drive-a4654abddbe7ef63",
+        "verdictId": "reticle_act_and_wait:1795892375362"
+      },
+      "state": "proved",
+      "statement": "A visitor signs in with Discord from the login screen and lands on the Catalog with an active session shown in the header.",
+      "status": "proved",
+      "subject": "entrar",
+      "surface": {
+        "files": [
+          "src/app/(auth)/entrar/page.tsx"
+        ]
+      },
+      "updatedAt": 1795892375374
+    },
+    "inline:un-visitante-entra-con-google-desde-entrar-y-que-ed54950c": {
+      "binding": {
+        "contains": "Lectora OAuth",
+        "kind": "text"
+      },
+      "declaredAt": 1795891564599,
+      "id": "inline:un-visitante-entra-con-google-desde-entrar-y-que-ed54950c",
+      "provenBy": {
+        "at": 1795891890470,
+        "grade": "presence",
+        "runId": "drive-dca33ac7e0f1800b",
+        "verdictId": "reticle_act_and_wait:1795891890470"
+      },
+      "state": "proved",
+      "statement": "Un visitante entra con Google desde Entrar y queda con sesión iniciada en el Catálogo.",
+      "status": "proved",
+      "subject": "entrar",
+      "surface": {
+        "files": [
+          "src/app/(auth)/entrar/page.tsx"
+        ]
+      },
+      "updatedAt": 1795891890488
+    }
+  },
+  "subject": "entrar",
+  "version": 1
+}

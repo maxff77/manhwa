@@ -19,6 +19,12 @@
       "subject": "drive-a-visitor-opens-a-serie-from-the-h"
     },
     {
+      "id": "flow:drive-a-visitor-signs-in-with-discord-from-the-login-s",
+      "statement": "A visitor signs in with Discord from the login screen and lands on the…",
+      "status": "proposed",
+      "subject": "drive-a-visitor-signs-in-with-discord-fr"
+    },
+    {
       "id": "flow:drive-el-bot-n-de-tema-cambia-la-app-al-modo-claro-del",
       "statement": "El botón de tema cambia la app al modo claro del theme monocromo.",
       "status": "proposed",
@@ -71,6 +77,24 @@
       "statement": "The reader offers a Chapter list. Opening it shows every Chapter of the…",
       "status": "proposed",
       "subject": "drive-the-reader-offers-a-chapter-list-o"
+    },
+    {
+      "id": "flow:drive-un-visitante-entra-con-google-desde-entrar-y-que",
+      "statement": "Un visitante entra con Google desde Entrar y queda con sesión iniciada…",
+      "status": "proposed",
+      "subject": "drive-un-visitante-entra-con-google-desd"
+    },
+    {
+      "id": "inline:a-visitor-signs-in-with-discord-from-the-login-s-fa8c7f08",
+      "statement": "A visitor signs in with Discord from the login screen and lands on the…",
+      "status": "proved",
+      "subject": "entrar"
+    },
+    {
+      "id": "inline:un-visitante-entra-con-google-desde-entrar-y-que-ed54950c",
+      "statement": "Un visitante entra con Google desde Entrar y queda con sesión iniciada…",
+      "status": "proved",
+      "subject": "entrar"
     },
     {
       "id": "flow:home-busqueda-por-titulo",

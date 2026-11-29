@@ -6,6 +6,7 @@ import { hash, verify } from "@node-rs/argon2";
 import { APIError, createAuthMiddleware } from "better-auth/api";
 import { prisma } from "@/lib/db";
 import { getEmailSender, renderVerificationEmail, renderResetEmail } from "@/lib/email";
+import { fakeOAuthPlugin, fakeOAuthEnabled } from "@/lib/oauth-fake";
 
 /**
  * Palabras reservadas que no pueden usarse como username (#26).
@@ -154,6 +155,11 @@ export const auth = betterAuth({
     useSecureCookies: process.env.BETTER_AUTH_URL?.startsWith("https://") ?? false,
   },
   plugins: [
+    // El proveedor falso del arnés (#27) se antepone a los built-in. Siempre
+    // está en la tupla (un spread condicional la ensancha a array y borra la
+    // inferencia de tipos del plugin username); sin OAUTH_PROVIDER=fake su
+    // config va vacía y mandan Google/Discord reales.
+    fakeOAuthPlugin(fakeOAuthEnabled ? process.env.BETTER_AUTH_URL ?? "" : null),
     username({
       minUsernameLength: 3,
       maxUsernameLength: 20,

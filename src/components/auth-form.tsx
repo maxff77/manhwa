@@ -1,15 +1,19 @@
 "use client";
 
-import { Alert, Button, Description, FieldError, Form, Input, Label, TextField } from "@heroui/react";
+import { Alert, Button, Description, FieldError, Form, Input, Label, Separator, TextField } from "@heroui/react";
 import NextLink from "next/link";
-import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { useEffect, useState } from "react";
 
 import { authClient } from "@/lib/auth-client";
 
-/** Traduce los códigos de Better Auth a mensajes del producto (#26). */
+/** Traduce los códigos de Better Auth y del callback OAuth a mensajes del producto (#26, #27). */
 function mensaje(code: string | undefined): string {
   switch (code) {
+    case "email_not_found":
+      return "Tu cuenta del proveedor no tiene email. Entra con otro método.";
+    case "account_not_linked":
+      return "Ese email ya tiene cuenta y no se puede vincular automáticamente. Entra con tu contraseña o verifica tu email primero.";
     case "EMAIL_NOT_VERIFIED":
       return "Verifica tu email antes de entrar. Te reenviamos el enlace.";
     case "USER_ALREADY_EXISTS":
@@ -38,6 +42,27 @@ export function AuthForm({ mode }: { mode: "registro" | "login" }) {
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [sent, setSent] = useState(false);
+  // El callback OAuth vuelve con ?error=<código> cuando no pudo entrar (#27).
+  const searchParams = useSearchParams();
+  useEffect(() => {
+    const code = searchParams.get("error");
+    if (code) setError(mensaje(code));
+  }, [searchParams]);
+
+  async function signInSocial(provider: "google" | "discord") {
+    const params = new URLSearchParams(window.location.search);
+    setPending(true);
+    setError(null);
+    // El viaje OAuth cruza documentos por diseño: ida al proveedor y vuelta
+    // por el callback. No hay navegación de cliente posible; el error vuelve
+    // a esta pantalla con ?error= y se traduce arriba.
+    await authClient.signIn.social({
+      provider,
+      callbackURL: params.get("next") ?? "/",
+      errorCallbackURL: window.location.pathname,
+    });
+    setPending(false);
+  }
 
   async function onSubmit(event: React.SyntheticEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -144,6 +169,27 @@ export function AuthForm({ mode }: { mode: "registro" | "login" }) {
       ) : null}
       <Button fullWidth isPending={pending} type="submit">
         {registro ? "Crear cuenta" : "Entrar"}
+      </Button>
+      <div className="flex items-center gap-3">
+        <Separator className="flex-1" />
+        <span className="text-sm text-muted">o</span>
+        <Separator className="flex-1" />
+      </div>
+      <Button
+        fullWidth
+        variant="outline"
+        isPending={pending}
+        onPress={() => signInSocial("google")}
+      >
+        Continuar con Google
+      </Button>
+      <Button
+        fullWidth
+        variant="outline"
+        isPending={pending}
+        onPress={() => signInSocial("discord")}
+      >
+        Continuar con Discord
       </Button>
       <p className="text-sm text-muted">
         {registro ? (

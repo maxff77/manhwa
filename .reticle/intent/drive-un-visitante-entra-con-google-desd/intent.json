@@ -1,0 +1,18 @@
+{
+  "intents": {
+    "flow:drive-un-visitante-entra-con-google-desde-entrar-y-que": {
+      "declaredAt": 1795892019447,
+      "id": "flow:drive-un-visitante-entra-con-google-desde-entrar-y-que",
+      "state": "declared",
+      "statement": "Un visitante entra con Google desde Entrar y queda con sesión iniciada en el Catálogo.",
+      "status": "proposed",
+      "subject": "drive-un-visitante-entra-con-google-desd",
+      "surface": {
+        "flow": "drive-un-visitante-entra-con-google-desde-entrar-y-que"
+      },
+      "updatedAt": 1795892019451
+    }
+  },
+  "subject": "drive-un-visitante-entra-con-google-desd",
+  "version": 1
+}

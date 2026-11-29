@@ -50,6 +50,9 @@ export default defineConfig({
       BETTER_AUTH_SECRET: process.env.BETTER_AUTH_SECRET,
       BETTER_AUTH_URL: BASE_URL,
       EMAIL_SENDER: "fake",
+      // Proveedor OAuth falso (#27): los callbacks recorren el camino real
+      // de Better Auth contra un proveedor local servido por la propia app.
+      OAUTH_PROVIDER: "fake",
     },
   },
 });

@@ -50,7 +50,12 @@ export async function SiteHeader({ back }: { back?: { href: string; label: strin
           )}
           <div className="flex items-center gap-1">
             {session ? (
-              <span className="px-3 text-sm text-muted">@{session.user.username ?? session.user.name}</span>
+              <NextLink
+                href="/ajustes"
+                className={buttonVariants({ variant: "ghost", size: "lg", className: "px-3 text-sm text-muted" })}
+              >
+                @{session.user.username ?? session.user.name}
+              </NextLink>
             ) : (
               <NextLink
                 href="/entrar"
