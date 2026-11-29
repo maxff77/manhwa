@@ -40,8 +40,8 @@
   },
   "devDependencies": {
     "@playwright/test": "1.65.1",
-    "@reticlehq/next": "3.10.6",
-    "@reticlehq/react": "3.10.6",
+    "@reticlehq/next": "3.11.1",
+    "@reticlehq/react": "3.11.1",
     "@tailwindcss/postcss": "4.3.5",
     "@types/node": "26.6.6",
     "@types/react": "19.3.0",
