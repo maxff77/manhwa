@@ -3,7 +3,7 @@ title: El registro devuelve 409 explícito y los POST con cookie exigen Origin
 author: Richard
 date: 2026-11-28
 branch: design/theme-uber
-cost: { minutes: 337, tokens: 128562480 }
+cost: { minutes: 1069, tokens: 379218984 }
 id: l-1a1921eb
 scope: repo
 status: active
@@ -39,6 +39,9 @@ touches:
 La causa medida de «no me llegó el correo» con el emisor real era configuración incompleta: faltaba `EMAIL_FROM`. Con las tres variables puestas (`EMAIL_SENDER` fuera de `fake`, `RESEND_API_KEY`, `EMAIL_FROM`) el mismo endpoint entregó el correo, confirmado por el proveedor como `delivered`.
 
 Mientras la cuenta del proveedor no tenga dominio verificado, el remitente de pruebas solo entrega a la dirección de la propia cuenta; a cualquier otra responde error de validación. Eso hace fallar el reenvío de verificación de las cuentas de prueba con dominio inventado, y ese fallo sí llega al cliente como 500 porque ese camino no es tarea de fondo.
+El viaje de login social no se puede verificar con un flujo guardado, y la causa es la validación de estado de Better Auth, no un defecto del runner ni del flujo. `generateGenericState` crea una fila `auth-state:<state>` en verification **y** firma una cookie de estado en el navegador; `parseGenericState` exige las dos cosas y borra la fila al canjearla (un solo uso, caduca a los 10 min). Un paso `reticle_request` no siembra cookies en el navegador, así que ningún flujo puede fabricar el estado por HTTP y luego navegar al callback: respondería `state_security_mismatch`. Y el click que inicia el viaje reemplaza el documento, que es lo que el replay no puede seguir.
+
+Por eso los dos flujos OAuth se conservan como evidencia del drive en vivo (label oauth) y se reportan como not proved por replay, nunca como passing. La cobertura real del contrato OAuth está en los tests e2e contra el proveedor falso, y el tramo de Ajustes que esos flujos declaran ya lo cubren con pass fresco otros flujos que no cruzan de origen.
 
 ## Tried and ruled out
 - src/proxy.ts con matcher vacío para los redirects optimistas de páginas protegidas: next build falla con «matcher needs to be a static string or array of static strings». No hay ninguna página protegida todavía (Biblioteca es #30), así que el archivo se borró en vez de inventarle una ruta.
@@ -55,6 +58,9 @@ Asumir que la ausencia de email implica que la recuperación está rota: verific
 - Buscar el bug en el endpoint de reset o en la plantilla: el log muestra el POST en 200 y el token creado; el fallo estaba aguas abajo, en el transporte.
 - Confiar en el código de estado HTTP para saber si el correo salió: medido, 200 con el envío lanzando excepción.
 - Leer un log viejo del dev server: el proceso anterior escribía en una tty y el fichero estaba congelado; hubo que comprobar con `lsof` qué proceso escribe realmente el log antes de creer su silencio.
+- Paso `request` a `/api/auth/sign-in/social` con `disableRedirect` para obtener la URL del authorize y luego `navigate` a ella: la URL sí se obtiene (200, mismo origen con el proveedor falso), pero el runner no interpola valores entre pasos y el estado exige la cookie firmada del navegador.
+- Sembrar la sesión o el estado con un paso `request`: el sender lee cookies del navegador o de un secreto por cuenta, pero nunca escribe Set-Cookie en el navegador.
+- Desactivar `skipStateCookieCheck`: permitiría falsificar el estado; es la protección CSRF del viaje OAuth.
 
 ## Watch out
 - Todo POST a Better Auth que lleva cookie valida el header Origin (CSRF). El request de Playwright no lo manda: sin él, sign-out responde 403 MISSING_OR_NULL_ORIGIN. Y sin cuerpo JSON responde 415. Los helpers de tests mandan ambos.
@@ -108,3 +114,10 @@ Sin `EMAIL_SENDER=fake` la ruta de bandeja responde 404 a propósito: un 404 ah�
 - `node_modules/better-auth/dist/api/routes/password.mjs` — crea el token de verificación antes de llamar al emisor, así que el token existe aunque el envío falle.
 - Diagnóstico: `grep -nE 'Failed to run background task|Resend:' <log del dev server>` y `lsof -p <pid> | grep '\.log'` para saber qué log está vivo.
 - Configuración mínima del emisor real: `EMAIL_SENDER` sin `fake`, `RESEND_API_KEY`, `EMAIL_FROM`. Sin dominio verificado, `EMAIL_FROM` debe usar el remitente de pruebas del proveedor y el destinatario tiene que ser la cuenta dueña de la clave.
+- El gate no filtra por label ni admite marcar un flujo como no-reproducible: los dos flujos OAuth salen `uncovered` en cualquier diff que toque sus sources. Acotar el gate a los archivos del cambio es la salida honesta; borrarlos sería eliminar cobertura.
+- Un `unverifiable` repetido sobre estos dos flujos no se arregla editando el flujo. Sus anclas sí hay que mantenerlas al día cuando cambia la UI (el rediseño renombró «Username» a «Nombre de usuario»).
+
+- `node_modules/better-auth/dist/state.mjs` — `generateGenericState` (firma cookie + crea verification) y `parseGenericState` (exige cookie, `deleteVerificationByIdentifier`, comprueba `expiresAt`).
+- `.reticle/flows/manhwa-927de0d9/drive-un-visitante-entra-con-google-desde-entrar-y-que.json` y `drive-a-visitor-signs-in-with-discord-from-the-login-s.json`: labels [oauth], primer paso click «Continuar con …».
+- Sustitutos con pass fresco: `cuentas-login-verificado` (entrar/page.tsx), `drive-en-el-lector-tocar-el-t-tulo-de-la-serie-en-la-b` (site-header.tsx), `ajustes-borrar-pide-confirmacion-en-dialogo` y `cuenta-borrar-con-contrasena` (account-settings.tsx).
+- Gate acotado: `npx @reticlehq/server gate <archivos del cambio>` → pass:true; `gate --since c06ef1e` deja los dos OAuth en uncovered.
