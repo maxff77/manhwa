@@ -1,3 +1,4 @@
+import { prisma } from "../src/lib/db";
 import { expect, test } from "./support/db";
 import { verifiedUser } from "./support/auth";
 
@@ -124,4 +125,69 @@ test("borrar con contraseña incorrecta muestra el error y no borra", async ({ p
   await expect(page.getByText("Contraseña incorrecta.")).toBeVisible();
   await expect(page.getByRole("heading", { name: "Ajustes" })).toBeVisible();
   await expect(page.getByText("@ana_lectora")).toBeVisible();
+});
+
+/** Deja la cuenta como solo OAuth y su sesión con la antigüedad indicada. */
+async function oauthConSesionDe(email: string, dias: number) {
+  const user = await prisma.user.findUniqueOrThrow({ where: { email } });
+  await prisma.account.deleteMany({ where: { userId: user.id, providerId: "credential" } });
+  await prisma.account.create({
+    data: { id: `oauth-${user.id}`, userId: user.id, providerId: "google", accountId: `google-${user.id}` },
+  });
+  await prisma.session.updateMany({
+    where: { userId: user.id },
+    data: { createdAt: new Date(Date.now() - dias * 24 * 60 * 60 * 1000) },
+  });
+  return user;
+}
+
+test("una cuenta solo OAuth con sesión vieja ve SESSION_EXPIRED y no se borra", async ({ page, request }) => {
+  const input = { email: "ana@example.com", password: PASSWORD, username: "ana_lectora" };
+  await verifiedUser(request, input);
+  await page.goto("/entrar");
+  await page.getByLabel("Email").fill(input.email);
+  await page.getByLabel("Contraseña").fill(PASSWORD);
+  await page.getByRole("button", { name: "Entrar" }).click();
+  await expect(page.getByText("@ana_lectora")).toBeVisible();
+
+  // La sesión del navegador pasa a tener dos días: freshAge (1 día) ya no la cubre.
+  const user = await oauthConSesionDe(input.email, 2);
+
+  await page.goto("/ajustes");
+  await page.getByLabel("Confirma tu email").fill(input.email);
+  // Solo OAuth: la contraseña va vacía y el servidor juzga la frescura.
+  await page.getByRole("button", { name: "Borrar mi cuenta" }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Borrar definitivamente" }).click();
+
+  await expect(
+    page.getByText("Tu sesión es demasiado antigua para borrar la cuenta. Vuelve a entrar e inténtalo de nuevo."),
+  ).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Ajustes" })).toBeVisible();
+  expect(await prisma.user.count({ where: { id: user.id } })).toBe(1);
+});
+
+test("una cuenta con contraseña escrita pero sin cuenta credential ve el error y no se borra", async ({ page, request }) => {
+  const input = { email: "ana@example.com", password: PASSWORD, username: "ana_lectora" };
+  await verifiedUser(request, input);
+  await page.goto("/entrar");
+  await page.getByLabel("Email").fill(input.email);
+  await page.getByLabel("Contraseña").fill(PASSWORD);
+  await page.getByRole("button", { name: "Entrar" }).click();
+  await expect(page.getByText("@ana_lectora")).toBeVisible();
+
+  // Sesión fresca, pero sin cuenta credential: Better Auth responde
+  // CREDENTIAL_ACCOUNT_NOT_FOUND antes de mirar la frescura.
+  const user = await oauthConSesionDe(input.email, 0);
+
+  await page.goto("/ajustes");
+  await page.getByLabel("Confirma tu email").fill(input.email);
+  await page.getByLabel("Confirma tu contraseña").fill(PASSWORD);
+  await page.getByRole("button", { name: "Borrar mi cuenta" }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Borrar definitivamente" }).click();
+
+  await expect(
+    page.getByText("Esta cuenta no tiene contraseña; entra de nuevo para confirmar que eres tú."),
+  ).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Ajustes" })).toBeVisible();
+  expect(await prisma.user.count({ where: { id: user.id } })).toBe(1);
 });
