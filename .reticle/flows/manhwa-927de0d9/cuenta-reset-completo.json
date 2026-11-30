@@ -67,8 +67,11 @@
   "intent": "A Usuario opens the password reset link from their email, types a new password and saves it. The app confirms the password was updated and offers Entrar, because every session was revoked by the reset. Before a replay, create the verified Usuario reticlereset@example.com, request a reset over HTTP and open /restablecer with that token; tokens are single-use.",
   "requires": [
     {
-      "kind": "route",
-      "pathname": "/restablecer"
+      "kind": "element",
+      "query": {
+        "role": "textbox",
+        "name": "Contraseña nueva"
+      }
     }
   ],
   "author": {

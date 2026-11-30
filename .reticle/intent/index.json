@@ -1,6 +1,30 @@
 {
   "entries": [
     {
+      "id": "flow:cuenta-borrar-con-contrasena",
+      "statement": "A signed-in Usuario opens Ajustes, types their password and presses Bor…",
+      "status": "proposed",
+      "subject": "cuenta-borrar-con-contrasena"
+    },
+    {
+      "id": "flow:cuenta-enlace-caducado-ofrece-otro",
+      "statement": "A visitor opens a password reset link that expired or was already used.…",
+      "status": "proposed",
+      "subject": "cuenta-enlace-caducado-ofrece-otro"
+    },
+    {
+      "id": "flow:cuenta-recuperar-respuesta-neutra",
+      "statement": "A visitor asks for a password reset with an email that has no account.…",
+      "status": "proved",
+      "subject": "cuenta-recuperar-respuesta-neutra"
+    },
+    {
+      "id": "flow:cuenta-reset-completo",
+      "statement": "A Usuario opens the password reset link from their email, types a new p…",
+      "status": "proposed",
+      "subject": "cuenta-reset-completo"
+    },
+    {
       "id": "flow:cuentas-login-verificado",
       "statement": "A verified Usuario signs in with email and password on the login page.…",
       "status": "proposed",

@@ -9,6 +9,100 @@
       "anchor": {
         "kind": "role",
         "role": "textbox",
+        "name": "Email"
+      },
+      "steps": [
+        {
+          "tool": "reticle_act",
+          "anchor": {
+            "kind": "role",
+            "role": "textbox",
+            "name": "Email"
+          },
+          "args": {
+            "value": "reticledelete@example.com"
+          },
+          "action": "fill",
+          "source": {
+            "file": "src/components/auth-form.tsx"
+          }
+        },
+        {
+          "tool": "reticle_act",
+          "anchor": {
+            "kind": "role",
+            "role": "textbox",
+            "name": "Contraseña"
+          },
+          "args": {
+            "value": "<redacted: supply at replay>"
+          },
+          "action": "fill",
+          "source": {
+            "file": "src/components/auth-form.tsx"
+          },
+          "secret": "RETICLE_SECRET_FIELD_EDF9CF90"
+        },
+        {
+          "tool": "reticle_act",
+          "anchor": {
+            "kind": "role",
+            "role": "button",
+            "name": "Entrar"
+          },
+          "args": {},
+          "action": "click",
+          "source": {
+            "file": "src/components/auth-form.tsx"
+          },
+          "expect": {
+            "kind": "allOf",
+            "predicates": [
+              {
+                "kind": "route",
+                "pathname": "/"
+              },
+              {
+                "kind": "text",
+                "contains": "@reticle_borrado"
+              }
+            ]
+          }
+        }
+      ],
+      "page": "/entrar",
+      "endPage": "/",
+      "writes": true,
+      "source": {
+        "file": "src/components/auth-form.tsx"
+      }
+    },
+    {
+      "tool": "reticle_navigate",
+      "anchor": {
+        "kind": "role",
+        "role": "textbox",
+        "name": "Confirma tu email"
+      },
+      "navigate": "/ajustes",
+      "expect": {
+        "kind": "element",
+        "query": {
+          "role": "textbox",
+          "name": "Confirma tu email"
+        }
+      },
+      "timeoutMs": 30000,
+      "source": {
+        "file": "src/components/account-settings.tsx",
+        "line": 211
+      }
+    },
+    {
+      "tool": "reticle_act_sequence",
+      "anchor": {
+        "kind": "role",
+        "role": "textbox",
         "name": "Confirma tu email"
       },
       "steps": [
@@ -101,12 +195,12 @@
       }
     }
   ],
-  "startPath": "/ajustes",
-  "intent": "A signed-in Usuario with a password opens Ajustes, types their email and password, presses Borrar mi cuenta and confirms in the dialog. The account is deleted and the Catalog shows Entrar instead of their username. Before a replay, create the verified Usuario reticledelete@example.com (sign-up plus the link from the fake sender) and sign in on the driven tab; the flow starts on /ajustes with that session.",
+  "startPath": "/entrar",
+  "intent": "A visitor signs in as the verified Usuario reticledelete@example.com, opens Ajustes, types their email and password, presses Borrar mi cuenta and confirms in the dialog. The account is deleted and the Catalog shows Entrar instead of their username. The flow makes its own session: it signs in first, so it needs no signed-in tab. Before a replay, create the verified Usuario reticledelete@example.com with the fixture password; each replay deletes it, so recreate it before the next one.",
   "requires": [
     {
       "kind": "route",
-      "pathname": "/ajustes"
+      "pathname": "/entrar"
     }
   ],
   "ensures": [

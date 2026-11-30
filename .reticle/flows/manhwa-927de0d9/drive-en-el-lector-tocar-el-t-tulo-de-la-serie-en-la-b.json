@@ -104,5 +104,6 @@
   "author": {
     "agent": "claude-code"
   },
-  "intentId": "flow:drive-en-el-lector-tocar-el-t-tulo-de-la-serie-en-la-b"
+  "intentId": "flow:drive-en-el-lector-tocar-el-t-tulo-de-la-serie-en-la-b",
+  "signalTimeoutMs": 30000
 }
