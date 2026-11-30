@@ -1,0 +1,115 @@
+{
+  "version": 2,
+  "name": "ajustes-borrar-pide-confirmacion-en-dialogo",
+  "projectId": "manhwa-927de0d9",
+  "createdAt": 1796052622077,
+  "steps": [
+    {
+      "tool": "reticle_act_sequence",
+      "anchor": {
+        "kind": "role",
+        "role": "button",
+        "name": "Borrar mi cuenta",
+        "within": [
+          "region"
+        ]
+      },
+      "steps": [
+        {
+          "tool": "reticle_act",
+          "anchor": {
+            "kind": "role",
+            "role": "button",
+            "name": "Borrar mi cuenta",
+            "within": [
+              "region"
+            ]
+          },
+          "args": {},
+          "action": "click",
+          "source": {
+            "file": "src/components/account-settings.tsx",
+            "line": 328
+          },
+          "expect": {
+            "kind": "allOf",
+            "predicates": [
+              {
+                "kind": "element",
+                "query": {
+                  "role": "alertdialog"
+                }
+              },
+              {
+                "kind": "element",
+                "query": {
+                  "role": "textbox",
+                  "name": "Confirma tu email"
+                }
+              },
+              {
+                "kind": "element",
+                "query": {
+                  "role": "button",
+                  "name": "Borrar definitivamente"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "tool": "reticle_act",
+          "anchor": {
+            "kind": "role",
+            "role": "button",
+            "name": "Cancelar",
+            "within": [
+              "alertdialog"
+            ]
+          },
+          "args": {},
+          "action": "click",
+          "source": {
+            "file": "src/components/account-settings.tsx",
+            "line": 368
+          },
+          "expect": {
+            "kind": "allOf",
+            "predicates": [
+              {
+                "kind": "element",
+                "query": {
+                  "role": "alertdialog"
+                },
+                "absent": true
+              },
+              {
+                "kind": "element",
+                "query": {
+                  "role": "button",
+                  "name": "Borrar mi cuenta"
+                }
+              },
+              {
+                "kind": "route",
+                "pathname": "/ajustes"
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ],
+  "startPath": "/ajustes",
+  "intent": "The user opens the delete dialog from Ajustes. The dialog asks for the email before it deletes. Cancel closes it and the account stays.",
+  "requires": [
+    {
+      "kind": "route",
+      "pathname": "/ajustes"
+    }
+  ],
+  "author": {
+    "agent": "agent-client"
+  },
+  "intentId": "flow:ajustes-borrar-pide-confirmacion-en-dialogo"
+}

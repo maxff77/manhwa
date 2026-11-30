@@ -1,22 +1,25 @@
 "use client";
 
-import { Alert, AlertDialog, Button, Card, Description, FieldError, Form, Input, Label, TextField } from "@heroui/react";
+import { Alert, AlertDialog, Avatar, Button, Chip, Description, FieldError, Form, Input, InputGroup, Label, TextField } from "@heroui/react";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useState, useTransition } from "react";
+
+import { closeSession } from "@/app/ajustes/actions";
+import { ErrorAlert, PasswordField } from "@/components/auth-parts";
 import { authClient } from "@/lib/auth-client";
 
 /** Traduce los códigos de Better Auth a mensajes del producto (#27, #28). */
 function mensaje(code: string | undefined): string {
   switch (code) {
     case "USERNAME_IS_ALREADY_TAKEN":
-      return "Ese username ya está en uso.";
+      return "Ese nombre de usuario ya está en uso.";
     case "USERNAME_IS_IMMUTABLE":
-      return "El username no se puede cambiar una vez elegido.";
+      return "El nombre de usuario no se puede cambiar una vez elegido.";
     case "INVALID_USERNAME":
-      return "Username no válido: 3–20 caracteres, empieza por letra, sin palabras reservadas.";
+      return "Nombre de usuario no válido: 3–20 caracteres, empieza por letra, sin palabras reservadas.";
     case "USERNAME_TOO_SHORT":
     case "USERNAME_TOO_LONG":
-      return "El username mide entre 3 y 20 caracteres.";
+      return "El nombre de usuario mide entre 3 y 20 caracteres.";
     case "INVALID_PASSWORD":
       return "Contraseña incorrecta.";
     case "SESSION_EXPIRED":
@@ -29,83 +32,195 @@ function mensaje(code: string | undefined): string {
   }
 }
 
+/** El rate limit responde 429 sin código de dominio. */
+function codeOf(error: { code?: string; status: number }): string | undefined {
+  return error.code ?? (error.status === 429 ? "TOO_MANY" : undefined);
+}
+
+const PROVIDER: Record<string, string> = { credential: "Contraseña", google: "Google", discord: "Discord" };
+
+type Notice = { tone: "success" | "danger"; text: string } | null;
+
+/** Aviso junto a la acción que lo provocó, no arriba del todo. */
+function Feedback({ notice }: { notice: Notice }) {
+  if (!notice) return null;
+  if (notice.tone === "danger") return <ErrorAlert>{notice.text}</ErrorAlert>;
+  return (
+    <Alert status="success" role="status" className="bg-success-soft shadow-none">
+      <Alert.Indicator />
+      <Alert.Content>
+        <Alert.Description className="text-foreground">{notice.text}</Alert.Description>
+      </Alert.Content>
+    </Alert>
+  );
+}
+
+function Section({
+  id,
+  title,
+  description,
+  children,
+  className = "",
+}: {
+  id: string;
+  title: string;
+  description: React.ReactNode;
+  children: React.ReactNode;
+  className?: string;
+}) {
+  return (
+    <section aria-labelledby={id} className={`flex flex-col gap-4 ${className}`}>
+      <div className="flex flex-col gap-1">
+        <h2 id={id} className="text-lg font-semibold tracking-tight">
+          {title}
+        </h2>
+        <p className="text-sm text-pretty text-muted">{description}</p>
+      </div>
+      {children}
+    </section>
+  );
+}
+
+function DeviceIcon({ device }: { device: string }) {
+  const phone = /iPhone|Android/.test(device);
+  return (
+    <svg
+      aria-hidden="true"
+      fill="none"
+      stroke="currentColor"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      strokeWidth="1.75"
+      viewBox="0 0 24 24"
+      className="size-5 shrink-0 text-muted"
+    >
+      {phone ? (
+        <>
+          <rect width="14" height="20" x="5" y="2" rx="2" />
+          <path d="M12 18h.01" />
+        </>
+      ) : (
+        <>
+          <rect width="20" height="14" x="2" y="3" rx="2" />
+          <path d="M8 21h8M12 17v4" />
+        </>
+      )}
+    </svg>
+  );
+}
+
+export type SessionRow = { id: string; device: string; started: string; current: boolean };
+
 /**
- * Gestión de cuenta (#28): cerrar sesiones y borrado permanente. El reset de
- * contraseña vive en /recuperar; aquí solo se enlaza.
+ * Gestión de cuenta (#28): quién eres y cómo entras, sesiones por dispositivo,
+ * enlace de contraseña y borrado permanente. El cambio de contraseña sigue
+ * siendo por email; aquí solo se pide el enlace.
  */
-export function AccountSettings({ email, username }: { email: string; username: string | null }) {
+export function AccountSettings({
+  email,
+  username,
+  name,
+  providers,
+  sessions,
+}: {
+  email: string;
+  username: string | null;
+  name: string;
+  providers: string[];
+  sessions: SessionRow[];
+}) {
   const router = useRouter();
-  const [pending, setPending] = useState<"username" | "others" | "all" | "delete" | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [done, setDone] = useState<string | null>(null);
+  const [pending, setPending] = useState<"username" | "signout" | "others" | "password" | "delete" | null>(null);
+  const [closing, setClosing] = useState<string | null>(null);
+  const [, startTransition] = useTransition();
+  const [usernameError, setUsernameError] = useState<string | null>(null);
+  const [sessionsNotice, setSessionsNotice] = useState<Notice>(null);
+  const [passwordNotice, setPasswordNotice] = useState<Notice>(null);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
   const [confirmOpen, setConfirmOpen] = useState(false);
-  const [deletePassword, setDeletePassword] = useState("");
+  const [emailMismatch, setEmailMismatch] = useState(false);
+
+  const hasPassword = providers.includes("credential");
+  const social = providers.filter((p) => p !== "credential").map((p) => PROVIDER[p] ?? p);
+  const others = sessions.filter((s) => !s.current).length;
+  const display = username ? `@${username}` : name;
 
   async function onUsername(event: React.SyntheticEvent<HTMLFormElement>) {
     event.preventDefault();
     const data = new FormData(event.currentTarget);
     setPending("username");
-    setError(null);
-    setDone(null);
+    setUsernameError(null);
     const result = await authClient.updateUser({ username: String(data.get("username") ?? "") });
     setPending(null);
     if (result.error) {
-      setError(mensaje(result.error.code));
+      setUsernameError(mensaje(codeOf(result.error)));
       return;
     }
     // La barra es un server component: sin refresh seguiría mostrando el nombre.
     router.refresh();
   }
 
-  async function revoke(all: boolean) {
-    setPending(all ? "all" : "others");
-    setError(null);
-    setDone(null);
-    const result = all ? await authClient.revokeSessions() : await authClient.revokeOtherSessions();
-    setPending(null);
-    if (result.error) {
-      setError(mensaje(result.error.code));
-      return;
-    }
-    if (all) {
-      // Esta sesión también cayó: Ajustes ya no tiene sesión que mostrar.
-      router.push("/entrar");
-      router.refresh();
-      return;
-    }
-    setDone("Las demás sesiones quedaron cerradas");
-    // La barra es un server component: sin refresh seguiría mostrando la sesión.
+  async function signOut() {
+    setPending("signout");
+    await authClient.signOut();
+    // Navegación de cliente: una recarga completa desconecta el documento.
+    router.push("/");
     router.refresh();
   }
 
-  /**
-   * El formulario solo valida y abre el diálogo: el borrado es irreversible,
-   * así que la petición sale del botón de confirmación, no de este submit.
-   */
-  function onDelete(event: React.SyntheticEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const data = new FormData(event.currentTarget);
-    setError(null);
-    setDone(null);
-    const typedEmail = String(data.get("email") ?? "").trim().toLowerCase();
-    // auth.md: la UI pide escribir el email y la contraseña. Cuentas solo
-    // OAuth no tienen contraseña: basta una sesión fresca (<1 día).
-    if (typedEmail !== email.toLowerCase()) {
-      setError("Escribe el email de tu cuenta para confirmar.");
-      return;
-    }
-    setDeletePassword(String(data.get("password") ?? ""));
-    setConfirmOpen(true);
+  function close(row: SessionRow) {
+    setClosing(row.id);
+    setSessionsNotice(null);
+    startTransition(async () => {
+      await closeSession(row.id);
+      setClosing(null);
+      setSessionsNotice({ tone: "success", text: `Sesión cerrada en ${row.device}.` });
+    });
   }
 
-  async function confirmDelete() {
-    setConfirmOpen(false);
-    setPending("delete");
-    setError(null);
-    const result = await authClient.deleteUser(deletePassword ? { password: deletePassword } : {});
+  async function closeOthers() {
+    setPending("others");
+    setSessionsNotice(null);
+    const result = await authClient.revokeOtherSessions();
     setPending(null);
     if (result.error) {
-      setError(mensaje(result.error.code));
+      setSessionsNotice({ tone: "danger", text: mensaje(codeOf(result.error)) });
+      return;
+    }
+    setSessionsNotice({ tone: "success", text: "Las demás sesiones quedaron cerradas. Este dispositivo sigue con la sesión iniciada." });
+    // La lista viene del servidor: refresh la vuelve a leer.
+    router.refresh();
+  }
+
+  async function sendPasswordLink() {
+    setPending("password");
+    setPasswordNotice(null);
+    const result = await authClient.requestPasswordReset({ email, redirectTo: "/restablecer" });
+    setPending(null);
+    setPasswordNotice(
+      result.error
+        ? { tone: "danger", text: result.error.status === 429 ? "Demasiados intentos. Espera un minuto." : "No se pudo enviar el enlace. Inténtalo de nuevo." }
+        : { tone: "success", text: `Enviamos un enlace a ${email}. Caduca en una hora.` },
+    );
+  }
+
+  /** El borrado es irreversible: el diálogo pide el email (y la contraseña, si la hay) antes de llamar al servidor. */
+  async function onDelete(event: React.SyntheticEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const data = new FormData(event.currentTarget);
+    setDeleteError(null);
+    // auth.md: la UI pide escribir el email y la contraseña. Cuentas solo
+    // OAuth no tienen contraseña: basta una sesión fresca (<1 día).
+    if (String(data.get("email") ?? "").trim().toLowerCase() !== email.toLowerCase()) {
+      setEmailMismatch(true);
+      return;
+    }
+    const password = String(data.get("password") ?? "");
+    setPending("delete");
+    const result = await authClient.deleteUser(password ? { password } : {});
+    if (result.error) {
+      setPending(null);
+      setDeleteError(mensaje(codeOf(result.error)));
       return;
     }
     // Navegación de cliente: una recarga completa desconecta el documento.
@@ -114,144 +229,180 @@ export function AccountSettings({ email, username }: { email: string; username: 
   }
 
   return (
-    <div className="flex flex-col gap-6">
-      {error ? (
-        <Alert status="danger">
-          <Alert.Indicator />
-          <Alert.Content>
-            <Alert.Description>{error}</Alert.Description>
-          </Alert.Content>
-        </Alert>
-      ) : null}
-      {done ? (
-        <Alert status="success">
-          <Alert.Indicator />
-          <Alert.Content>
-            <Alert.Title>{done}</Alert.Title>
-            <Alert.Description>
-              Este dispositivo sigue con la sesión iniciada.
-            </Alert.Description>
-          </Alert.Content>
-        </Alert>
-      ) : null}
-
-      {username === null ? (
-        <Card>
-          <Card.Header>
-            <Card.Title>Username</Card.Title>
-            <Card.Description>
-              Elige tu username para poder comentar. Se elige una sola vez y no se puede cambiar.
-            </Card.Description>
-          </Card.Header>
-          <Form onSubmit={onUsername}>
-            <Card.Content>
-              <TextField
-                isRequired
-                fullWidth
-                name="username"
-                minLength={3}
-                maxLength={20}
-                autoComplete="username"
-              >
-                <Label>Username</Label>
-                <Input placeholder="ana_lectora" />
-                <Description>3–20 caracteres: letras minúsculas, números y guion bajo.</Description>
-                <FieldError />
-              </TextField>
-            </Card.Content>
-            <Card.Footer className="mt-4">
-              <Button type="submit" isPending={pending === "username"}>
-                Guardar username
-              </Button>
-            </Card.Footer>
-          </Form>
-        </Card>
-      ) : null}
-
-      <Card>
-        <Card.Header>
-          <Card.Title>Sesiones</Card.Title>
-          <Card.Description>
-            Cierra la sesión en los dispositivos que ya no uses. «Cerrar todas» también cierra este.
-          </Card.Description>
-        </Card.Header>
-        <Card.Footer className="flex flex-wrap gap-2">
-          <Button variant="outline" isPending={pending === "others"} onPress={() => revoke(false)}>
-            Cerrar las demás sesiones
+    <div className="mt-8 flex flex-col gap-12">
+      <section aria-label="Tu cuenta" className="flex flex-col gap-5 rounded-2xl bg-surface p-5 shadow-surface sm:p-6">
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-5">
+          <Avatar size="lg">
+            <Avatar.Fallback className="text-lg font-semibold">{(username ?? name ?? email).charAt(0).toUpperCase()}</Avatar.Fallback>
+          </Avatar>
+          <div className="min-w-0 flex-1">
+            <p className="text-lg font-semibold tracking-tight [overflow-wrap:anywhere]">{display}</p>
+            {/* Sin truncar: el dominio es lo que dice con qué cuenta estás. Corta antes de la @ si no cabe. */}
+            <p className="text-sm text-muted [overflow-wrap:anywhere]">
+              {email.slice(0, email.indexOf("@"))}
+              <wbr />
+              {email.slice(email.indexOf("@"))}
+            </p>
+          </div>
+          <Button className="max-sm:w-full" variant="outline" isPending={pending === "signout"} onPress={signOut}>
+            Cerrar sesión
           </Button>
-          <Button variant="secondary" isPending={pending === "all"} onPress={() => revoke(true)}>
-            Cerrar todas las sesiones
-          </Button>
-        </Card.Footer>
-      </Card>
-
-      <Card>
-        <Card.Header>
-          <Card.Title>Contraseña</Card.Title>
-          <Card.Description>
-            Te enviamos un enlace a {email} para elegir una contraseña nueva.
-          </Card.Description>
-        </Card.Header>
-        <Card.Footer>
-          <Button variant="outline" onPress={() => router.push("/recuperar")}>
-            Cambiar contraseña
-          </Button>
-        </Card.Footer>
-      </Card>
-
-      <Card>
-        <Card.Header>
-          <Card.Title>Borrar cuenta</Card.Title>
-          <Card.Description>
-            Borra tu cuenta, tus Seguimientos, tu Progreso y tus Colecciones de forma permanente. Las Series del Catálogo no se tocan. Escribe tu contraseña para confirmar; si entraste con Google o Discord, basta una sesión reciente.
-          </Card.Description>
-        </Card.Header>
-        <Form onSubmit={onDelete}>
-          <Card.Content>
-            <div className="flex flex-col gap-4">
-              <TextField isRequired fullWidth name="email" type="email" autoComplete="off">
-                <Label>Confirma tu email</Label>
-                <Input placeholder={email} />
-                <FieldError />
-              </TextField>
-              <TextField fullWidth name="password" type="password" autoComplete="current-password">
-                <Label>Confirma tu contraseña</Label>
-                <Input />
-                <Description>Si entraste con Google o Discord, déjala vacía.</Description>
-                <FieldError />
-              </TextField>
+        </div>
+        <div className="flex flex-wrap items-center gap-2 border-t border-separator pt-4 text-sm text-muted">
+          <span>Entras con</span>
+          {providers.map((p) => (
+            <Chip key={p} size="sm" variant="soft">
+              {PROVIDER[p] ?? p}
+            </Chip>
+          ))}
+        </div>
+        {username === null ? (
+          <Form className="flex flex-col gap-3 border-t border-separator pt-4" onSubmit={onUsername}>
+            <div className="flex flex-col gap-1">
+              <p className="font-medium">Elige tu nombre de usuario</p>
+              <p className="text-sm text-pretty text-muted">Es tu nombre público en Manhwa. Se elige una sola vez y no se puede cambiar.</p>
             </div>
-          </Card.Content>
-          <Card.Footer className="mt-4">
-            <Button variant="danger" type="submit" isPending={pending === "delete"}>
-              Borrar mi cuenta
-            </Button>
-          </Card.Footer>
-        </Form>
-      </Card>
+            {usernameError ? <ErrorAlert>{usernameError}</ErrorAlert> : null}
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-start">
+              <TextField isRequired fullWidth className="sm:flex-1" name="username" minLength={3} maxLength={20} autoComplete="username" variant="secondary">
+                <Label>Nombre de usuario</Label>
+                <InputGroup fullWidth variant="secondary">
+                  <InputGroup.Prefix>@</InputGroup.Prefix>
+                  <InputGroup.Input placeholder="ana_lectora" spellCheck={false} autoCapitalize="none" />
+                </InputGroup>
+                <Description>3–20 caracteres: minúsculas, números y guion bajo.</Description>
+                <FieldError />
+              </TextField>
+              <Button className="sm:mt-6" type="submit" isPending={pending === "username"}>
+                Guardar nombre de usuario
+              </Button>
+            </div>
+          </Form>
+        ) : null}
+      </section>
 
-      <AlertDialog.Backdrop isOpen={confirmOpen} onOpenChange={setConfirmOpen}>
+      <Section id="sesiones" title="Sesiones" description="Dispositivos con tu sesión iniciada. Si no reconoces uno, ciérralo.">
+        <ul className="divide-y divide-separator overflow-hidden rounded-2xl bg-surface shadow-surface">
+          {sessions.map((s) => (
+            <li key={s.id} className="flex min-h-16 items-center gap-4 px-5 py-3">
+              <DeviceIcon device={s.device} />
+              <div className="min-w-0 flex-1">
+                <p className="flex flex-wrap items-center gap-x-2 gap-y-1 font-medium">
+                  {s.device}
+                  {s.current ? (
+                    <Chip size="sm" variant="primary" color="accent">
+                      Este dispositivo
+                    </Chip>
+                  ) : null}
+                </p>
+                <p className="text-sm text-muted">Iniciada {s.started}</p>
+              </div>
+              {s.current ? null : (
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  aria-label={`Cerrar sesión en ${s.device}`}
+                  isPending={closing === s.id}
+                  onPress={() => close(s)}
+                >
+                  Cerrar
+                </Button>
+              )}
+            </li>
+          ))}
+        </ul>
+        {others > 0 ? (
+          <div>
+            <Button variant="outline" isPending={pending === "others"} onPress={closeOthers}>
+              Cerrar las demás sesiones
+            </Button>
+          </div>
+        ) : null}
+        <Feedback notice={sessionsNotice} />
+      </Section>
+
+      <Section
+        id="contrasena"
+        title="Contraseña"
+        description={
+          hasPassword
+            ? `Te enviamos un enlace a ${email} para elegir una contraseña nueva. Al guardarla se cierra tu sesión en todos los dispositivos.`
+            : `Entras con ${social.join(" y ")} y aún no tienes contraseña. Te enviamos un enlace a ${email} para crear una.`
+        }
+      >
+        <div>
+          <Button variant="outline" isPending={pending === "password"} onPress={sendPasswordLink}>
+            {hasPassword ? "Cambiar contraseña" : "Crear contraseña"}
+          </Button>
+        </div>
+        <Feedback notice={passwordNotice} />
+      </Section>
+
+      <Section
+        id="borrar"
+        title="Borrar cuenta"
+        className="border-t border-separator pt-12"
+        description="Borra tu cuenta, tus Seguimientos, tu Progreso y tus Colecciones para siempre. Las Series del Catálogo no se tocan."
+      >
+        <div>
+          <Button variant="danger-soft" onPress={() => setConfirmOpen(true)}>
+            Borrar mi cuenta
+          </Button>
+        </div>
+      </Section>
+
+      <AlertDialog.Backdrop
+        isOpen={confirmOpen}
+        onOpenChange={(open) => {
+          setConfirmOpen(open);
+          if (!open) {
+            setDeleteError(null);
+            setEmailMismatch(false);
+          }
+        }}
+      >
         <AlertDialog.Container>
-          <AlertDialog.Dialog className="sm:max-w-[400px]">
+          <AlertDialog.Dialog className="sm:max-w-[440px]">
             <AlertDialog.CloseTrigger />
-            <AlertDialog.Header>
-              <AlertDialog.Icon status="danger" />
-              <AlertDialog.Heading>¿Borrar tu cuenta definitivamente?</AlertDialog.Heading>
-            </AlertDialog.Header>
-            <AlertDialog.Body>
-              <p>
-                Se borran tu cuenta, tus Seguimientos, tu Progreso y tus Colecciones. No se puede
-                deshacer.
-              </p>
-            </AlertDialog.Body>
-            <AlertDialog.Footer>
-              <Button slot="close" variant="tertiary">
-                Cancelar
-              </Button>
-              <Button variant="danger" onPress={confirmDelete}>
-                Borrar definitivamente
-              </Button>
-            </AlertDialog.Footer>
+            <Form onSubmit={onDelete}>
+              <AlertDialog.Header>
+                <AlertDialog.Icon status="danger" />
+                <AlertDialog.Heading>¿Borrar tu cuenta definitivamente?</AlertDialog.Heading>
+              </AlertDialog.Header>
+              <AlertDialog.Body className="flex flex-col gap-4">
+                <p>Se borran tu cuenta, tus Seguimientos, tu Progreso y tus Colecciones. No se puede deshacer.</p>
+                {deleteError ? <ErrorAlert>{deleteError}</ErrorAlert> : null}
+                <TextField
+                  isRequired
+                  fullWidth
+                  name="email"
+                  type="email"
+                  autoComplete="off"
+                  variant="secondary"
+                  isInvalid={emailMismatch || undefined}
+                  onChange={() => setEmailMismatch(false)}
+                >
+                  <Label>Confirma tu email</Label>
+                  <Input placeholder={email} spellCheck={false} autoCapitalize="none" />
+                  <FieldError>{emailMismatch ? "Escribe el email de tu cuenta para confirmar." : undefined}</FieldError>
+                </TextField>
+                {hasPassword ? (
+                  <PasswordField label="Confirma tu contraseña" autoComplete="current-password" variant="secondary" />
+                ) : (
+                  <p className="text-sm text-pretty text-muted">
+                    Entras con {social.join(" y ")}: no hace falta contraseña si entraste hace menos de un día.
+                  </p>
+                )}
+              </AlertDialog.Body>
+              <AlertDialog.Footer>
+                <Button slot="close" variant="tertiary">
+                  Cancelar
+                </Button>
+                <Button type="submit" variant="danger" isPending={pending === "delete"}>
+                  Borrar definitivamente
+                </Button>
+              </AlertDialog.Footer>
+            </Form>
           </AlertDialog.Dialog>
         </AlertDialog.Container>
       </AlertDialog.Backdrop>

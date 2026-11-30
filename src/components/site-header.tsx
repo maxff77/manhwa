@@ -8,8 +8,18 @@ import { getSession } from "@/lib/session";
  * Barra de la app fuera del lector. La raíz (el Catálogo) muestra la marca; las
  * pantallas de debajo muestran «‹ Destino» para subir un nivel, como en el móvil.
  */
-export async function SiteHeader({ back }: { back?: { href: string; label: string } }) {
-  const session = await getSession();
+export async function SiteHeader({
+  back,
+  account = true,
+  wide = false,
+}: {
+  back?: { href: string; label: string };
+  /** Las pantallas de cuenta lo apagan: un «Entrar» estando en Entrar no lleva a ningún sitio. */
+  account?: boolean;
+  /** A sangre en escritorio, alineada con el margen del panel de portadas de las pantallas de cuenta. */
+  wide?: boolean;
+}) {
+  const session = account ? await getSession() : null;
   return (
     <>
       <a
@@ -20,7 +30,9 @@ export async function SiteHeader({ back }: { back?: { href: string; label: strin
       </a>
 
       <header className="border-b border-separator">
-        <div className="mx-auto flex h-16 w-full max-w-6xl items-center justify-between gap-4 px-4 sm:px-6">
+        <div
+          className={`mx-auto flex h-16 w-full items-center justify-between gap-4 px-4 sm:px-6 ${wide ? "lg:px-10 xl:px-14" : "max-w-6xl"}`}
+        >
           {back ? (
             <NextLink
               href={back.href}
@@ -56,7 +68,7 @@ export async function SiteHeader({ back }: { back?: { href: string; label: strin
               >
                 @{session.user.username ?? session.user.name}
               </NextLink>
-            ) : (
+            ) : !account ? null : (
               <NextLink
                 href="/entrar"
                 className={buttonVariants({ variant: "ghost", size: "lg", className: "px-3" })}

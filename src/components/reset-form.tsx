@@ -1,10 +1,43 @@
 "use client";
 
-import { Alert, Button, Description, FieldError, Form, Input, Label, TextField } from "@heroui/react";
+import { Alert, Button, Form } from "@heroui/react";
+import { buttonVariants } from "@heroui/styles";
 import NextLink from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useState } from "react";
+
+import { ErrorAlert, PasswordField } from "@/components/auth-parts";
 import { authClient } from "@/lib/auth-client";
+
+/** Resultado final del reset: texto y una sola salida, como botón. */
+function Outcome({
+  status,
+  title,
+  children,
+  href,
+  action,
+}: {
+  status: "success" | "danger";
+  title: string;
+  children: React.ReactNode;
+  href: string;
+  action: string;
+}) {
+  return (
+    <div className="flex flex-col gap-6">
+      <Alert status={status} role={status === "danger" ? "alert" : "status"}>
+        <Alert.Indicator />
+        <Alert.Content>
+          <Alert.Title>{title}</Alert.Title>
+          <Alert.Description>{children}</Alert.Description>
+        </Alert.Content>
+      </Alert>
+      <NextLink href={href} className={buttonVariants({ size: "lg", fullWidth: true })}>
+        {action}
+      </NextLink>
+    </div>
+  );
+}
 
 /**
  * Elección de contraseña nueva (#28). El token llega en la query tras el
@@ -41,65 +74,35 @@ export function ResetForm() {
 
   if (invalido) {
     return (
-      <Alert status="danger">
-        <Alert.Indicator />
-        <Alert.Content>
-          <Alert.Title>El enlace no es válido o ya caducó</Alert.Title>
-          <Alert.Description>
-            Los enlaces duran una hora y solo sirven una vez.{" "}
-            <NextLink className="underline" href="/recuperar">
-              Pedir otro enlace
-            </NextLink>
-          </Alert.Description>
-        </Alert.Content>
-      </Alert>
+      <Outcome status="danger" title="El enlace no es válido o ya caducó" href="/recuperar" action="Pedir otro enlace">
+        Los enlaces duran una hora y solo sirven una vez.
+      </Outcome>
     );
   }
 
   if (done) {
     return (
-      <Alert status="success">
-        <Alert.Indicator />
-        <Alert.Content>
-          <Alert.Title>Contraseña actualizada</Alert.Title>
-          <Alert.Description>
-            Cerramos tus sesiones en todos los dispositivos.{" "}
-            <NextLink className="underline" href="/entrar">
-              Entrar
-            </NextLink>
-          </Alert.Description>
-        </Alert.Content>
-      </Alert>
+      <Outcome status="success" title="Contraseña actualizada" href="/entrar" action="Entrar">
+        Cerramos tus sesiones en todos los dispositivos. Entra con tu contraseña nueva.
+      </Outcome>
     );
   }
 
   return (
-    <Form className="flex flex-col gap-4" onSubmit={onSubmit}>
-      {error ? (
-        <Alert status="danger">
-          <Alert.Indicator />
-          <Alert.Content>
-            <Alert.Description>{error}</Alert.Description>
-          </Alert.Content>
-        </Alert>
-      ) : null}
-      <TextField
-        isRequired
-        fullWidth
-        name="newPassword"
-        type="password"
-        minLength={8}
-        maxLength={128}
-        autoComplete="new-password"
-      >
-        <Label>Contraseña nueva</Label>
-        <Input />
-        <Description>Mínimo 8 caracteres.</Description>
-        <FieldError />
-      </TextField>
-      <Button fullWidth isPending={pending} type="submit">
-        Guardar contraseña
-      </Button>
-    </Form>
+    <div className="flex flex-col gap-6">
+      {error ? <ErrorAlert>{error}</ErrorAlert> : null}
+      <Form className="flex flex-col gap-4" onSubmit={onSubmit}>
+        <PasswordField
+          label="Contraseña nueva"
+          name="newPassword"
+          autoComplete="new-password"
+          minLength={8}
+          description="Mínimo 8 caracteres."
+        />
+        <Button className="mt-2" fullWidth size="lg" isPending={pending} type="submit">
+          Guardar contraseña
+        </Button>
+      </Form>
+    </div>
   );
 }

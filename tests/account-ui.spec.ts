@@ -31,10 +31,10 @@ test("el enlace del email lleva a elegir contraseña nueva y entrar con ella", a
   await page.getByRole("button", { name: "Guardar contraseña" }).click();
   await expect(page.getByText("Contraseña actualizada")).toBeVisible();
 
-  // La barra también tiene «Entrar»: se ancla el enlace del aviso de éxito.
+  // Se ancla el enlace del aviso de éxito, dentro del contenido.
   await page.locator("#contenido").getByRole("link", { name: "Entrar" }).click();
   await page.getByLabel("Email").fill(input.email);
-  await page.getByLabel("Contraseña").fill(NUEVA);
+  await page.getByLabel("Contraseña", { exact: true }).fill(NUEVA);
   await page.getByRole("button", { name: "Entrar" }).click();
   await expect(page.getByText("@ana_lectora")).toBeVisible();
 });

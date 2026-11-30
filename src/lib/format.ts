@@ -33,3 +33,38 @@ export function timeAgo(date: Date, now: number): string {
   if (Math.abs(days) < 30) return relative.format(days, "day");
   return shortDate.format(date);
 }
+
+/**
+ * «Chrome en macOS» a partir del user-agent de una sesión. Solo distingue lo
+ * que un Usuario reconoce; el orden importa: el UA de iPhone dice «Mac OS X»
+ * y el de Android dice «Linux».
+ */
+export function deviceLabel(ua: string | null): string {
+  if (!ua) return "Dispositivo desconocido";
+  const browser = /Edg(e|iOS|A)?\//.test(ua)
+    ? "Edge"
+    : /OPR\//.test(ua)
+      ? "Opera"
+      : /Firefox\/|FxiOS\//.test(ua)
+        ? "Firefox"
+        : /Chrome\/|CriOS\//.test(ua)
+          ? "Chrome"
+          : /Safari\//.test(ua)
+            ? "Safari"
+            : null;
+  const os = /iPhone/.test(ua)
+    ? "iPhone"
+    : /iPad/.test(ua)
+      ? "iPad"
+      : /Android/.test(ua)
+        ? "Android"
+        : /Mac OS X/.test(ua)
+          ? "macOS"
+          : /Windows/.test(ua)
+            ? "Windows"
+            : /Linux/.test(ua)
+              ? "Linux"
+              : null;
+  if (browser && os) return `${browser} en ${os}`;
+  return browser ?? os ?? "Dispositivo desconocido";
+}

@@ -1,0 +1,113 @@
+{
+  "version": 2,
+  "name": "drive-the-button-ocultar-contrase-a-appears-then-the-p-entrar-ne",
+  "projectId": "manhwa-927de0d9",
+  "createdAt": 1796052610347,
+  "steps": [
+    {
+      "tool": "reticle_act_sequence",
+      "anchor": {
+        "kind": "role",
+        "role": "textbox",
+        "name": "Contraseña"
+      },
+      "steps": [
+        {
+          "tool": "reticle_act",
+          "anchor": {
+            "kind": "role",
+            "role": "textbox",
+            "name": "Contraseña"
+          },
+          "args": {
+            "value": "<redacted: supply at replay>",
+            "secret": "RETICLE_SECRET_FIELD_EDF9CF90"
+          },
+          "action": "fill",
+          "source": {
+            "file": "src/components/auth-form.tsx",
+            "line": 204
+          }
+        },
+        {
+          "tool": "reticle_act",
+          "anchor": {
+            "kind": "role",
+            "role": "button",
+            "name": "Mostrar contraseña"
+          },
+          "args": {},
+          "action": "click",
+          "source": {
+            "file": "src/components/auth-form.tsx",
+            "line": 204
+          },
+          "expect": {
+            "kind": "element",
+            "query": {
+              "role": "button",
+              "name": "Ocultar contraseña"
+            }
+          }
+        },
+        {
+          "tool": "reticle_act",
+          "anchor": {
+            "kind": "role",
+            "role": "link",
+            "name": "Crear cuenta"
+          },
+          "args": {},
+          "action": "click",
+          "source": {
+            "file": "src/components/auth-form.tsx",
+            "line": 353
+          },
+          "expect": {
+            "kind": "allOf",
+            "predicates": [
+              {
+                "kind": "route",
+                "pathname": "/registro"
+              },
+              {
+                "kind": "element",
+                "query": {
+                  "role": "textbox",
+                  "name": "Nombre de usuario"
+                }
+              },
+              {
+                "kind": "element",
+                "query": {
+                  "role": "link",
+                  "name": "Entrar"
+                }
+              }
+            ]
+          }
+        }
+      ],
+      "page": "/entrar?next=/ajustes",
+      "endPage": "/registro?next=%2Fajustes"
+    }
+  ],
+  "startPath": "/entrar?next=/ajustes",
+  "intent": "The button \"Ocultar contraseña\" appears, then the page moves to /registro and the textbox \"Nombre de usuario\" appears and the link \"Entrar\" appears",
+  "intentDerived": true,
+  "requires": [
+    {
+      "kind": "route",
+      "pathname": "/entrar?next=/ajustes"
+    }
+  ],
+  "ensures": [
+    {
+      "kind": "route",
+      "pathname": "/registro?next=%2Fajustes"
+    }
+  ],
+  "author": {
+    "agent": "agent-client"
+  }
+}

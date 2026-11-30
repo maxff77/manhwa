@@ -6,8 +6,8 @@ const PASSWORD = "contrasena-larga-123";
 test("un visitante se registra desde el formulario y ve el aviso de verificación", async ({ page }) => {
   await page.goto("/registro");
   await page.getByLabel("Email").fill("ana@example.com");
-  await page.getByLabel("Username").fill("ana_lectora");
-  await page.getByLabel("Contraseña").fill(PASSWORD);
+  await page.getByLabel("Nombre de usuario").fill("ana_lectora");
+  await page.getByLabel("Contraseña", { exact: true }).fill(PASSWORD);
   await page.getByRole("button", { name: "Crear cuenta" }).click();
 
   await expect(page.getByText("Revisa tu email")).toBeVisible();
@@ -36,7 +36,7 @@ test("entrar con un email sin verificar muestra el mensaje de verificación", as
 
   await page.goto("/entrar");
   await page.getByLabel("Email").fill("ana@example.com");
-  await page.getByLabel("Contraseña").fill(PASSWORD);
+  await page.getByLabel("Contraseña", { exact: true }).fill(PASSWORD);
   await page.getByRole("button", { name: "Entrar" }).click();
 
   await expect(page.getByText("Verifica tu email antes de entrar. Te reenviamos el enlace.")).toBeVisible();
@@ -55,7 +55,7 @@ test("entrar con credenciales correctas vuelve al Catálogo con sesión", async 
 
   await page.goto("/entrar?next=/");
   await page.getByLabel("Email").fill("ana@example.com");
-  await page.getByLabel("Contraseña").fill(PASSWORD);
+  await page.getByLabel("Contraseña", { exact: true }).fill(PASSWORD);
   await page.getByRole("button", { name: "Entrar" }).click();
 
   await expect(page).toHaveURL(/\/$/);

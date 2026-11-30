@@ -1,7 +1,10 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
-import { SiteHeader } from "@/components/site-header";
+
 import { AccountSettings } from "@/components/account-settings";
+import { SiteHeader } from "@/components/site-header";
+import { prisma } from "@/lib/db";
+import { deviceLabel, timeAgo } from "@/lib/format";
 import { getSession } from "@/lib/session";
 
 export const metadata: Metadata = { title: "Ajustes" };
@@ -9,14 +12,37 @@ export const metadata: Metadata = { title: "Ajustes" };
 export default async function AjustesPage() {
   const session = await getSession();
   if (!session) redirect("/entrar?next=/ajustes");
+  const userId = session.user.id;
+  const [accounts, sessions] = await Promise.all([
+    prisma.account.findMany({ where: { userId }, select: { providerId: true } }),
+    prisma.session.findMany({
+      where: { userId, expiresAt: { gt: new Date() } },
+      orderBy: { createdAt: "desc" },
+      select: { id: true, userAgent: true, createdAt: true },
+    }),
+  ]);
+  const now = Date.now();
   return (
     <>
       <SiteHeader back={{ href: "/", label: "Catálogo" }} />
-      <main id="contenido" className="mx-auto w-full max-w-md px-4 py-10 sm:px-6">
-        <div className="flex flex-col gap-6">
-          <h1 className="text-2xl font-semibold tracking-tight">Ajustes</h1>
-          <AccountSettings email={session.user.email} username={session.user.username ?? null} />
-        </div>
+      <main id="contenido" className="mx-auto w-full max-w-2xl px-4 pt-8 pb-16 sm:px-6 sm:pt-10">
+        <h1 className="text-3xl font-semibold tracking-tight">Ajustes</h1>
+        <AccountSettings
+          email={session.user.email}
+          username={session.user.username ?? null}
+          name={session.user.name}
+          providers={accounts.map((a) => a.providerId)}
+          sessions={sessions
+            .map((s) => ({
+              id: s.id,
+              device: deviceLabel(s.userAgent),
+              // `updatedAt` solo se renueva una vez al día (updateAge): el inicio es el dato fiable.
+              started: timeAgo(s.createdAt, now),
+              current: s.id === session.session.id,
+            }))
+            // La sesión de este dispositivo, primero.
+            .sort((a, b) => Number(b.current) - Number(a.current))}
+        />
       </main>
     </>
   );

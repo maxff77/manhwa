@@ -21,12 +21,12 @@ test("un Usuario de OAuth sin username lo elige una vez desde Ajustes", async ({
   await expect(page.getByText("Lectora OAuth")).toBeVisible();
 
   await page.goto("/ajustes");
-  await page.getByLabel("Username").fill("ana_oauth");
-  await page.getByRole("button", { name: "Guardar username" }).click();
+  await page.getByLabel("Nombre de usuario").fill("ana_oauth");
+  await page.getByRole("button", { name: "Guardar nombre de usuario" }).click();
 
-  // La tarjeta desaparece (ya tiene username) y la barra lo muestra.
-  await expect(page.getByRole("button", { name: "Guardar username" })).toHaveCount(0);
-  await expect(page.getByText("@ana_oauth")).toBeVisible();
+  // El formulario desaparece (ya tiene nombre de usuario) y la barra lo muestra.
+  await expect(page.getByRole("button", { name: "Guardar nombre de usuario" })).toHaveCount(0);
+  await expect(page.getByRole("banner").getByText("@ana_oauth")).toBeVisible();
 });
 
 test("Discord sin email vuelve a Entrar con el mensaje del producto", async ({ page, request }) => {

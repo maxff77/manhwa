@@ -1,0 +1,18 @@
+{
+  "intents": {
+    "flow:ajustes-borrar-pide-confirmacion-en-dialogo": {
+      "declaredAt": 1796052622078,
+      "id": "flow:ajustes-borrar-pide-confirmacion-en-dialogo",
+      "state": "declared",
+      "statement": "The user opens the delete dialog from Ajustes. The dialog asks for the email before it deletes. Cancel closes it and the account stays.",
+      "status": "proposed",
+      "subject": "ajustes-borrar-pide-confirmacion-en-dial",
+      "surface": {
+        "flow": "ajustes-borrar-pide-confirmacion-en-dialogo"
+      },
+      "updatedAt": 1796052622086
+    }
+  },
+  "subject": "ajustes-borrar-pide-confirmacion-en-dial",
+  "version": 1
+}

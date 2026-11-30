@@ -1,6 +1,12 @@
 {
   "entries": [
     {
+      "id": "flow:ajustes-borrar-pide-confirmacion-en-dialogo",
+      "statement": "The user opens the delete dialog from Ajustes. The dialog asks for the…",
+      "status": "proposed",
+      "subject": "ajustes-borrar-pide-confirmacion-en-dial"
+    },
+    {
       "id": "flow:cuenta-borrar-con-contrasena",
       "statement": "A signed-in Usuario opens Ajustes, types their password and presses Bor…",
       "status": "proposed",

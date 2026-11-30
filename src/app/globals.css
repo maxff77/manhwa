@@ -119,3 +119,12 @@ html.dark {
   background-color: var(--accent);
   color: var(--accent-foreground);
 }
+
+/* Cuentas: las columnas de portadas bajan despacio, como un webtoon. Cada
+   columna lleva sus portadas dos veces, así que -50 % cierra el bucle sin
+   salto. Con «reducir movimiento» las columnas no se animan. */
+@keyframes cover-drift {
+  to {
+    transform: translateY(-50%);
+  }
+}

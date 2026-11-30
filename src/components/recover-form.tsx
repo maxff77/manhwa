@@ -1,9 +1,29 @@
 "use client";
 
-import { Alert, Button, Form, Input, Label, TextField } from "@heroui/react";
+import {
+  Button,
+  FieldError,
+  Form,
+  Input,
+  Label,
+  TextField,
+} from "@heroui/react";
 import NextLink from "next/link";
 import { useState } from "react";
+
+import { AuthHeading, EmailSent, ErrorAlert } from "@/components/auth-parts";
 import { authClient } from "@/lib/auth-client";
+
+async function requestReset(email: string): Promise<string | null> {
+  const result = await authClient.requestPasswordReset({
+    email,
+    redirectTo: "/restablecer",
+  });
+  if (!result.error) return null;
+  return result.error.status === 429
+    ? "Demasiados intentos. Espera un minuto."
+    : "No se pudo enviar el enlace. Inténtalo de nuevo.";
+}
 
 /**
  * Solicitud de reset (#28). La respuesta es la misma exista o no la cuenta:
@@ -11,66 +31,81 @@ import { authClient } from "@/lib/auth-client";
  */
 export function RecoverForm() {
   const [pending, setPending] = useState(false);
-  const [sent, setSent] = useState(false);
+  const [sentTo, setSentTo] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   async function onSubmit(event: React.SyntheticEvent<HTMLFormElement>) {
     event.preventDefault();
-    const data = new FormData(event.currentTarget);
+    const email = String(new FormData(event.currentTarget).get("email") ?? "");
     setPending(true);
     setError(null);
-    const result = await authClient.requestPasswordReset({
-      email: String(data.get("email") ?? ""),
-      redirectTo: "/restablecer",
-    });
+    const failure = await requestReset(email);
     setPending(false);
-    if (result.error) {
-      setError(
-        result.error.status === 429
-          ? "Demasiados intentos. Espera un minuto."
-          : "No se pudo enviar el enlace. Inténtalo de nuevo.",
-      );
+    if (failure) {
+      setError(failure);
       return;
     }
-    setSent(true);
+    setSentTo(email);
   }
 
-  if (sent) {
+  if (sentTo) {
     return (
-      <Alert status="success">
-        <Alert.Indicator />
-        <Alert.Content>
-          <Alert.Title>Revisa tu email</Alert.Title>
-          <Alert.Description>
-            Si existe una cuenta con ese email, enviamos un enlace para elegir una contraseña nueva. Caduca en una hora.
-          </Alert.Description>
-        </Alert.Content>
-      </Alert>
+      <EmailSent
+        title="Revisa tu email"
+        onResend={() => requestReset(sentTo)}
+        onReset={() => setSentTo(null)}
+      >
+        Si existe una cuenta con{" "}
+        <strong className="font-medium text-foreground">{sentTo}</strong>,
+        enviamos un enlace para elegir una contraseña nueva. Caduca en una hora.
+      </EmailSent>
     );
   }
 
   return (
-    <Form className="flex flex-col gap-4" onSubmit={onSubmit}>
-      {error ? (
-        <Alert status="danger">
-          <Alert.Indicator />
-          <Alert.Content>
-            <Alert.Description>{error}</Alert.Description>
-          </Alert.Content>
-        </Alert>
-      ) : null}
-      <TextField isRequired fullWidth name="email" type="email" autoComplete="email">
-        <Label>Email</Label>
-        <Input placeholder="tu@email.com" />
-      </TextField>
-      <Button fullWidth isPending={pending} type="submit">
-        Enviar enlace
-      </Button>
-      <p className="text-sm text-muted">
-        <NextLink className="underline" href="/entrar">
-          Volver a entrar
-        </NextLink>
-      </p>
-    </Form>
+    <div className="flex flex-col gap-8">
+      <AuthHeading
+        title="Recuperar contraseña"
+        lead="Te enviamos un enlace para elegir una contraseña nueva."
+      />
+      <div className="flex flex-col gap-6">
+        {error ? <ErrorAlert>{error}</ErrorAlert> : null}
+        <Form className="flex flex-col gap-4" onSubmit={onSubmit}>
+          <TextField
+            isRequired
+            fullWidth
+            name="email"
+            type="email"
+            autoComplete="email"
+          >
+            <Label>Email</Label>
+            <Input
+              placeholder="tu@email.com"
+              spellCheck={false}
+              autoCapitalize="none"
+            />
+            <FieldError />
+          </TextField>
+          <Button
+            className="mt-2"
+            fullWidth
+            size="lg"
+            isPending={pending}
+            type="submit"
+          >
+            Enviar enlace
+          </Button>
+        </Form>
+        <p className="text-center text-sm text-muted">
+          ¿Te acordaste?{" "}
+          <NextLink
+            className="rounded-sm font-medium text-foreground underline underline-offset-4 outline-none focus-visible:status-focused"
+            href="/entrar"
+          >
+            Volver a entrar
+          </NextLink>
+        </p>
+      </div>
+    </div>
   );
 }

@@ -1,68 +1,102 @@
+import type { Page } from "@playwright/test";
+
 import { prisma } from "../src/lib/db";
 import { expect, test } from "./support/db";
 import { verifiedUser } from "./support/auth";
 
 const PASSWORD = "contrasena-larga-123";
+const ANA = { email: "ana@example.com", password: PASSWORD, username: "ana_lectora" };
+
+/** Entra por el formulario: la sesión del navegador es otra que la del contexto `request`. */
+async function entrar(page: Page) {
+  await page.goto("/entrar");
+  await page.getByLabel("Email").fill(ANA.email);
+  await page.getByLabel("Contraseña", { exact: true }).fill(PASSWORD);
+  await page.getByRole("button", { name: "Entrar" }).click();
+  await expect(page.getByText("@ana_lectora")).toBeVisible();
+}
+
+/** Ajustes también muestra el @nombre en su cabecera: se ancla el de la barra. */
+function barra(page: Page) {
+  return page.getByRole("banner");
+}
+
+/** Abre el diálogo de borrado: el email y la contraseña se piden dentro. */
+async function abrirBorrado(page: Page) {
+  await page.getByRole("button", { name: "Borrar mi cuenta" }).click();
+  const dialog = page.getByRole("alertdialog");
+  await expect(dialog).toBeVisible();
+  return dialog;
+}
 
 test("Ajustes exige sesión: un visitante va a Entrar", async ({ page }) => {
   await page.goto("/ajustes");
   await expect(page).toHaveURL(/\/entrar\?next=/);
 });
 
-test("desde Ajustes se cierran todas las sesiones y la barra vuelve a Entrar", async ({ page, request }) => {
-  const input = { email: "ana@example.com", password: PASSWORD, username: "ana_lectora" };
-  await verifiedUser(request, input);
-  // La sesión del navegador se crea entrando por el formulario.
-  await page.goto("/entrar");
-  await page.getByLabel("Email").fill(input.email);
-  await page.getByLabel("Contraseña").fill(PASSWORD);
-  await page.getByRole("button", { name: "Entrar" }).click();
-  await expect(page.getByText("@ana_lectora")).toBeVisible();
+test("Ajustes muestra la cuenta, cómo se entra y este dispositivo", async ({ page, request }) => {
+  await verifiedUser(request, ANA);
+  await entrar(page);
+
+  await page.goto("/ajustes");
+  const cuenta = page.getByRole("region", { name: "Tu cuenta" });
+  await expect(cuenta.getByText("@ana_lectora")).toBeVisible();
+  await expect(cuenta.getByText(ANA.email)).toBeVisible();
+  await expect(cuenta.getByText("Contraseña", { exact: true })).toBeVisible();
+  // La sesión del navegador (Chromium) y la del contexto `request`.
+  const sesiones = page.getByRole("region", { name: "Sesiones" });
+  await expect(sesiones.getByRole("listitem")).toHaveCount(2);
+  await expect(sesiones.getByRole("listitem").first()).toContainText(/Chrome en .+Este dispositivo/);
+});
+
+test("desde Ajustes se cierra la sesión de este dispositivo y la barra vuelve a Entrar", async ({ page, request }) => {
+  await verifiedUser(request, ANA);
+  await entrar(page);
 
   await page.goto("/ajustes");
   await expect(page.getByRole("heading", { name: "Ajustes" })).toBeVisible();
-  await page.getByRole("button", { name: "Cerrar todas las sesiones" }).click();
-  // Revocar todas invalida también esta sesión: el cliente navega a Entrar
-  // (sin ?next=; ese parámetro lo pone el redirect del servidor).
-  await expect(page).toHaveURL(/\/entrar$/);
-  await page.goto("/");
+  // exact: las filas de otros dispositivos se llaman «Cerrar sesión en …».
+  await page.getByRole("button", { name: "Cerrar sesión", exact: true }).click();
+  await expect(page).toHaveURL(/\/$/);
   await expect(page.getByRole("link", { name: "Entrar" })).toBeVisible();
+  // Solo cae esta: la del contexto `request` sigue viva.
+  expect(await request.get("/api/auth/get-session").then((r) => r.json())).not.toBeNull();
+});
+
+test("desde Ajustes se cierra una sesión concreta y esta sigue viva", async ({ page, request }) => {
+  await verifiedUser(request, ANA);
+  await entrar(page);
+
+  await page.goto("/ajustes");
+  const sesiones = page.getByRole("region", { name: "Sesiones" });
+  await sesiones.getByRole("button", { name: /^Cerrar sesión en / }).click();
+  await expect(page.getByText(/^Sesión cerrada en /)).toBeVisible();
+  await expect(sesiones.getByRole("listitem")).toHaveCount(1);
+  expect(await request.get("/api/auth/get-session").then((r) => r.json())).toBeNull();
+  await expect(barra(page).getByText("@ana_lectora")).toBeVisible();
 });
 
 test("desde Ajustes se cierran las demás sesiones y esta sigue viva", async ({ page, request }) => {
-  const input = { email: "ana@example.com", password: PASSWORD, username: "ana_lectora" };
-  await verifiedUser(request, input);
-  await page.goto("/entrar");
-  await page.getByLabel("Email").fill(input.email);
-  await page.getByLabel("Contraseña").fill(PASSWORD);
-  await page.getByRole("button", { name: "Entrar" }).click();
-  await expect(page.getByText("@ana_lectora")).toBeVisible();
+  await verifiedUser(request, ANA);
+  await entrar(page);
 
   await page.goto("/ajustes");
   await page.getByRole("button", { name: "Cerrar las demás sesiones" }).click();
   await expect(page.getByText("Las demás sesiones quedaron cerradas")).toBeVisible();
   // La sesión del navegador sobrevive; la del contexto `request` cayó.
-  await expect(page.getByText("@ana_lectora")).toBeVisible();
+  expect(await request.get("/api/auth/get-session").then((r) => r.json())).toBeNull();
+  await expect(barra(page).getByText("@ana_lectora")).toBeVisible();
 });
 
-test("borrar la cuenta pide email y contraseña y confirma antes de borrar", async ({ page, request }) => {
-  const input = { email: "ana@example.com", password: PASSWORD, username: "ana_lectora" };
-  await verifiedUser(request, input);
-  await page.goto("/entrar");
-  await page.getByLabel("Email").fill(input.email);
-  await page.getByLabel("Contraseña").fill(PASSWORD);
-  await page.getByRole("button", { name: "Entrar" }).click();
-  await expect(page.getByText("@ana_lectora")).toBeVisible();
+test("borrar la cuenta pide email y contraseña en un diálogo antes de borrar", async ({ page, request }) => {
+  await verifiedUser(request, ANA);
+  await entrar(page);
 
   await page.goto("/ajustes");
   // auth.md: la UI pide escribir el email y la contraseña.
-  await page.getByLabel("Confirma tu email").fill(input.email);
-  await page.getByLabel("Confirma tu contraseña").fill(PASSWORD);
-  await page.getByRole("button", { name: "Borrar mi cuenta" }).click();
-
-  // El borrado es irreversible: exige confirmación explícita en un diálogo.
-  const dialog = page.getByRole("alertdialog");
-  await expect(dialog).toBeVisible();
+  const dialog = await abrirBorrado(page);
+  await dialog.getByLabel("Confirma tu email").fill(ANA.email);
+  await dialog.getByLabel("Confirma tu contraseña", { exact: true }).fill(PASSWORD);
   await dialog.getByRole("button", { name: "Borrar definitivamente" }).click();
 
   await expect(page).toHaveURL(/\/$/);
@@ -70,61 +104,46 @@ test("borrar la cuenta pide email y contraseña y confirma antes de borrar", asy
 });
 
 test("cancelar el diálogo de borrado no borra la cuenta", async ({ page, request }) => {
-  const input = { email: "ana@example.com", password: PASSWORD, username: "ana_lectora" };
-  await verifiedUser(request, input);
-  await page.goto("/entrar");
-  await page.getByLabel("Email").fill(input.email);
-  await page.getByLabel("Contraseña").fill(PASSWORD);
-  await page.getByRole("button", { name: "Entrar" }).click();
-  await expect(page.getByText("@ana_lectora")).toBeVisible();
+  await verifiedUser(request, ANA);
+  await entrar(page);
 
   await page.goto("/ajustes");
-  await page.getByLabel("Confirma tu email").fill(input.email);
-  await page.getByLabel("Confirma tu contraseña").fill(PASSWORD);
-  await page.getByRole("button", { name: "Borrar mi cuenta" }).click();
-  await page.getByRole("alertdialog").getByRole("button", { name: "Cancelar" }).click();
+  const dialog = await abrirBorrado(page);
+  await dialog.getByLabel("Confirma tu email").fill(ANA.email);
+  await dialog.getByRole("button", { name: "Cancelar" }).click();
 
+  await expect(dialog).toHaveCount(0);
   await expect(page.getByRole("heading", { name: "Ajustes" })).toBeVisible();
-  await expect(page.getByText("@ana_lectora")).toBeVisible();
+  await expect(barra(page).getByText("@ana_lectora")).toBeVisible();
 });
 
 test("borrar con un email que no es el de la cuenta no llega al servidor", async ({ page, request }) => {
-  const input = { email: "ana@example.com", password: PASSWORD, username: "ana_lectora" };
-  await verifiedUser(request, input);
-  await page.goto("/entrar");
-  await page.getByLabel("Email").fill(input.email);
-  await page.getByLabel("Contraseña").fill(PASSWORD);
-  await page.getByRole("button", { name: "Entrar" }).click();
-  await expect(page.getByText("@ana_lectora")).toBeVisible();
+  await verifiedUser(request, ANA);
+  await entrar(page);
 
   await page.goto("/ajustes");
-  await page.getByLabel("Confirma tu email").fill("otro@example.com");
-  await page.getByLabel("Confirma tu contraseña").fill(PASSWORD);
-  await page.getByRole("button", { name: "Borrar mi cuenta" }).click();
+  const dialog = await abrirBorrado(page);
+  await dialog.getByLabel("Confirma tu email").fill("otro@example.com");
+  await dialog.getByLabel("Confirma tu contraseña", { exact: true }).fill(PASSWORD);
+  await dialog.getByRole("button", { name: "Borrar definitivamente" }).click();
 
-  await expect(page.getByText("Escribe el email de tu cuenta para confirmar.")).toBeVisible();
-  await expect(page.getByRole("alertdialog")).toHaveCount(0);
-  await expect(page.getByText("@ana_lectora")).toBeVisible();
+  // El error sale dentro del diálogo, que sigue abierto.
+  await expect(dialog.getByText("Escribe el email de tu cuenta para confirmar.")).toBeVisible();
+  expect(await prisma.user.count({ where: { email: ANA.email } })).toBe(1);
 });
 
 test("borrar con contraseña incorrecta muestra el error y no borra", async ({ page, request }) => {
-  const input = { email: "ana@example.com", password: PASSWORD, username: "ana_lectora" };
-  await verifiedUser(request, input);
-  await page.goto("/entrar");
-  await page.getByLabel("Email").fill(input.email);
-  await page.getByLabel("Contraseña").fill(PASSWORD);
-  await page.getByRole("button", { name: "Entrar" }).click();
-  await expect(page.getByText("@ana_lectora")).toBeVisible();
+  await verifiedUser(request, ANA);
+  await entrar(page);
 
   await page.goto("/ajustes");
-  await page.getByLabel("Confirma tu email").fill(input.email);
-  await page.getByLabel("Confirma tu contraseña").fill("incorrecta-999");
-  await page.getByRole("button", { name: "Borrar mi cuenta" }).click();
-  // La contraseña solo la valida el servidor: el diálogo se abre igual.
-  await page.getByRole("alertdialog").getByRole("button", { name: "Borrar definitivamente" }).click();
-  await expect(page.getByText("Contraseña incorrecta.")).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Ajustes" })).toBeVisible();
-  await expect(page.getByText("@ana_lectora")).toBeVisible();
+  const dialog = await abrirBorrado(page);
+  await dialog.getByLabel("Confirma tu email").fill(ANA.email);
+  await dialog.getByLabel("Confirma tu contraseña", { exact: true }).fill("incorrecta-999");
+  // La contraseña solo la valida el servidor.
+  await dialog.getByRole("button", { name: "Borrar definitivamente" }).click();
+  await expect(dialog.getByText("Contraseña incorrecta.")).toBeVisible();
+  expect(await prisma.user.count({ where: { email: ANA.email } })).toBe(1);
 });
 
 /** Deja la cuenta como solo OAuth y su sesión con la antigüedad indicada. */
@@ -142,52 +161,37 @@ async function oauthConSesionDe(email: string, dias: number) {
 }
 
 test("una cuenta solo OAuth con sesión vieja ve SESSION_EXPIRED y no se borra", async ({ page, request }) => {
-  const input = { email: "ana@example.com", password: PASSWORD, username: "ana_lectora" };
-  await verifiedUser(request, input);
-  await page.goto("/entrar");
-  await page.getByLabel("Email").fill(input.email);
-  await page.getByLabel("Contraseña").fill(PASSWORD);
-  await page.getByRole("button", { name: "Entrar" }).click();
-  await expect(page.getByText("@ana_lectora")).toBeVisible();
+  await verifiedUser(request, ANA);
+  await entrar(page);
 
   // La sesión del navegador pasa a tener dos días: freshAge (1 día) ya no la cubre.
-  const user = await oauthConSesionDe(input.email, 2);
+  const user = await oauthConSesionDe(ANA.email, 2);
 
   await page.goto("/ajustes");
-  await page.getByLabel("Confirma tu email").fill(input.email);
-  // Solo OAuth: la contraseña va vacía y el servidor juzga la frescura.
-  await page.getByRole("button", { name: "Borrar mi cuenta" }).click();
-  await page.getByRole("alertdialog").getByRole("button", { name: "Borrar definitivamente" }).click();
+  const dialog = await abrirBorrado(page);
+  await dialog.getByLabel("Confirma tu email").fill(ANA.email);
+  await dialog.getByRole("button", { name: "Borrar definitivamente" }).click();
 
   await expect(
-    page.getByText("Tu sesión es demasiado antigua para borrar la cuenta. Vuelve a entrar e inténtalo de nuevo."),
+    dialog.getByText("Tu sesión es demasiado antigua para borrar la cuenta. Vuelve a entrar e inténtalo de nuevo."),
   ).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Ajustes" })).toBeVisible();
   expect(await prisma.user.count({ where: { id: user.id } })).toBe(1);
 });
 
-test("una cuenta con contraseña escrita pero sin cuenta credential ve el error y no se borra", async ({ page, request }) => {
-  const input = { email: "ana@example.com", password: PASSWORD, username: "ana_lectora" };
-  await verifiedUser(request, input);
-  await page.goto("/entrar");
-  await page.getByLabel("Email").fill(input.email);
-  await page.getByLabel("Contraseña").fill(PASSWORD);
-  await page.getByRole("button", { name: "Entrar" }).click();
-  await expect(page.getByText("@ana_lectora")).toBeVisible();
+test("una cuenta solo OAuth no ve el campo de contraseña y se borra con sesión fresca", async ({ page, request }) => {
+  await verifiedUser(request, ANA);
+  await entrar(page);
 
-  // Sesión fresca, pero sin cuenta credential: Better Auth responde
-  // CREDENTIAL_ACCOUNT_NOT_FOUND antes de mirar la frescura.
-  const user = await oauthConSesionDe(input.email, 0);
+  // Sin cuenta credential no hay contraseña que pedir: basta la sesión fresca.
+  const user = await oauthConSesionDe(ANA.email, 0);
 
   await page.goto("/ajustes");
-  await page.getByLabel("Confirma tu email").fill(input.email);
-  await page.getByLabel("Confirma tu contraseña").fill(PASSWORD);
-  await page.getByRole("button", { name: "Borrar mi cuenta" }).click();
-  await page.getByRole("alertdialog").getByRole("button", { name: "Borrar definitivamente" }).click();
+  await expect(page.getByRole("button", { name: "Crear contraseña" })).toBeVisible();
+  const dialog = await abrirBorrado(page);
+  await expect(dialog.getByLabel("Confirma tu contraseña", { exact: true })).toHaveCount(0);
+  await dialog.getByLabel("Confirma tu email").fill(ANA.email);
+  await dialog.getByRole("button", { name: "Borrar definitivamente" }).click();
 
-  await expect(
-    page.getByText("Esta cuenta no tiene contraseña; entra de nuevo para confirmar que eres tú."),
-  ).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Ajustes" })).toBeVisible();
-  expect(await prisma.user.count({ where: { id: user.id } })).toBe(1);
+  await expect(page).toHaveURL(/\/$/);
+  expect(await prisma.user.count({ where: { id: user.id } })).toBe(0);
 });
