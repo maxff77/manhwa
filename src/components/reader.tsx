@@ -140,6 +140,10 @@ export function Reader({ slug, externalId }: { slug: string; externalId: string 
   const readerDb = useRef<IDBDatabase | null>(null);
   /** Mientras se restaura la posición no se guarda nada: ver el efecto de scroll. */
   const restoring = useRef(true);
+  /** Progreso del servidor para esta Serie (#29): Página guardada en cualquier dispositivo. */
+  const serverPos = useRef<{ externalId: string; page: number } | null>(null);
+  /** Hay sesión: sin ella el lector no escribe Progreso (v1.md). */
+  const loggedIn = useRef(false);
   /** Barras visibles: se ocultan al bajar leyendo y vuelven al subir, al tocar o al llegar a un extremo. */
   const [chrome, setChrome] = useState(true);
   const [listOpen, setListOpen] = useState(false);
@@ -169,6 +173,17 @@ export function Reader({ slug, externalId }: { slug: string; externalId: string 
         if (!alive) return;
         readerDb.current = await openReaderDb();
         const saved = await readDims(readerDb.current, data.pages.map((p) => p.id));
+        // Progreso del servidor (#29): 401 = visitante, no escribe ni restaura.
+        // Un fallo de red no bloquea la lectura: se sigue con lo local.
+        try {
+          const res = await fetch(`/api/series/${slug}/progress`);
+          if (res.ok) {
+            loggedIn.current = true;
+            serverPos.current = ((await res.json()) as { progress: { externalId: string; page: number } | null }).progress;
+          }
+        } catch {
+          // Sin red: el offset local cubre este dispositivo.
+        }
         if (!alive) return;
         setRatios(saved);
         setManifest(data);
@@ -205,49 +220,123 @@ export function Reader({ slug, externalId }: { slug: string; externalId: string 
     // termina no se guarda nada: el scroll del arranque pisaría la posición
     // previa con la cima antes de haberla leído.
     restoring.current = true;
-    void idbGet<{ page: number; off: number }>(readerDb.current, "pos", chapterId).then((saved) => {
+    // Progreso del servidor para este Capítulo (#29): la Página manda sobre
+    // el offset local cuando el servidor dice otra Página (otro dispositivo).
+    const remote = serverPos.current?.externalId === externalId ? serverPos.current : null;
+    void idbGet<{ page: number; off: number }>(readerDb.current, "pos", chapterId).then((local) => {
       requestAnimationFrame(() => {
-        const fig = saved ? figures.current[saved.page] : null;
-        if (fig) window.scrollTo(0, fig.offsetTop + (saved!.off || 0));
+        // Mismo dispositivo: Página + offset exacto. Otro dispositivo (o sin
+        // dato local): la Página del servidor, al inicio de ella.
+        const target =
+          local && (!remote || local.page === remote.page)
+            ? local
+            : remote
+              ? { page: remote.page, off: 0 }
+              : null;
+        const fig = target ? figures.current[target.page] : null;
+        if (fig) window.scrollTo(0, fig.offsetTop + (target!.off || 0));
         // El salto de la restauración no cuenta como «bajar leyendo».
         lastY.current = window.scrollY;
         setCurrent(indexAt(window.scrollY));
         restoring.current = false;
       });
     });
-    const save = () => {
-      if (restoring.current) return;
-      const page = indexAt(window.scrollY);
-      const off = Math.max(0, window.scrollY - (figures.current[page]?.offsetTop ?? 0));
+    // ponytail: throttle por tiempo (5 s) con envío pendiente; cola offline es #32.
+    let lastSent = 0;
+    let pending: ReturnType<typeof setTimeout> | null = null;
+    // La última Página que ESTE lector escribió. Arranca en la del servidor
+    // para no reenviarla al salir y pisar la de otro dispositivo.
+    let sentPage = remote?.page ?? -1;
+    // El cleanup corre cuando Next ya desmontó las figuras: `indexAt` leería
+    // `offsetTop` 0 y mandaría la Página 0 sobre la guardada. La posición viva
+    // se anota en cada scroll y el flush usa esa, no el DOM.
+    let live: { page: number; off: number } | null = null;
+    const push = (page: number) => {
+      if (!loggedIn.current || page === sentPage) return;
+      sentPage = page;
+      lastSent = Date.now();
+      serverPos.current = { externalId, page };
+      void fetch(`/api/series/${slug}/progress`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ chapterId, page }),
+        keepalive: true,
+      }).catch(() => {
+        // Sin red: el offset local cubre este dispositivo; la cola es #32.
+        sentPage = -1;
+      });
+    };
+    const sendProgress = (page: number, now = false) => {
+      if (!loggedIn.current || page === sentPage) return;
+      if (pending) clearTimeout(pending);
+      const wait = now ? 0 : Math.max(0, 5_000 - (Date.now() - lastSent));
+      if (wait === 0) push(page);
+      // El envío pendiente manda la Página que se pidió, no la del DOM al
+      // dispararse: al salir, Next ya restauró el scroll y `indexAt` daba otra.
+      else pending = setTimeout(() => push(live?.page ?? page), wait);
+    };
+    // El scroll que dispara la navegación interna ya no describe la lectura:
+    // Next restaura la posición de la ruta destino antes del cleanup (medido:
+    // salir desde la Página 10 guardaba la 9 y luego la 0). Un clic en un
+    // enlace cierra el lector; a partir de ahí solo manda la posición viva.
+    let leaving = false;
+    const onClickCapture = (event: MouseEvent) => {
+      if ((event.target as Element | null)?.closest("a")) leaving = true;
+    };
+    // `y` viene del evento de scroll (síncrono); sin él se lee el DOM ahora.
+    const save = (y = window.scrollY) => {
+      if (restoring.current || leaving) return;
+      const page = indexAt(y);
+      const off = Math.max(0, y - (figures.current[page]?.offsetTop ?? 0));
+      live = { page, off };
       idbPut(readerDb.current, "pos", chapterId, { page, off });
+      sendProgress(page);
     };
     const onScroll = () => {
-      if (ticking) return;
+      if (ticking || leaving) return;
       ticking = true;
+      // La posición se lee en el propio evento, síncrono: en el frame del rAF
+      // Next ya puede haber restaurado el scroll de la ruta destino.
+      const y = window.scrollY;
+      save(y);
       requestAnimationFrame(() => {
         ticking = false;
-        const y = window.scrollY;
+        if (leaving) return;
         const dy = y - lastY.current;
         lastY.current = y;
         const atEdge = y < 80 || y + window.innerHeight > document.documentElement.scrollHeight - 240;
         if (atEdge || dy < -6) setChrome(true);
         else if (dy > 6) setChrome(false);
         setCurrent(indexAt(y));
-        // Se guarda en el mismo frame que actualiza el contador: con un
-        // throttle de 300 ms una recarga inmediata perdía la última Página.
-        save();
       });
     };
+    // Al salir se envía ya la última posición viva, sin esperar el throttle ni
+    // volver a leer el DOM: las figuras pueden estar desmontadas.
+    const flush = () => {
+      leaving = true;
+      if (pending) clearTimeout(pending);
+      pending = null;
+      if (!restoring.current && live) sendProgress(live.page, true);
+    };
+    // Ocultar la pestaña envía ya, pero no cierra el lector: al volver se
+    // sigue leyendo y guardando.
+    const onHide = () => {
+      if (document.visibilityState !== "hidden") return;
+      save();
+      if (!restoring.current && live) sendProgress(live.page, true);
+    };
     window.addEventListener("scroll", onScroll, { passive: true });
-    document.addEventListener("visibilitychange", save);
-    window.addEventListener("pagehide", save);
+    document.addEventListener("click", onClickCapture, true);
+    document.addEventListener("visibilitychange", onHide);
+    window.addEventListener("pagehide", flush);
     return () => {
       window.removeEventListener("scroll", onScroll);
-      document.removeEventListener("visibilitychange", save);
-      window.removeEventListener("pagehide", save);
-      save();
+      document.removeEventListener("click", onClickCapture, true);
+      document.removeEventListener("visibilitychange", onHide);
+      window.removeEventListener("pagehide", flush);
+      flush();
     };
-  }, [manifest, indexAt]);
+  }, [manifest, indexAt, slug, externalId]);
 
   if (failed) {
     return (

@@ -169,6 +169,12 @@
       "subject": "la-home-carga-sin-errores"
     },
     {
+      "id": "flow:progreso-leer-salir-volver",
+      "statement": "A signed-in reader scrolls to Page 11 of Chapter 1, goes back to the Se…",
+      "status": "proposed",
+      "subject": "progreso-leer-salir-volver"
+    },
+    {
       "id": "flow:serie-sync-y-enlace-al-lector",
       "statement": "A visitor opens a Serie. The page shows the full Chapter list and each…",
       "status": "proved",
@@ -232,6 +238,12 @@
       "id": "inline:a-reader-taps-the-house-button-in-the-reader-top-d184b1ab",
       "statement": "A reader taps the house button in the reader top bar. The browser retur…",
       "status": "proved",
+      "subject": "unsorted"
+    },
+    {
+      "id": "inline:a-signed-in-reader-who-leaves-a-chapter-and-open-08878647",
+      "statement": "A signed-in reader who leaves a Chapter and opens it again lands on the…",
+      "status": "proposed",
       "subject": "unsorted"
     },
     {

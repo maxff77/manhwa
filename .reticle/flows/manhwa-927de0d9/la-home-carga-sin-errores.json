@@ -7,15 +7,14 @@
     {
       "tool": "reticle_act",
       "anchor": {
-        "kind": "role",
-        "role": "button",
-        "name": "Usar tema claro"
+        "kind": "testid",
+        "value": "theme-toggle"
       },
       "args": {},
       "action": "click",
       "source": {
-        "file": "src/app/page.tsx",
-        "line": 9
+        "file": "src/components/theme-toggle.tsx",
+        "line": 63
       },
       "expect": {
         "kind": "allOf",
@@ -23,8 +22,8 @@
           {
             "kind": "element",
             "query": {
-              "role": "button",
-              "name": "Usar tema oscuro"
+              "by": "testid",
+              "value": "theme-toggle"
             }
           },
           {
@@ -39,21 +38,20 @@
     {
       "tool": "reticle_act",
       "anchor": {
-        "kind": "role",
-        "role": "button",
-        "name": "Usar tema oscuro"
+        "kind": "testid",
+        "value": "theme-toggle"
       },
       "args": {},
       "action": "click",
       "source": {
-        "file": "src/app/page.tsx",
-        "line": 9
+        "file": "src/components/theme-toggle.tsx",
+        "line": 63
       },
       "expect": {
         "kind": "element",
         "query": {
-          "role": "button",
-          "name": "Usar tema claro"
+          "by": "testid",
+          "value": "theme-toggle"
         }
       },
       "page": "/"

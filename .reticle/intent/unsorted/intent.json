@@ -36,6 +36,19 @@
       },
       "updatedAt": 1795873533551
     },
+    "inline:a-signed-in-reader-who-leaves-a-chapter-and-open-08878647": {
+      "binding": {
+        "contains": "Capítulo 1 · 11/22",
+        "kind": "text"
+      },
+      "declaredAt": 1796079377395,
+      "id": "inline:a-signed-in-reader-who-leaves-a-chapter-and-open-08878647",
+      "state": "bound",
+      "statement": "A signed-in reader who leaves a Chapter and opens it again lands on the Page saved on the server, not at the start.",
+      "status": "proposed",
+      "subject": "unsorted",
+      "updatedAt": 1796079377414
+    },
     "inline:a-verified-usuario-signs-in-with-email-and-passw-9cdf6007": {
       "binding": {
         "kind": "allOf",

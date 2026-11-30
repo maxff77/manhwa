@@ -1,0 +1,18 @@
+{
+  "intents": {
+    "flow:progreso-leer-salir-volver": {
+      "declaredAt": 1796077844364,
+      "id": "flow:progreso-leer-salir-volver",
+      "state": "declared",
+      "statement": "A signed-in reader scrolls to Page 11 of Chapter 1, goes back to the Serie, opens the same Chapter again and lands on Page 11. The server Progress restores the Page.",
+      "status": "proposed",
+      "subject": "progreso-leer-salir-volver",
+      "surface": {
+        "flow": "progreso-leer-salir-volver"
+      },
+      "updatedAt": 1796077844377
+    }
+  },
+  "subject": "progreso-leer-salir-volver",
+  "version": 1
+}

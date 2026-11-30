@@ -11,6 +11,7 @@ import { Prisma } from "@/generated/prisma/client";
 import { prisma } from "@/lib/db";
 import { STATUS_LABEL, chapterNumber, genreLabel, timeAgo } from "@/lib/format";
 import { normalizeTitle } from "@/lib/normalize";
+import { getSession } from "@/lib/session";
 
 // Render por petición: sin esto Next prerenderiza la home en el build con la
 // base del build (.env) y sirve ese HTML aunque el runtime apunte a otra base
@@ -30,6 +31,7 @@ const LATEST_SIZE = 20;
 const RAIL_SIZE = 12;
 const RAIL_GENRES = 3;
 const FILTER_LIMIT = 50;
+const CONTINUE_SIZE = 10;
 
 /** Series ordenadas por su último Capítulo; `where` filtra sobre `s`. */
 function loadSeries(
@@ -91,6 +93,29 @@ async function loadShelves(genres: string[]): Promise<Shelves> {
 const HOME_TTL_MS = 60_000;
 let shelvesCache: { shelves: Shelves; fingerprint: string; expiresAt: number } | null = null;
 
+/**
+ * «Continúa leyendo» (#29): hasta 10 Series con Progreso del Usuario, por
+ * `Progress.updatedAt` descendente. Se resuelve por petición (catalog.md),
+ * fuera de la caché pública: es dato de una sesión, no del Catálogo.
+ */
+async function loadContinue(userId: string): Promise<SeriesRow[]> {
+  return prisma.$queryRaw<SeriesRow[]>`
+    SELECT s."slug", s."title", s."coverSourceUrl" AS "coverUrl", s."status"::text AS "status",
+           c."number" AS "latestNumber", c."publishedAt" AS "latestAt"
+    FROM "progress" p
+    JOIN "series" s ON s."id" = p."seriesId"
+    LEFT JOIN LATERAL (
+      SELECT ch."number", ch."publishedAt" FROM "chapters" ch
+      WHERE ch."seriesId" = s."id"
+      ORDER BY ch."publishedAt" DESC NULLS LAST, ch."number" DESC
+      LIMIT 1
+    ) c ON true
+    WHERE p."userId" = ${userId}
+    ORDER BY p."updatedAt" DESC
+    LIMIT ${CONTINUE_SIZE}
+  `;
+}
+
 /** Huella barata del estado del Catálogo; también da el total de Series. */
 async function catalogStats() {
   const [row] = await prisma.$queryRaw<Array<{ series: bigint; chapters: bigint; newest: Date | null }>>`
@@ -134,7 +159,11 @@ export default async function HomePage({
     (ALLOWED_STATUSES as readonly string[]).includes(value),
   );
   const filtering = terms.length > 0 || selected.length > 0 || statuses.length > 0;
+  const session = await getSession();
   const [genres, stats] = await Promise.all([loadGenres(), catalogStats()]);
+  // «Continúa leyendo» solo con sesión y sin filtros: es la vista de inicio,
+  // no un resultado de búsqueda (catalog.md).
+  const continuing = session && !filtering ? await loadContinue(session.user.id) : [];
 
   let content: React.ReactNode;
   let status = "";
@@ -231,6 +260,16 @@ export default async function HomePage({
             {status}
           </p>
         </div>
+
+        {continuing.length > 0 ? (
+          <Rail title="Continúa leyendo">
+            {continuing.map((serie, index) => (
+              <li key={serie.slug} className="w-40 shrink-0 snap-start sm:w-48 lg:w-56">
+                <SeriesItem serie={serie} now={Date.now()} eager={index < 3} />
+              </li>
+            ))}
+          </Rail>
+        ) : null}
 
         {content}
       </main>
