@@ -32,7 +32,7 @@
           "anchor": {
             "kind": "role",
             "role": "textbox",
-            "name": "Username"
+            "name": "Nombre de usuario"
           },
           "args": {
             "value": "reticle_lectora_b"
