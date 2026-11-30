@@ -2,7 +2,7 @@
   "version": 2,
   "name": "drive-el-bot-n-de-tema-cambia-la-app-al-modo-oscuro-de",
   "intent": "El botón de tema cambia la app al modo oscuro del theme monocromo.",
-  "intentDerived": true,
+  "intentId": "flow:drive-el-bot-n-de-tema-cambia-la-app-al-modo-oscuro-de",
   "projectId": "manhwa-927de0d9",
   "startPath": "/",
   "requires": [
@@ -43,5 +43,5 @@
       "page": "/"
     }
   ],
-  "intentId": "flow:drive-el-bot-n-de-tema-cambia-la-app-al-modo-oscuro-de"
+  "intentDerived": true
 }

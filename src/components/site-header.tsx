@@ -57,7 +57,7 @@ export async function SiteHeader({
               href="/"
               className="rounded-sm text-lg font-semibold tracking-tight text-foreground outline-none focus-visible:status-focused"
             >
-              Manhwa
+              Suki
             </NextLink>
           )}
           <div className="flex items-center gap-1">

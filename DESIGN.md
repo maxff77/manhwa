@@ -1,5 +1,5 @@
 ---
-name: Manhwa
+name: Suki
 library: "@heroui/react"
 styles: "@heroui/styles"
 modes:
@@ -10,9 +10,9 @@ theme: "Uber preset, HeroUI Theme Builder (https://heroui.com/themes)"
 source: "src/app/globals.css"
 ---
 
-# Design System: Manhwa
+# Design System: Suki
 
-The visual contract for the Manhwa platform: a working tool for finding, reading and tracking Series. The theme is the «Uber» preset from HeroUI's Theme Builder: monochrome, with neutral grays and small radii, and Geist as the application typeface. The covers carry the color; the interface does not compete with them. `src/app/globals.css` is the source of truth.
+The visual contract for the Suki platform: a working tool for finding, reading and tracking Series. The theme is the «Uber» preset from HeroUI's Theme Builder: monochrome, with neutral grays and small radii, and Geist as the application typeface. The covers carry the color; the interface does not compete with them. `src/app/globals.css` is the source of truth.
 
 ## Surface Mode: Operate
 
@@ -40,9 +40,9 @@ Use `class="light"` or `data-theme="light"` for light mode and `class="dark"` or
 - `next-themes` writes the `light`/`dark` class on `<html>`, follows the system preference by default and keeps the choice in the browser. The header exposes a single theme toggle.
 - `Geist` is loaded with `next/font` and exposed as `--font-sans`; HeroUI components inherit it. Do not add a second type system.
 - The app shell is a top bar (`SiteHeader`) over a `max-w-6xl` content column, with a skip link before it. Every screen names its way up: the root (Catálogo) shows the wordmark and the theme toggle; a screen below it shows «‹ Parent» in place of the wordmark (the Serie shows «‹ Catálogo»). The reader keeps its own bar: the whole «‹ Serie title · Capítulo N · page/total» block is one link back to the Serie, then Inicio (house icon) and the theme toggle. Primary navigation appears only when a second real destination exists; never render a nav whose only item points at the current page. On mobile the bar stays one row; no drawer or second navigation model until a screen needs it.
-- The account screens (Entrar, Crear cuenta, Recuperar, Restablecer) are the one exception to the `max-w-6xl` column. On `lg` and up the bar goes full width (`SiteHeader wide`, inset `px-10` / `xl:px-14`) over a split screen: on the left a wall of real catalog covers drifting slowly in columns, with «Manhwa» and one sentence at its foot; on the right the form, at most `max-w-sm`. The cover columns stop under reduced motion. Below `lg` only the form remains and no cover is downloaded. These screens hide the account link (`account={false}`): «Entrar» on Entrar points nowhere.
+- The account screens (Entrar, Crear cuenta, Recuperar, Restablecer) are the one exception to the `max-w-6xl` column. On `lg` and up the bar goes full width (`SiteHeader wide`, inset `px-10` / `xl:px-14`) over a split screen: on the left a wall of real catalog covers drifting slowly in columns, with the «Suki» wordmark at its foot; on the right the form, at most `max-w-sm`. The cover columns stop under reduced motion. Below `lg` only the form remains and no cover is downloaded. These screens hide the account link (`account={false}`): «Entrar» on Entrar points nowhere.
 - Use semantic Tailwind utilities (`bg-background`, `bg-surface`, `text-muted`, `border-separator`) and HeroUI components. Raw neutral palette classes and hardcoded colors are out.
-- Text in the product is Spanish; headings are sentence case and use the working name «Manhwa».
+- Text in the product is Spanish; headings are sentence case and use the product name «Suki».
 
 ## Design Direction
 

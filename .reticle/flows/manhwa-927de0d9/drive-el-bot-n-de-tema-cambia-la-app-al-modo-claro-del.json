@@ -23,80 +23,6 @@
         }
       },
       "page": "/"
-    },
-    {
-      "tool": "reticle_act",
-      "anchor": {
-        "kind": "role",
-        "role": "searchbox",
-        "name": "Buscar Series",
-        "within": [
-          "group"
-        ]
-      },
-      "args": {
-        "value": "ACADEMIA"
-      },
-      "action": "fill",
-      "source": {
-        "file": "src/components/catalog-search.tsx",
-        "line": 37
-      },
-      "page": "/"
-    },
-    {
-      "tool": "reticle_act_sequence",
-      "anchor": {
-        "kind": "role",
-        "role": "searchbox",
-        "name": "Buscar Series",
-        "within": [
-          "group"
-        ]
-      },
-      "steps": [
-        {
-          "tool": "reticle_act",
-          "anchor": {
-            "kind": "role",
-            "role": "searchbox",
-            "name": "Buscar Series",
-            "within": [
-              "group"
-            ]
-          },
-          "args": {
-            "text": "Enter"
-          },
-          "action": "press",
-          "source": {
-            "file": "src/components/catalog-search.tsx",
-            "line": 37
-          },
-          "expect": {
-            "kind": "allOf",
-            "predicates": [
-              {
-                "kind": "route",
-                "pathname": "/"
-              },
-              {
-                "kind": "element",
-                "query": {
-                  "role": "heading",
-                  "name": "Resultados para «ACADEMIA»"
-                }
-              }
-            ]
-          }
-        }
-      ],
-      "page": "/",
-      "endPage": "/?q=ACADEMIA",
-      "source": {
-        "file": "src/components/catalog-search.tsx",
-        "line": 37
-      }
     }
   ],
   "startPath": "/",
@@ -110,7 +36,7 @@
   "ensures": [
     {
       "kind": "route",
-      "pathname": "/?q=ACADEMIA"
+      "pathname": "/"
     }
   ],
   "author": {

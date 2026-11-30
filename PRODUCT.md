@@ -64,7 +64,7 @@ Comentarios y moderación (las tablas existen, sin API ni UI), MangaDex y metada
 ## Brand Commitments
 
 - Interfaz y contenido en español de España neutro; se evitan anglicismos cuando el `GLOSSARY.md` tiene el término.
-- «Manhwa» es el nombre de trabajo del producto en la shell y el repositorio. No hay logotipo, paleta de marca ni assets gráficos propios todavía.
+- «Suki» es el nombre del producto desde el 2026-11-30: es la marca de la shell, los títulos de página y los emails. El repositorio, el paquete y la infraestructura interna siguen llamándose «manhwa». No hay logotipo, paleta de marca ni assets gráficos propios todavía.
 - La identidad visual usa la preset «Uber» del Theme Builder de HeroUI v3 (monocromo: el color lo ponen las portadas), con modo claro y oscuro y tipografía Geist. Elegida el 2026-11-25; el detalle vive en `DESIGN.md`.
 
 ## Evidence on Hand

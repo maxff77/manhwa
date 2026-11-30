@@ -13,8 +13,8 @@ const geist = Geist({
 
 export const metadata: Metadata = {
   title: {
-    default: "Manhwa",
-    template: "%s · Manhwa",
+    default: "Suki",
+    template: "%s · Suki",
   },
   description: "Catálogo, lector webtoon y biblioteca personal de manhwa en español.",
 };

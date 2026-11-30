@@ -1,4 +1,4 @@
-# Manhwa
+# Suki
 
 Plataforma de lectura de manhwa en español: catálogo, lector webtoon, biblioteca personal y lectura offline.
 

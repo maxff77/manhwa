@@ -47,7 +47,7 @@ export async function renderVerificationEmail(url: string): Promise<EmailMessage
   return render(
     <Plantilla
       titulo="Verifica tu email"
-      texto="Confirma tu dirección para poder entrar en Manhwa con tu cuenta."
+      texto="Confirma tu dirección para poder entrar en Suki con tu cuenta."
       url={url}
     />,
   );
@@ -57,7 +57,7 @@ export async function renderResetEmail(url: string): Promise<string> {
   return render(
     <Plantilla
       titulo="Restablece tu contraseña"
-      texto="Elige una contraseña nueva para tu cuenta de Manhwa."
+      texto="Elige una contraseña nueva para tu cuenta de Suki."
       url={url}
     />,
   );

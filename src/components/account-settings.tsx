@@ -260,7 +260,7 @@ export function AccountSettings({
           <Form className="flex flex-col gap-3 border-t border-separator pt-4" onSubmit={onUsername}>
             <div className="flex flex-col gap-1">
               <p className="font-medium">Elige tu nombre de usuario</p>
-              <p className="text-sm text-pretty text-muted">Es tu nombre público en Manhwa. Se elige una sola vez y no se puede cambiar.</p>
+              <p className="text-sm text-pretty text-muted">Es tu nombre público en Suki. Se elige una sola vez y no se puede cambiar.</p>
             </div>
             {usernameError ? <ErrorAlert>{usernameError}</ErrorAlert> : null}
             <div className="flex flex-col gap-3 sm:flex-row sm:items-start">

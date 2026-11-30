@@ -54,11 +54,8 @@ export default async function AuthLayout({ children }: { children: React.ReactNo
               </div>
             ))}
           </div>
-          <div className="absolute inset-x-0 bottom-0 h-2/3 bg-linear-to-t from-background from-25% via-background/85 to-transparent" />
-          <div className="relative flex flex-col gap-3 p-10 xl:p-14">
-            <p className="text-6xl font-semibold tracking-tight">Manhwa</p>
-            <p className="max-w-sm text-xl text-balance text-muted">Tu Progreso te sigue de un dispositivo a otro.</p>
-          </div>
+          <div className="absolute inset-x-0 bottom-0 h-1/2 bg-linear-to-t from-background from-30% via-background/80 to-transparent" />
+          <p className="relative p-10 text-6xl font-semibold tracking-tight xl:p-14">Suki</p>
         </aside>
         <main id="contenido" className="flex justify-center px-4 pt-8 pb-16 sm:px-6 lg:items-center lg:py-16">
           <div className="w-full max-w-sm">{children}</div>

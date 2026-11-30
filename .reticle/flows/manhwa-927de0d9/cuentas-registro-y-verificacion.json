@@ -82,7 +82,7 @@
     }
   ],
   "startPath": "/registro",
-  "intent": "A visitor registers with email, password and username. The app sends a verification link. The visitor opens the link and lands on the Catalog with an active session shown in the header.",
+  "intent": "A visitor registers with email, password and username. The app accepts the sign-up and shows Revisa tu email, so the verification link was sent. Opening that link and landing signed-in is proved by tests/auth.spec.ts (abrir el enlace de verificación inicia sesión y vuelve a la página de origen), not by this flow: the link lives in the fake sender's inbox, which only exists with EMAIL_SENDER=fake.",
   "requires": [
     {
       "kind": "route",

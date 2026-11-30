@@ -374,6 +374,38 @@
       "subject": "unsorted",
       "updatedAt": 1795798750267
     },
+    "inline:the-site-is-called-suki-the-bar-shows-the-suki-w-2018374d": {
+      "binding": {
+        "kind": "allOf",
+        "predicates": [
+          {
+            "kind": "element",
+            "query": {
+              "name": "Suki",
+              "role": "link"
+            }
+          },
+          {
+            "absent": true,
+            "contains": "Manhwa",
+            "kind": "text"
+          }
+        ]
+      },
+      "declaredAt": 1796053595530,
+      "id": "inline:the-site-is-called-suki-the-bar-shows-the-suki-w-2018374d",
+      "provenBy": {
+        "at": 1796053596776,
+        "grade": "presence",
+        "runId": "drive-5d76b5b5a4e0f9ea",
+        "verdictId": "reticle_wait_for:1796053596776"
+      },
+      "state": "proved",
+      "statement": "The site is called Suki: the bar shows the Suki wordmark and the old name Manhwa is gone from the page.",
+      "status": "proved",
+      "subject": "unsorted",
+      "updatedAt": 1796053596781
+    },
     "inline:ticket-25-b-squeda-y-filtros-del-cat-logo-el-vis-6e66ba45": {
       "binding": {
         "kind": "element",

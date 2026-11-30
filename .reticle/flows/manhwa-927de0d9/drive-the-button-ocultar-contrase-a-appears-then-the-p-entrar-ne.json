@@ -25,8 +25,8 @@
           },
           "action": "fill",
           "source": {
-            "file": "src/components/auth-form.tsx",
-            "line": 204
+            "file": "src/components/auth-parts.tsx",
+            "line": 52
           }
         },
         {
@@ -39,8 +39,8 @@
           "args": {},
           "action": "click",
           "source": {
-            "file": "src/components/auth-form.tsx",
-            "line": 204
+            "file": "src/components/auth-parts.tsx",
+            "line": 96
           },
           "expect": {
             "kind": "element",
@@ -89,7 +89,11 @@
         }
       ],
       "page": "/entrar?next=/ajustes",
-      "endPage": "/registro?next=%2Fajustes"
+      "endPage": "/registro?next=%2Fajustes",
+      "source": {
+        "file": "src/components/auth-form.tsx",
+        "line": 204
+      }
     }
   ],
   "startPath": "/entrar?next=/ajustes",

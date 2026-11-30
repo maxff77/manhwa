@@ -27,6 +27,43 @@
       },
       "updatedAt": 1795892375374
     },
+    "inline:the-account-screens-show-the-suki-wordmark-besid-45b32ddd": {
+      "binding": {
+        "kind": "allOf",
+        "predicates": [
+          {
+            "contains": "Suki",
+            "kind": "text"
+          },
+          {
+            "absent": true,
+            "contains": "Tu Progreso te sigue",
+            "kind": "text"
+          },
+          {
+            "absent": true,
+            "contains": "Manhwa",
+            "kind": "text"
+          }
+        ]
+      },
+      "declaredAt": 1796053602991,
+      "id": "inline:the-account-screens-show-the-suki-wordmark-besid-45b32ddd",
+      "provenBy": {
+        "at": 1796053604137,
+        "grade": "presence",
+        "runId": "drive-5d76b5b5a4e0f9ea",
+        "verdictId": "reticle_wait_for:1796053604137"
+      },
+      "state": "proved",
+      "statement": "The account screens show the Suki wordmark beside the covers, without the old sentence and without the old name.",
+      "status": "proved",
+      "subject": "entrar",
+      "surface": {
+        "route": "/entrar"
+      },
+      "updatedAt": 1796053604159
+    },
     "inline:un-visitante-entra-con-google-desde-entrar-y-que-ed54950c": {
       "binding": {
         "contains": "Lectora OAuth",

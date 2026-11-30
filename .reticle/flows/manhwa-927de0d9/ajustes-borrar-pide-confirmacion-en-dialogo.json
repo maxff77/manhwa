@@ -97,7 +97,11 @@
             ]
           }
         }
-      ]
+      ],
+      "source": {
+        "file": "src/components/account-settings.tsx",
+        "line": 347
+      }
     }
   ],
   "startPath": "/ajustes",

@@ -121,6 +121,12 @@
       "subject": "entrar"
     },
     {
+      "id": "inline:the-account-screens-show-the-suki-wordmark-besid-45b32ddd",
+      "statement": "The account screens show the Suki wordmark beside the covers, without t…",
+      "status": "proved",
+      "subject": "entrar"
+    },
+    {
       "id": "inline:un-visitante-entra-con-google-desde-entrar-y-que-ed54950c",
       "statement": "Un visitante entra con Google desde Entrar y queda con sesión iniciada…",
       "status": "proved",
@@ -304,6 +310,12 @@
       "id": "inline:the-reader-offers-a-chapter-list-opening-it-show-af677c24",
       "statement": "The reader offers a Chapter list. Opening it shows every Chapter of the…",
       "status": "proposed",
+      "subject": "unsorted"
+    },
+    {
+      "id": "inline:the-site-is-called-suki-the-bar-shows-the-suki-w-2018374d",
+      "statement": "The site is called Suki: the bar shows the Suki wordmark and the old na…",
+      "status": "proved",
       "subject": "unsorted"
     },
     {

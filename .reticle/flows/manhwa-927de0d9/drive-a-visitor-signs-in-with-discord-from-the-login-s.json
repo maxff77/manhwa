@@ -59,7 +59,7 @@
           "anchor": {
             "kind": "role",
             "role": "textbox",
-            "name": "Username"
+            "name": "Nombre de usuario"
           },
           "args": {
             "value": "ana_discord_reticle"
@@ -67,7 +67,7 @@
           "action": "fill",
           "source": {
             "file": "src/components/account-settings.tsx",
-            "line": 97
+            "line": 268
           }
         },
         {
@@ -75,13 +75,13 @@
           "anchor": {
             "kind": "role",
             "role": "button",
-            "name": "Guardar username"
+            "name": "Guardar nombre de usuario"
           },
           "args": {},
           "action": "click",
           "source": {
             "file": "src/components/account-settings.tsx",
-            "line": 97
+            "line": 277
           },
           "expect": {
             "kind": "allOf",

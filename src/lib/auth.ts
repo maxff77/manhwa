@@ -90,7 +90,7 @@ export const auth = betterAuth({
       const sender = getEmailSender();
       await sender({
         to: user.email,
-        subject: "Restablece tu contraseña · Manhwa",
+        subject: "Restablece tu contraseña · Suki",
         html: await renderResetEmail(url),
       });
     },
@@ -104,7 +104,7 @@ export const auth = betterAuth({
       const sender = getEmailSender();
       await sender({
         to: user.email,
-        subject: "Verifica tu email · Manhwa",
+        subject: "Verifica tu email · Suki",
         html: await renderVerificationEmail(url),
       });
     },

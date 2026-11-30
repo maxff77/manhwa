@@ -81,31 +81,63 @@
       "tool": "reticle_navigate",
       "anchor": {
         "kind": "role",
-        "role": "textbox",
-        "name": "Confirma tu email"
+        "role": "button",
+        "name": "Borrar mi cuenta"
       },
       "navigate": "/ajustes",
       "expect": {
         "kind": "element",
         "query": {
-          "role": "textbox",
-          "name": "Confirma tu email"
+          "role": "button",
+          "name": "Borrar mi cuenta"
         }
       },
       "timeoutMs": 30000,
       "source": {
         "file": "src/components/account-settings.tsx",
-        "line": 211
+        "line": 348
       }
     },
     {
       "tool": "reticle_act_sequence",
       "anchor": {
         "kind": "role",
-        "role": "textbox",
-        "name": "Confirma tu email"
+        "role": "button",
+        "name": "Borrar mi cuenta"
       },
       "steps": [
+        {
+          "tool": "reticle_act",
+          "anchor": {
+            "kind": "role",
+            "role": "button",
+            "name": "Borrar mi cuenta"
+          },
+          "args": {},
+          "action": "click",
+          "source": {
+            "file": "src/components/account-settings.tsx",
+            "line": 348
+          },
+          "expect": {
+            "kind": "allOf",
+            "predicates": [
+              {
+                "kind": "element",
+                "query": {
+                  "role": "alertdialog"
+                }
+              },
+              {
+                "kind": "element",
+                "query": {
+                  "role": "textbox",
+                  "name": "Confirma tu email"
+                }
+              }
+            ]
+          }
+        },
         {
           "tool": "reticle_act",
           "anchor": {
@@ -118,7 +150,8 @@
           },
           "action": "fill",
           "source": {
-            "file": "src/components/account-settings.tsx"
+            "file": "src/components/account-settings.tsx",
+            "line": 385
           }
         },
         {
@@ -133,29 +166,10 @@
           },
           "action": "fill",
           "source": {
-            "file": "src/components/account-settings.tsx"
+            "file": "src/components/auth-parts.tsx",
+            "line": 52
           },
           "secret": "RETICLE_SECRET_FIELD_9B379E66"
-        },
-        {
-          "tool": "reticle_act",
-          "anchor": {
-            "kind": "role",
-            "role": "button",
-            "name": "Borrar mi cuenta"
-          },
-          "args": {},
-          "action": "click",
-          "source": {
-            "file": "src/components/account-settings.tsx"
-          },
-          "expect": {
-            "kind": "element",
-            "query": {
-              "role": "button",
-              "name": "Borrar definitivamente"
-            }
-          }
         },
         {
           "tool": "reticle_act",
