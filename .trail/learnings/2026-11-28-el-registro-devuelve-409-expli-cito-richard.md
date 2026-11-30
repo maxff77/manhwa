@@ -3,7 +3,7 @@ title: El registro devuelve 409 explícito y los POST con cookie exigen Origin
 author: Richard
 date: 2026-11-28
 branch: design/theme-uber
-cost: { minutes: 1069, tokens: 379218984 }
+cost: { minutes: 1091, tokens: 394286420 }
 id: l-1a1921eb
 scope: repo
 status: active
@@ -42,6 +42,9 @@ Mientras la cuenta del proveedor no tenga dominio verificado, el remitente de pr
 El viaje de login social no se puede verificar con un flujo guardado, y la causa es la validación de estado de Better Auth, no un defecto del runner ni del flujo. `generateGenericState` crea una fila `auth-state:<state>` en verification **y** firma una cookie de estado en el navegador; `parseGenericState` exige las dos cosas y borra la fila al canjearla (un solo uso, caduca a los 10 min). Un paso `reticle_request` no siembra cookies en el navegador, así que ningún flujo puede fabricar el estado por HTTP y luego navegar al callback: respondería `state_security_mismatch`. Y el click que inicia el viaje reemplaza el documento, que es lo que el replay no puede seguir.
 
 Por eso los dos flujos OAuth se conservan como evidencia del drive en vivo (label oauth) y se reportan como not proved por replay, nunca como passing. La cobertura real del contrato OAuth está en los tests e2e contra el proveedor falso, y el tramo de Ajustes que esos flujos declaran ya lo cubren con pass fresco otros flujos que no cruzan de origen.
+Un `success`/`expect` de tipo texto se resuelve contra nodos individuales del DOM, no contra el texto concatenado de la pantalla. Cuando el rediseño envolvió el email en `<strong>`, la frase «Si existe una cuenta con ese email» dejó de existir en ningún nodo entero y el replay reportó fallo aunque la app respondiera correctamente. La corrección no fue debilitar la aserción: se afirmó lo mismo con tres anclas que sí existen (título, email escrito tal cual, botón de reenvío).
+
+Lo mismo aplica a los nombres accesibles: renombrar una etiqueta en la UI («Username» → «Nombre de usuario») rompe el ancla del flujo guardado y el replay para en «anchor not found» sin haber actuado nada. Un fallo así es del flujo, no de la app; hay que actualizar el ancla y volver a graduar.
 
 ## Tried and ruled out
 - src/proxy.ts con matcher vacío para los redirects optimistas de páginas protegidas: next build falla con «matcher needs to be a static string or array of static strings». No hay ninguna página protegida todavía (Biblioteca es #30), así que el archivo se borró en vez de inventarle una ruta.
@@ -61,6 +64,8 @@ Asumir que la ausencia de email implica que la recuperación está rota: verific
 - Paso `request` a `/api/auth/sign-in/social` con `disableRedirect` para obtener la URL del authorize y luego `navigate` a ella: la URL sí se obtiene (200, mismo origen con el proveedor falso), pero el runner no interpola valores entre pasos y el estado exige la cookie firmada del navegador.
 - Sembrar la sesión o el estado con un paso `request`: el sender lee cookies del navegador o de un secreto por cuenta, pero nunca escribe Set-Cookie en el navegador.
 - Desactivar `skipStateCookieCheck`: permitiría falsificar el estado; es la protección CSRF del viaje OAuth.
+- Leer el fallo de texto como regresión de la app: el handler respondía bien; lo que cambió fue la estructura del DOM bajo el mismo mensaje.
+- Dejar el oráculo apuntando a la frase completa «por si vuelve»: seguiría fallando mientras el markup tenga nodos intermedios.
 
 ## Watch out
 - Todo POST a Better Auth que lleva cookie valida el header Origin (CSRF). El request de Playwright no lo manda: sin él, sign-out responde 403 MISSING_OR_NULL_ORIGIN. Y sin cuerpo JSON responde 415. Los helpers de tests mandan ambos.
@@ -121,3 +126,9 @@ Sin `EMAIL_SENDER=fake` la ruta de bandeja responde 404 a propósito: un 404 ah�
 - `.reticle/flows/manhwa-927de0d9/drive-un-visitante-entra-con-google-desde-entrar-y-que.json` y `drive-a-visitor-signs-in-with-discord-from-the-login-s.json`: labels [oauth], primer paso click «Continuar con …».
 - Sustitutos con pass fresco: `cuentas-login-verificado` (entrar/page.tsx), `drive-en-el-lector-tocar-el-t-tulo-de-la-serie-en-la-b` (site-header.tsx), `ajustes-borrar-pide-confirmacion-en-dialogo` y `cuenta-borrar-con-contrasena` (account-settings.tsx).
 - Gate acotado: `npx @reticlehq/server gate <archivos del cambio>` → pass:true; `gate --since c06ef1e` deja los dos OAuth en uncovered.
+- Antes de tocar código por un `drift` de texto o de ancla, comparar el `expect` del flujo con el markup actual: si la UI cambió de forma o de etiqueta, el arreglo va en el flujo.
+- Tras corregir un flujo hay que reproducirlo otra vez: el gate solo cuenta un pass posterior al mtime del flujo y de sus sources.
+
+- `.reticle/flows/manhwa-927de0d9/cuenta-recuperar-respuesta-neutra.json`: `success` pasó de un `text` con la frase entera a `allOf` (text título + text email + element botón «Reenviar enlace»).
+- `.reticle/flows/manhwa-927de0d9/cuentas-registro-y-verificacion.json`: ancla del sub-paso 1 renombrada a «Nombre de usuario».
+- El texto partido vive en `src/components/recover-form.tsx` (el `<strong>` alrededor del email dentro de `EmailSent`).
