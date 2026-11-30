@@ -1,6 +1,6 @@
 "use client";
 
-import { Alert, Button, Card, Description, FieldError, Form, Input, Label, TextField } from "@heroui/react";
+import { Alert, AlertDialog, Button, Card, Description, FieldError, Form, Input, Label, TextField } from "@heroui/react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { authClient } from "@/lib/auth-client";
@@ -35,9 +35,11 @@ function mensaje(code: string | undefined): string {
  */
 export function AccountSettings({ email, username }: { email: string; username: string | null }) {
   const router = useRouter();
-  const [pending, setPending] = useState<string | null>(null);
+  const [pending, setPending] = useState<"username" | "others" | "all" | "delete" | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState<string | null>(null);
+  const [confirmOpen, setConfirmOpen] = useState(false);
+  const [deletePassword, setDeletePassword] = useState("");
 
   async function onUsername(event: React.SyntheticEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -76,13 +78,31 @@ export function AccountSettings({ email, username }: { email: string; username: 
     router.refresh();
   }
 
-  async function onDelete(event: React.SyntheticEvent<HTMLFormElement>) {
+  /**
+   * El formulario solo valida y abre el diálogo: el borrado es irreversible,
+   * así que la petición sale del botón de confirmación, no de este submit.
+   */
+  function onDelete(event: React.SyntheticEvent<HTMLFormElement>) {
     event.preventDefault();
     const data = new FormData(event.currentTarget);
+    setError(null);
+    setDone(null);
+    const typedEmail = String(data.get("email") ?? "").trim().toLowerCase();
+    // auth.md: la UI pide escribir el email y la contraseña. Cuentas solo
+    // OAuth no tienen contraseña: basta una sesión fresca (<1 día).
+    if (typedEmail !== email.toLowerCase()) {
+      setError("Escribe el email de tu cuenta para confirmar.");
+      return;
+    }
+    setDeletePassword(String(data.get("password") ?? ""));
+    setConfirmOpen(true);
+  }
+
+  async function confirmDelete() {
+    setConfirmOpen(false);
     setPending("delete");
     setError(null);
-    const password = String(data.get("password") ?? "");
-    const result = await authClient.deleteUser(password ? { password } : {});
+    const result = await authClient.deleteUser(deletePassword ? { password: deletePassword } : {});
     setPending(null);
     if (result.error) {
       setError(mensaje(result.error.code));
@@ -108,6 +128,9 @@ export function AccountSettings({ email, username }: { email: string; username: 
           <Alert.Indicator />
           <Alert.Content>
             <Alert.Title>{done}</Alert.Title>
+            <Alert.Description>
+              Este dispositivo sigue con la sesión iniciada.
+            </Alert.Description>
           </Alert.Content>
         </Alert>
       ) : null}
@@ -183,25 +206,55 @@ export function AccountSettings({ email, username }: { email: string; username: 
             Borra tu cuenta, tus Seguimientos, tu Progreso y tus Colecciones de forma permanente. Las Series del Catálogo no se tocan. Escribe tu contraseña para confirmar; si entraste con Google o Discord, basta una sesión reciente.
           </Card.Description>
         </Card.Header>
-        <form onSubmit={onDelete}>
+        <Form onSubmit={onDelete}>
           <Card.Content>
-            <label className="flex flex-col gap-1 text-sm">
-              Contraseña
-              <input
-                name="password"
-                type="password"
-                autoComplete="current-password"
-                className="rounded-md border border-border bg-field px-3 py-2 text-field-foreground"
-              />
-            </label>
+            <div className="flex flex-col gap-4">
+              <TextField isRequired fullWidth name="email" type="email" autoComplete="off">
+                <Label>Confirma tu email</Label>
+                <Input placeholder={email} />
+                <FieldError />
+              </TextField>
+              <TextField fullWidth name="password" type="password" autoComplete="current-password">
+                <Label>Confirma tu contraseña</Label>
+                <Input />
+                <Description>Si entraste con Google o Discord, déjala vacía.</Description>
+                <FieldError />
+              </TextField>
+            </div>
           </Card.Content>
           <Card.Footer className="mt-4">
             <Button variant="danger" type="submit" isPending={pending === "delete"}>
               Borrar mi cuenta
             </Button>
           </Card.Footer>
-        </form>
+        </Form>
       </Card>
+
+      <AlertDialog.Backdrop isOpen={confirmOpen} onOpenChange={setConfirmOpen}>
+        <AlertDialog.Container>
+          <AlertDialog.Dialog className="sm:max-w-[400px]">
+            <AlertDialog.CloseTrigger />
+            <AlertDialog.Header>
+              <AlertDialog.Icon status="danger" />
+              <AlertDialog.Heading>¿Borrar tu cuenta definitivamente?</AlertDialog.Heading>
+            </AlertDialog.Header>
+            <AlertDialog.Body>
+              <p>
+                Se borran tu cuenta, tus Seguimientos, tu Progreso y tus Colecciones. No se puede
+                deshacer.
+              </p>
+            </AlertDialog.Body>
+            <AlertDialog.Footer>
+              <Button slot="close" variant="tertiary">
+                Cancelar
+              </Button>
+              <Button variant="danger" onPress={confirmDelete}>
+                Borrar definitivamente
+              </Button>
+            </AlertDialog.Footer>
+          </AlertDialog.Dialog>
+        </AlertDialog.Container>
+      </AlertDialog.Backdrop>
     </div>
   );
 }

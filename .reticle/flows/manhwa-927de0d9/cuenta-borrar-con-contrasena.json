@@ -9,7 +9,7 @@
       "anchor": {
         "kind": "role",
         "role": "textbox",
-        "name": "Contraseña"
+        "name": "Confirma tu email"
       },
       "steps": [
         {
@@ -17,17 +17,31 @@
           "anchor": {
             "kind": "role",
             "role": "textbox",
-            "name": "Contraseña"
+            "name": "Confirma tu email"
+          },
+          "args": {
+            "value": "reticledelete@example.com"
+          },
+          "action": "fill",
+          "source": {
+            "file": "src/components/account-settings.tsx"
+          }
+        },
+        {
+          "tool": "reticle_act",
+          "anchor": {
+            "kind": "role",
+            "role": "textbox",
+            "name": "Confirma tu contraseña"
           },
           "args": {
             "value": "<redacted: supply at replay>"
           },
           "action": "fill",
           "source": {
-            "file": "src/components/account-settings.tsx",
-            "line": 132
+            "file": "src/components/account-settings.tsx"
           },
-          "secret": "RETICLE_SECRET_FIELD_EDF9CF90"
+          "secret": "RETICLE_SECRET_FIELD_9B379E66"
         },
         {
           "tool": "reticle_act",
@@ -39,8 +53,27 @@
           "args": {},
           "action": "click",
           "source": {
-            "file": "src/components/account-settings.tsx",
-            "line": 128
+            "file": "src/components/account-settings.tsx"
+          },
+          "expect": {
+            "kind": "element",
+            "query": {
+              "role": "button",
+              "name": "Borrar definitivamente"
+            }
+          }
+        },
+        {
+          "tool": "reticle_act",
+          "anchor": {
+            "kind": "role",
+            "role": "button",
+            "name": "Borrar definitivamente"
+          },
+          "args": {},
+          "action": "click",
+          "source": {
+            "file": "src/components/account-settings.tsx"
           },
           "expect": {
             "kind": "allOf",
@@ -64,13 +97,12 @@
       "endPage": "/",
       "writes": true,
       "source": {
-        "file": "src/components/account-settings.tsx",
-        "line": 190
+        "file": "src/components/account-settings.tsx"
       }
     }
   ],
   "startPath": "/ajustes",
-  "intent": "A signed-in Usuario with a password opens Ajustes, types the password and presses Borrar mi cuenta. The account is deleted and the Catalog shows Entrar instead of their username. Before a replay, create the verified Usuario reticledelete@example.com (sign-up plus the link from the fake sender) and sign in on the driven tab; the flow starts on /ajustes with that session.",
+  "intent": "A signed-in Usuario with a password opens Ajustes, types their email and password, presses Borrar mi cuenta and confirms in the dialog. The account is deleted and the Catalog shows Entrar instead of their username. Before a replay, create the verified Usuario reticledelete@example.com (sign-up plus the link from the fake sender) and sign in on the driven tab; the flow starts on /ajustes with that session.",
   "requires": [
     {
       "kind": "route",
