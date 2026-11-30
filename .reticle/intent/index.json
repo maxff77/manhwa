@@ -38,7 +38,7 @@
     },
     {
       "id": "flow:cuentas-registro-y-verificacion",
-      "statement": "A visitor registers with email, password and username. The app sends a…",
+      "statement": "A visitor registers with email, password and username. The app accepts…",
       "status": "proposed",
       "subject": "cuentas-registro-y-verificacion"
     },

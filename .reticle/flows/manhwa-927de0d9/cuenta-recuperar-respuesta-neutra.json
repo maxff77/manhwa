@@ -55,8 +55,24 @@
   ],
   "startPath": "/recuperar",
   "success": {
-    "kind": "text",
-    "contains": "Si existe una cuenta con ese email"
+    "kind": "allOf",
+    "predicates": [
+      {
+        "kind": "text",
+        "contains": "Revisa tu email"
+      },
+      {
+        "kind": "text",
+        "contains": "nadie@example.com"
+      },
+      {
+        "kind": "element",
+        "query": {
+          "role": "button",
+          "name": "Reenviar enlace"
+        }
+      }
+    ]
   },
   "intent": "A visitor asks for a password reset with an email that has no account. The app shows the same neutral reply it shows for a known email, so nobody can learn which emails are registered.",
   "requires": [
