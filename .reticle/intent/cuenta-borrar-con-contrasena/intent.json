@@ -1,0 +1,18 @@
+{
+  "intents": {
+    "flow:cuenta-borrar-con-contrasena": {
+      "declaredAt": 1795889603704,
+      "id": "flow:cuenta-borrar-con-contrasena",
+      "state": "declared",
+      "statement": "A signed-in Usuario opens Ajustes, types their password and presses Borrar mi cuenta. The account is deleted and the Catalog shows Entrar instead of their username.",
+      "status": "proposed",
+      "subject": "cuenta-borrar-con-contrasena",
+      "surface": {
+        "flow": "cuenta-borrar-con-contrasena"
+      },
+      "updatedAt": 1795889603711
+    }
+  },
+  "subject": "cuenta-borrar-con-contrasena",
+  "version": 1
+}

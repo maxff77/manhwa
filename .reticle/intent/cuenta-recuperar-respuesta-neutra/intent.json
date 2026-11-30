@@ -1,0 +1,26 @@
+{
+  "intents": {
+    "flow:cuenta-recuperar-respuesta-neutra": {
+      "binding": {
+        "flow": "cuenta-recuperar-respuesta-neutra"
+      },
+      "declaredAt": 1795887686284,
+      "id": "flow:cuenta-recuperar-respuesta-neutra",
+      "provenBy": {
+        "at": 1795980310907,
+        "grade": "presence-only",
+        "verdictId": "flow_replay:cuenta-recuperar-respuesta-neutra:1795980310907"
+      },
+      "state": "proved",
+      "statement": "A visitor asks for a password reset with an email that has no account. The app shows the same neutral reply it shows for a known email, so nobody can learn which emails are registered.",
+      "status": "proved",
+      "subject": "cuenta-recuperar-respuesta-neutra",
+      "surface": {
+        "flow": "cuenta-recuperar-respuesta-neutra"
+      },
+      "updatedAt": 1795980310918
+    }
+  },
+  "subject": "cuenta-recuperar-respuesta-neutra",
+  "version": 1
+}

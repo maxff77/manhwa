@@ -1,0 +1,73 @@
+{
+  "version": 2,
+  "name": "cuenta-recuperar-respuesta-neutra",
+  "projectId": "manhwa-927de0d9",
+  "createdAt": 1795887719712,
+  "steps": [
+    {
+      "tool": "reticle_act_sequence",
+      "anchor": {
+        "kind": "role",
+        "role": "textbox",
+        "name": "Email"
+      },
+      "steps": [
+        {
+          "tool": "reticle_act",
+          "anchor": {
+            "kind": "role",
+            "role": "textbox",
+            "name": "Email"
+          },
+          "args": {
+            "value": "nadie@example.com"
+          },
+          "action": "fill",
+          "source": {
+            "file": "src/components/recover-form.tsx",
+            "line": 8
+          }
+        },
+        {
+          "tool": "reticle_act",
+          "anchor": {
+            "kind": "role",
+            "role": "button",
+            "name": "Enviar enlace"
+          },
+          "args": {},
+          "action": "click",
+          "source": {
+            "file": "src/components/recover-form.tsx",
+            "line": 8
+          },
+          "expect": {
+            "kind": "text",
+            "contains": "Revisa tu email"
+          }
+        }
+      ],
+      "source": {
+        "file": "src/app/(auth)/recuperar/page.tsx",
+        "line": 8
+      }
+    }
+  ],
+  "startPath": "/recuperar",
+  "success": {
+    "kind": "text",
+    "contains": "Si existe una cuenta con ese email"
+  },
+  "intent": "A visitor asks for a password reset with an email that has no account. The app shows the same neutral reply it shows for a known email, so nobody can learn which emails are registered.",
+  "requires": [
+    {
+      "kind": "route",
+      "pathname": "/recuperar"
+    }
+  ],
+  "author": {
+    "agent": "claude-code"
+  },
+  "intentId": "flow:cuenta-recuperar-respuesta-neutra",
+  "signalTimeoutMs": 30000
+}

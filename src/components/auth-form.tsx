@@ -205,6 +205,10 @@ export function AuthForm({ mode }: { mode: "registro" | "login" }) {
             <NextLink className="underline" href="/registro">
               Crear cuenta
             </NextLink>
+            {" · "}
+            <NextLink className="underline" href="/recuperar">
+              ¿Olvidaste tu contraseña?
+            </NextLink>
           </>
         )}
       </p>

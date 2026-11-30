@@ -15,7 +15,7 @@ export default async function AjustesPage() {
       <main id="contenido" className="mx-auto w-full max-w-md px-4 py-10 sm:px-6">
         <div className="flex flex-col gap-6">
           <h1 className="text-2xl font-semibold tracking-tight">Ajustes</h1>
-          <AccountSettings username={session.user.username ?? null} />
+          <AccountSettings email={session.user.email} username={session.user.username ?? null} />
         </div>
       </main>
     </>

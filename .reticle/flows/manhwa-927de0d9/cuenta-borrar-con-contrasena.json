@@ -1,0 +1,91 @@
+{
+  "version": 2,
+  "name": "cuenta-borrar-con-contrasena",
+  "projectId": "manhwa-927de0d9",
+  "createdAt": 1795889970530,
+  "steps": [
+    {
+      "tool": "reticle_act_sequence",
+      "anchor": {
+        "kind": "role",
+        "role": "textbox",
+        "name": "Contraseña"
+      },
+      "steps": [
+        {
+          "tool": "reticle_act",
+          "anchor": {
+            "kind": "role",
+            "role": "textbox",
+            "name": "Contraseña"
+          },
+          "args": {
+            "value": "<redacted: supply at replay>"
+          },
+          "action": "fill",
+          "source": {
+            "file": "src/components/account-settings.tsx",
+            "line": 132
+          },
+          "secret": "RETICLE_SECRET_FIELD_EDF9CF90"
+        },
+        {
+          "tool": "reticle_act",
+          "anchor": {
+            "kind": "role",
+            "role": "button",
+            "name": "Borrar mi cuenta"
+          },
+          "args": {},
+          "action": "click",
+          "source": {
+            "file": "src/components/account-settings.tsx",
+            "line": 128
+          },
+          "expect": {
+            "kind": "allOf",
+            "predicates": [
+              {
+                "kind": "route",
+                "pathname": "/"
+              },
+              {
+                "kind": "element",
+                "query": {
+                  "role": "link",
+                  "name": "Entrar"
+                }
+              }
+            ]
+          }
+        }
+      ],
+      "page": "/ajustes",
+      "endPage": "/",
+      "writes": true,
+      "source": {
+        "file": "src/components/account-settings.tsx",
+        "line": 190
+      }
+    }
+  ],
+  "startPath": "/ajustes",
+  "intent": "A signed-in Usuario with a password opens Ajustes, types the password and presses Borrar mi cuenta. The account is deleted and the Catalog shows Entrar instead of their username. Before a replay, create the verified Usuario reticledelete@example.com (sign-up plus the link from the fake sender) and sign in on the driven tab; the flow starts on /ajustes with that session.",
+  "requires": [
+    {
+      "kind": "route",
+      "pathname": "/ajustes"
+    }
+  ],
+  "ensures": [
+    {
+      "kind": "route",
+      "pathname": "/"
+    }
+  ],
+  "author": {
+    "agent": "claude-code"
+  },
+  "intentId": "flow:cuenta-borrar-con-contrasena",
+  "signalTimeoutMs": 30000
+}

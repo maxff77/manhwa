@@ -1,0 +1,18 @@
+{
+  "intents": {
+    "flow:cuenta-enlace-caducado-ofrece-otro": {
+      "declaredAt": 1795888546868,
+      "id": "flow:cuenta-enlace-caducado-ofrece-otro",
+      "state": "declared",
+      "statement": "A visitor opens a password reset link that expired or was already used. The app says the link is not valid and offers a way to ask for a new one, which opens the recover page.",
+      "status": "proposed",
+      "subject": "cuenta-enlace-caducado-ofrece-otro",
+      "surface": {
+        "flow": "cuenta-enlace-caducado-ofrece-otro"
+      },
+      "updatedAt": 1795888546887
+    }
+  },
+  "subject": "cuenta-enlace-caducado-ofrece-otro",
+  "version": 1
+}

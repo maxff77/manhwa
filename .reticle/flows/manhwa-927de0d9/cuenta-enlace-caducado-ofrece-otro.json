@@ -1,0 +1,65 @@
+{
+  "version": 2,
+  "name": "cuenta-enlace-caducado-ofrece-otro",
+  "projectId": "manhwa-927de0d9",
+  "createdAt": 1795888546867,
+  "steps": [
+    {
+      "tool": "reticle_act_sequence",
+      "anchor": {
+        "kind": "role",
+        "role": "link",
+        "name": "Pedir otro enlace"
+      },
+      "steps": [
+        {
+          "tool": "reticle_act",
+          "anchor": {
+            "kind": "role",
+            "role": "link",
+            "name": "Pedir otro enlace"
+          },
+          "args": {},
+          "action": "click",
+          "source": {
+            "file": "src/components/reset-form.tsx",
+            "line": 14
+          },
+          "expect": {
+            "kind": "allOf",
+            "predicates": [
+              {
+                "kind": "route",
+                "pathname": "/recuperar"
+              },
+              {
+                "kind": "element",
+                "query": {
+                  "role": "button",
+                  "name": "Enviar enlace"
+                }
+              }
+            ]
+          }
+        }
+      ],
+      "source": {
+        "file": "src/app/(auth)/restablecer/page.tsx",
+        "line": 9
+      }
+    }
+  ],
+  "startPath": "/restablecer?error=INVALID_TOKEN",
+  "intent": "A visitor opens a password reset link that expired or was already used. The app says the link is not valid and offers a way to ask for a new one, which opens the recover page.",
+  "requires": [
+    {
+      "kind": "route",
+      "pathname": "/restablecer"
+    }
+  ],
+  "author": {
+    "agent": "claude-code"
+  },
+  "intentId": "flow:cuenta-enlace-caducado-ofrece-otro",
+  "signalTimeoutMs": 30000
+}
