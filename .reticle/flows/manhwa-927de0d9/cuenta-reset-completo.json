@@ -1,0 +1,92 @@
+{
+  "version": 2,
+  "name": "cuenta-reset-completo",
+  "projectId": "manhwa-927de0d9",
+  "createdAt": 1796009347492,
+  "steps": [
+    {
+      "tool": "reticle_act_sequence",
+      "anchor": {
+        "kind": "role",
+        "role": "textbox",
+        "name": "Contraseña nueva"
+      },
+      "steps": [
+        {
+          "tool": "reticle_act",
+          "anchor": {
+            "kind": "role",
+            "role": "textbox",
+            "name": "Contraseña nueva"
+          },
+          "args": {
+            "value": "<redacted: supply at replay>"
+          },
+          "action": "fill",
+          "source": {
+            "file": "src/components/reset-form.tsx"
+          },
+          "secret": "RETICLE_SECRET_FIELD_RESET_PW"
+        },
+        {
+          "tool": "reticle_act",
+          "anchor": {
+            "kind": "role",
+            "role": "button",
+            "name": "Guardar contraseña"
+          },
+          "args": {},
+          "action": "click",
+          "source": {
+            "file": "src/components/reset-form.tsx"
+          },
+          "expect": {
+            "kind": "allOf",
+            "predicates": [
+              {
+                "kind": "text",
+                "contains": "Contraseña actualizada"
+              },
+              {
+                "kind": "element",
+                "query": {
+                  "role": "link",
+                  "name": "Entrar"
+                }
+              }
+            ]
+          }
+        }
+      ],
+      "source": {
+        "file": "src/components/reset-form.tsx"
+      }
+    }
+  ],
+  "startPath": "/restablecer",
+  "intent": "A Usuario opens the password reset link from their email, types a new password and saves it. The app confirms the password was updated and offers Entrar, because every session was revoked by the reset. Before a replay, create the verified Usuario reticlereset@example.com, request a reset over HTTP and open /restablecer with that token; tokens are single-use.",
+  "requires": [
+    {
+      "kind": "route",
+      "pathname": "/restablecer"
+    }
+  ],
+  "author": {
+    "agent": "claude-code"
+  },
+  "intentId": "flow:cuenta-reset-completo",
+  "success": {
+    "kind": "allOf",
+    "predicates": [
+      {
+        "kind": "settled",
+        "channel": "network"
+      },
+      {
+        "kind": "text",
+        "contains": "Contraseña actualizada"
+      }
+    ]
+  },
+  "signalTimeoutMs": 30000
+}
