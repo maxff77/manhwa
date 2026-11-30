@@ -3,32 +3,30 @@ title: El login social cruza documentos y el replay de Reticle no puede seguirlo
 author: Richard
 date: 2026-11-29
 branch: design/theme-uber
-cost: { minutes: 30, tokens: 7721351 }
+cost: { minutes: 156, tokens: 58981628 }
 id: l-69482704
 scope: repo
 status: active
 src: agent
 touches:
-  - ".env.example"
-  - ".reticle/flows/manhwa-927de0d9/drive-a-visitor-signs-in-with-discord-from-the-login-s.json"
-  - ".reticle/flows/manhwa-927de0d9/drive-un-visitante-entra-con-google-desde-entrar-y-que.json"
-  - ".reticle/intent/drive-a-visitor-signs-in-with-discord-fr/intent.json"
-  - ".reticle/intent/drive-un-visitante-entra-con-google-desd/intent.json"
-  - ".reticle/intent/entrar/intent.json"
-  - ".reticle/intent/index.json"
-  - docs/specs/auth.md
-  - playwright.config.ts
-  - src/app/ajustes/page.tsx
+  - src/components/auth-form.tsx
+  - tests/oauth-ui.spec.ts
 ---
 
-OAuth fake provider cannot replay a click that replaces the document
 ## Decided
-The fake OAuth provider exercises Better Auth state, PKCE, callback and session creation. Google and Discord sign-in were verified live with Reticle (verified:yes) and by Playwright (10 OAuth tests).
+- `account_not_linked` es la regla de seguridad funcionando: Better Auth exige email local verificado antes de vincular OAuth (`requireLocalEmailVerified`, default true).
+- La salida es verificar el email local. El Alert del error lleva un botón que pide el enlace para el email escrito en el formulario.
+- Un click que navega a otro origen (OAuth authorize) no lo gradúa `reticle_verify`: el runner solo sigue documentos para pasos `navigate`, no para clicks. Reportar como not proved, nunca como passing.
 
 ## Tried and ruled out
-- disableRedirect + window.location.assign in signIn.social: still a full document load, so replay reports session_lost exactly as before. Reverted.
-- Adding a sequence-level expect to the saved flow: does not help; the grader loses the socket at step 0 regardless of what the step declares.
+- `disableRedirect + window.location.assign`: sigue siendo recarga completa, replay pierde la sesión igual.
+- Marcar proveedores confiables o `requireLocalEmailVerified: false`: permite capturar identidad de OAuth con email preregistrado.
+- Leer email desde evento del formulario: el botón vive fuera del `<form>`, se lee por `input[name="email"]`.
 
 ## Watch out
-- A journey whose first step is a click that navigates to another origin (OAuth authorize) cannot be graded by reticle_verify: the runner only follows documents for a `navigate` step, not for an `act` click. Report it as not proved by replay, never as passing.
-- The two saved OAuth flows are kept as recorded evidence of the live drive, labelled oauth; they replay as unverifiable, which is honest.
+- Con `EMAIL_SENDER=fake` el enlace va a memoria; leerlo por `GET /api/test/emails`.
+- Botón de acción en Alert HeroUI va duplicado: dentro de `Alert.Content` con `sm:hidden` y hermano con `hidden sm:block`.
+
+In the code:
+- src/components/auth-form.tsx: `errorCode` guarda el código; `resendVerification()` llama a `authClient.sendVerificationEmail`.
+- tests/oauth-ui.spec.ts: test «un email local sin verificar ofrece reenviar el enlace y lo envía».

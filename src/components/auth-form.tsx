@@ -41,13 +41,43 @@ export function AuthForm({ mode }: { mode: "registro" | "login" }) {
   const router = useRouter();
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [errorCode, setErrorCode] = useState<string | null>(null);
   const [sent, setSent] = useState(false);
   // El callback OAuth vuelve con ?error=<código> cuando no pudo entrar (#27).
   const searchParams = useSearchParams();
   useEffect(() => {
     const code = searchParams.get("error");
-    if (code) setError(mensaje(code));
+    if (code) {
+      setErrorCode(code);
+      setError(mensaje(code));
+    }
   }, [searchParams]);
+
+  /**
+   * `account_not_linked` deja al visitante sin salida: el mensaje dice
+   * «verifica tu email» pero no había cómo pedirlo. Este botón pide el enlace
+   * para el email que ya escribió en el formulario.
+   */
+  async function resendVerification() {
+    // El botón vive en el Alert, fuera del <form>: se lee el input por nombre.
+    const input = document.querySelector<HTMLInputElement>('input[name="email"]');
+    const email = input?.value ?? "";
+    if (!email) {
+      setError("Escribe tu email arriba y vuelve a pulsar el botón.");
+      return;
+    }
+    setPending(true);
+    const result = await authClient.sendVerificationEmail({
+      email,
+      callbackURL: new URLSearchParams(window.location.search).get("next") ?? "/",
+    });
+    setPending(false);
+    if (result.error) {
+      setError(mensaje(result.error.code ?? (result.error.status === 429 ? "TOO_MANY" : undefined)));
+      return;
+    }
+    setSent(true);
+  }
 
   async function signInSocial(provider: "google" | "discord") {
     const params = new URLSearchParams(window.location.search);
@@ -123,7 +153,17 @@ export function AuthForm({ mode }: { mode: "registro" | "login" }) {
           <Alert.Indicator />
           <Alert.Content>
             <Alert.Description>{error}</Alert.Description>
+            {errorCode === "account_not_linked" ? (
+              <Button className="mt-2 sm:hidden" size="sm" variant="danger" isPending={pending} onPress={() => resendVerification()}>
+                Enviar enlace de verificación
+              </Button>
+            ) : null}
           </Alert.Content>
+          {errorCode === "account_not_linked" ? (
+            <Button className="hidden sm:block" size="sm" variant="danger" isPending={pending} onPress={() => resendVerification()}>
+              Enviar enlace de verificación
+            </Button>
+          ) : null}
         </Alert>
       ) : null}
       <TextField isRequired fullWidth name="email" type="email" autoComplete="email">
