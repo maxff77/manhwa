@@ -3,7 +3,7 @@ title: El registro devuelve 409 explícito y los POST con cookie exigen Origin
 author: Richard
 date: 2026-11-28
 branch: design/theme-uber
-cost: { minutes: 216, tokens: 115797560 }
+cost: { minutes: 337, tokens: 128562480 }
 id: l-1a1921eb
 scope: repo
 status: active
@@ -32,9 +32,13 @@ touches:
 - Un viaje que termina en una recarga completa queda sin veredicto en Reticle porque el socket muere con el documento: el replay falla con «the page's connection to Reticle was replaced while step 0 was running» (DocumentLostDuringReplay). Con navegación de cliente el mismo flujo pasa, medido: verified:yes en 2,6 s.
 - El criterio «cookies HttpOnly, Secure y SameSite=Lax en producción» no se puede observar en una respuesta real del arnés porque Playwright sirve la app sobre http://127.0.0.1:3100 y Better Auth solo pone Secure cuando la URL pública es https. Se afirma el contrato de la configuración con getCookies de better-auth/cookies: con baseURL https y useSecureCookies:true la cookie se llama __Secure-better-auth.session_token y trae secure:true; con http no lleva ni prefijo ni atributo. Ambos casos mantienen httpOnly, sameSite lax y path /.
 - src/lib/auth.ts deriva useSecureCookies de BETTER_AUTH_URL.startsWith('https://') porque el default de Better Auth mira isProduction, y el arnés de tests corre un build de producción sobre http: sin el override explícito la cookie llevaría Secure en una URL http y el navegador la descartaría.
-El registro, el login y la recuperación por email funcionan en desarrollo; lo que no existe es entrega real. Con `EMAIL_SENDER=fake` el emisor guarda cada mensaje en memoria del proceso de la app, así que «no me llegó el correo» es el comportamiento esperado, no un bug. El enlace se lee por HTTP en la bandeja de pruebas y se abre a mano.
+- Con `EMAIL_SENDER=fake` no hay entrega real: el emisor guarda cada mensaje en memoria del proceso y «no me llegó el correo» es el comportamiento esperado, no un bug. El enlace se lee por HTTP en la bandeja de pruebas y se abre a mano.
+- Para correo real hay que sacar `EMAIL_SENDER` de `fake` y dar `RESEND_API_KEY` **y** `EMAIL_FROM`. El emisor lanza si falta alguna, pero eso no hace visible el fallo al usuario: ver el punto siguiente.
+- El envío de email en Better Auth corre como tarea de fondo: `runInBackgroundOrAwait` captura cualquier excepción del emisor, la escribe en el log y devuelve la respuesta igual. Por eso «Olvidé mi contraseña» responde 200 con el mensaje neutro aunque el correo nunca salga, y el token de reset queda creado en la base sin nadie que lo reciba. El 200 no prueba entrega; solo el log del servidor o el panel del proveedor la prueban.
 
-Para recibir correo de verdad hay que quitar `EMAIL_SENDER=fake` y dar las dos credenciales de Resend; sin ellas el envío lanza error explícito, nunca falla en silencio.
+La causa medida de «no me llegó el correo» con el emisor real era configuración incompleta: faltaba `EMAIL_FROM`. Con las tres variables puestas (`EMAIL_SENDER` fuera de `fake`, `RESEND_API_KEY`, `EMAIL_FROM`) el mismo endpoint entregó el correo, confirmado por el proveedor como `delivered`.
+
+Mientras la cuenta del proveedor no tenga dominio verificado, el remitente de pruebas solo entrega a la dirección de la propia cuenta; a cualquier otra responde error de validación. Eso hace fallar el reenvío de verificación de las cuentas de prueba con dominio inventado, y ese fallo sí llega al cliente como 500 porque ese camino no es tarea de fondo.
 
 ## Tried and ruled out
 - src/proxy.ts con matcher vacío para los redirects optimistas de páginas protegidas: next build falla con «matcher needs to be a static string or array of static strings». No hay ninguna página protegida todavía (Biblioteca es #30), así que el archivo se borró en vez de inventarle una ruta.
@@ -48,6 +52,9 @@ Para recibir correo de verdad hay que quitar `EMAIL_SENDER=fake` y dar las dos c
 Buscar el fallo en el endpoint de reset o en la plantilla: el log del dev server muestra `POST /api/auth/request-password-reset 200`, y la bandeja en memoria contiene los mensajes generados. La petición y el render están bien; solo falta el transporte.
 
 Asumir que la ausencia de email implica que la recuperación está rota: verificar primero qué emisor está seleccionado antes de tocar código de auth.
+- Buscar el bug en el endpoint de reset o en la plantilla: el log muestra el POST en 200 y el token creado; el fallo estaba aguas abajo, en el transporte.
+- Confiar en el código de estado HTTP para saber si el correo salió: medido, 200 con el envío lanzando excepción.
+- Leer un log viejo del dev server: el proceso anterior escribía en una tty y el fichero estaba congelado; hubo que comprobar con `lsof` qué proceso escribe realmente el log antes de creer su silencio.
 
 ## Watch out
 - Todo POST a Better Auth que lleva cookie valida el header Origin (CSRF). El request de Playwright no lo manda: sin él, sign-out responde 403 MISSING_OR_NULL_ORIGIN. Y sin cuerpo JSON responde 415. Los helpers de tests mandan ambos.
@@ -92,3 +99,12 @@ Sin `EMAIL_SENDER=fake` la ruta de bandeja responde 404 a propósito: un 404 ah�
 - Bandeja de pruebas: `src/app/api/test/emails/route.ts` — GET devuelve `{ emails }`, DELETE la vacía, ambos 404 sin el fake.
 - Leer el último enlace en desarrollo: `curl -s http://localhost:3001/api/test/emails | jq '.emails[-1].html'` (el puerto sale de `BETTER_AUTH_URL` en `.env`).
 - Diagnóstico rápido: `grep -E '^EMAIL_SENDER=' .env` y `grep -cE '^(RESEND_API_KEY|EMAIL_FROM)=' .env`.
+- Un 200 en `/api/auth/request-password-reset` significa «petición aceptada», nunca «correo enviado». Para afirmar entrega hay que mirar el log del proceso que sirve la app o el historial del proveedor.
+- Cada intento fallido deja un token de reset vigente en la tabla de verificación: los intentos de diagnóstico acumulan tokens huérfanos.
+- El selector del emisor solo mira `EMAIL_SENDER === "fake"`; cualquier otro valor (incluido `resend`) activa el emisor real y exige sus dos credenciales.
+- Cambiar `.env` recarga las variables en caliente en `next dev`, pero conviene confirmar la línea `Reload env` en el log antes de atribuir un resultado al cambio.
+
+- `node_modules/better-auth/dist/context/create-context.mjs` — `runInBackgroundOrAwait` hace `logger.error("Failed to run background task:", e)` y no relanza; el handler por defecto es `p.catch(() => {})`.
+- `node_modules/better-auth/dist/api/routes/password.mjs` — crea el token de verificación antes de llamar al emisor, así que el token existe aunque el envío falle.
+- Diagnóstico: `grep -nE 'Failed to run background task|Resend:' <log del dev server>` y `lsof -p <pid> | grep '\.log'` para saber qué log está vivo.
+- Configuración mínima del emisor real: `EMAIL_SENDER` sin `fake`, `RESEND_API_KEY`, `EMAIL_FROM`. Sin dominio verificado, `EMAIL_FROM` debe usar el remitente de pruebas del proveedor y el destinatario tiene que ser la cuenta dueña de la clave.

@@ -223,7 +223,7 @@ Variables de entorno:
 
 ### Emisor inyectable (#26)
 
-- `src/lib/email.tsx` expone `EmailSender` y `getEmailSender()`. La configuración real es Resend (`RESEND_API_KEY` + `EMAIL_FROM`); si falta alguna de las dos, el envío lanza error en vez de fallar en silencio.
+- `src/lib/email.tsx` expone `EmailSender` y `getEmailSender()`. La configuración real es Resend (`RESEND_API_KEY` + `EMAIL_FROM`); si falta alguna de las dos, el emisor lanza en vez de callarse. Ese lanzamiento **no** llega al usuario en el reset: Better Auth envía el correo con `runInBackgroundOrAwait`, que captura la excepción, la escribe en el log del servidor y responde igual. Medido: `POST /api/auth/request-password-reset` → 200 con el mensaje neutro, token de reset creado en la base y ningún correo enviado. El 200 significa «petición aceptada», nunca «correo entregado»; la entrega se comprueba en el log del proceso o en el historial de Resend. El reenvío de verificación sí propaga el fallo (500) porque ese camino no es tarea de fondo.
 - `EMAIL_SENDER=fake` guarda los mensajes en memoria del proceso de la app. El arnés de Playwright lo fija en `webServer.env`, así que ningún test sale a la red.
 - `GET /api/test/emails` devuelve la bandeja y `DELETE` la vacía; ambos responden 404 sin `EMAIL_SENDER=fake`. Los tests leen de ahí el enlace real de verificación (no fabrican tokens) y `tests/support/db.ts` vacía la bandeja entre tests junto al TRUNCATE.
 - Configuración real pendiente de pre-lanzamiento: verificar `send.<dominio>` en Resend, cargar `RESEND_API_KEY` y `EMAIL_FROM`, y dejar `EMAIL_SENDER` sin valor.
