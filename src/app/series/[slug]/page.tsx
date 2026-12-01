@@ -5,11 +5,13 @@ import NextLink from "next/link";
 import { notFound } from "next/navigation";
 import { Fragment } from "react";
 
+import { ChapterMenu } from "@/components/chapter-menu";
 import { SiteHeader } from "@/components/site-header";
 import { Synopsis } from "@/components/synopsis";
 import { syncSeries } from "@/ingest/catalog";
 import { prisma } from "@/lib/db";
 import { STATUS_LABEL, chapterNumber, genreLabel, timeAgo } from "@/lib/format";
+import { getSession } from "@/lib/session";
 import { getSourceAdapter } from "@/sources/registry";
 import { SourceError } from "@/sources/types";
 
@@ -63,6 +65,25 @@ export default async function SeriesPage({
 
   const now = Date.now();
   const chapters = serie.chapters;
+  // Leídos del Usuario (#41). Sin sesión la lista se ve como siempre: sin señal ni menú.
+  const session = await getSession();
+  const readIds = session
+    ? new Set(
+        (
+          await prisma.chapterRead.findMany({
+            where: { userId: session.user.id, chapter: { seriesId: serie.id } },
+            select: { chapterId: true },
+          })
+        ).map((row) => row.chapterId),
+      )
+    : null;
+  // Anteriores aún no Leídos de cada Capítulo: `chapters` va por número ascendente.
+  const unreadBefore = new Map<string, number>();
+  let unread = 0;
+  for (const chapter of chapters) {
+    unreadBefore.set(chapter.id, unread);
+    if (!readIds?.has(chapter.id)) unread++;
+  }
   const first = chapters[0];
   const last = chapters.at(-1);
   const latestAt = chapters.reduce<Date | null>(
@@ -260,41 +281,72 @@ export default async function SeriesPage({
                           className="grid grid-cols-[repeat(auto-fill,minmax(4.75rem,1fr))] gap-2 lg:grid-cols-[repeat(auto-fill,minmax(5.5rem,1fr))]"
                         >
                           {month.chapters.map((chapter) => {
+                            const read = readIds?.has(chapter.id) ?? false;
+                            // Leído manda sobre «Nuevo»: ya no es novedad para el Usuario.
                             const isNew =
+                              !read &&
                               chapter.publishedAt !== null &&
                               now - chapter.publishedAt.getTime() < NEW_MS;
+                            const number = chapterNumber.format(chapter.number);
+                            // El color vive en el <li>: la casilla y su menú «⋮» lo comparten.
+                            const tone = isNew
+                              ? "text-accent-foreground"
+                              : read
+                                ? "text-muted"
+                                : "text-surface-foreground";
                             return (
-                              <li key={chapter.id}>
+                              <li key={chapter.id} className={`relative ${tone}`}>
                                 <NextLink
                                   href={chapterHref(chapter.externalId)}
                                   data-testid={`capitulo-${chapter.externalId}`}
                                   className={`flex h-16 flex-col justify-between rounded-lg px-3 py-2.5 tabular-nums outline-none transition-colors duration-150 focus-visible:status-focused ${
                                     isNew
-                                      ? "bg-accent text-accent-foreground hover:bg-accent-hover"
-                                      : "bg-surface text-surface-foreground shadow-surface hover:bg-surface-secondary"
+                                      ? "bg-accent hover:bg-accent-hover"
+                                      : "bg-surface shadow-surface hover:bg-surface-secondary"
                                   }`}
                                 >
-                                  <span className="text-lg leading-none font-semibold tracking-tight">
+                                  {/* Con menú, «17,15» o «1234» bajan un punto para no pisar el «⋮». */}
+                                  <span
+                                    className={`${readIds && number.length > 3 ? "text-base" : "text-lg"} leading-none font-semibold tracking-tight`}
+                                  >
                                     <span className="sr-only">Capítulo </span>
-                                    {chapterNumber.format(chapter.number)}
+                                    {number}
                                   </span>
-                                  {/* «Nuevo» ocupa la línea de la fecha: la casilla mide lo
-                                      mismo que las demás y la fila del mes no se rompe. */}
-                                  <span className={`text-xs ${isNew ? "font-medium" : "text-muted"}`}>
-                                    {isNew ? "Nuevo" : null}
+                                  {/* «Nuevo» y «Leído» ocupan la línea de la fecha: la casilla
+                                      mide lo mismo que las demás y la fila del mes no se rompe. */}
+                                  <span
+                                    className={`text-xs ${isNew ? "font-medium" : "text-muted"}`}
+                                  >
+                                    {read ? (
+                                      <>
+                                        <CheckIcon />
+                                        Leído
+                                      </>
+                                    ) : isNew ? (
+                                      "Nuevo"
+                                    ) : null}
                                     {chapter.publishedAt ? (
                                       <time
                                         dateTime={chapter.publishedAt.toISOString()}
-                                        className={isNew ? "sr-only" : undefined}
+                                        className={isNew || read ? "sr-only" : undefined}
                                       >
-                                        {isNew ? ", " : null}
+                                        {isNew || read ? ", " : null}
                                         {dayMonth.format(chapter.publishedAt)}
                                       </time>
-                                    ) : (
+                                    ) : read ? null : (
                                       "Sin fecha"
                                     )}
                                   </span>
                                 </NextLink>
+                                {readIds ? (
+                                  <ChapterMenu
+                                    slug={serie.slug}
+                                    externalId={chapter.externalId}
+                                    label={`Capítulo ${number}`}
+                                    read={read}
+                                    unreadBefore={unreadBefore.get(chapter.id) ?? 0}
+                                  />
+                                ) : null}
                               </li>
                             );
                           })}
@@ -339,6 +391,14 @@ function SortToggle({ slug, oldestFirst }: { slug: string; oldestFirst: boolean 
         </NextLink>
       ))}
     </nav>
+  );
+}
+
+function CheckIcon() {
+  return (
+    <svg aria-hidden="true" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2" className="mr-1 inline size-3 align-[-0.0625rem]">
+      <path d="M3 8.5 6.5 12 13 4.5" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
   );
 }
 

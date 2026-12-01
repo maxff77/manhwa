@@ -60,7 +60,7 @@ export async function PUT(request: Request, { params }: { params: Promise<{ slug
     return NextResponse.json({ error: "Capítulo no pertenece a la Serie" }, { status: 400 });
   }
 
-  // ponytail: upsert simple; última escritura gana. Sin historial ni marcas por Capítulo.
+  // ponytail: upsert simple; última escritura gana, sin historial. Las marcas de Leído viven aparte (#41).
   await prisma.progress.upsert({
     where: { userId_seriesId: { userId: session.user.id, seriesId: serie.id } },
     create: {

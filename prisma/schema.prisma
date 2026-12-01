@@ -133,11 +133,12 @@ model Chapter {
   publishedAt DateTime?
   createdAt   DateTime  @default(now())
 
-  series   Series     @relation(fields: [seriesId], references: [id], onDelete: Cascade)
-  source   Source     @relation(fields: [sourceId], references: [id], onDelete: Restrict)
+  series   Series        @relation(fields: [seriesId], references: [id], onDelete: Cascade)
+  source   Source        @relation(fields: [sourceId], references: [id], onDelete: Restrict)
   pages    Page[]
   progress Progress[]
   comments Comment[]
+  reads    ChapterRead[]
 
   // El segmento de URL se repite entre Series ("1", "2"…): la identidad es
   // por Serie y Fuente, no global de la Fuente (docs/specs/source-adapter.md).
@@ -183,6 +184,7 @@ model User {
   accounts           Account[]
   follows            Follow[]
   progress           Progress[]
+  reads              ChapterRead[]
   collections        Collection[]
   pushSubscriptions  PushSubscription[]
   comments           Comment[]          @relation("CommentAuthor")
@@ -343,6 +345,21 @@ model Progress {
   @@index([seriesId])
   @@index([chapterId])
   @@map("progress")
+}
+
+/// Capítulo Leído por un Usuario: lo terminó o lo marcó a mano (#41).
+/// Que la fila exista significa Leído; desmarcar la borra.
+model ChapterRead {
+  userId    String
+  chapterId String
+  createdAt DateTime @default(now())
+
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  chapter Chapter @relation(fields: [chapterId], references: [id], onDelete: Cascade)
+
+  @@id([userId, chapterId])
+  @@index([chapterId])
+  @@map("chapter_reads")
 }
 
 /// Comentario en el hilo de una Serie (chapterId null) o de un Capítulo.

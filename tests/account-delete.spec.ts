@@ -20,6 +20,7 @@ test("borrar con contraseña elimina user/session/account y cae el dominio; el c
   await prisma.page.create({ data: { chapterId: chapter.id, position: 0, sourceUrl: "https://cdn.example/0.jpg" } });
   await prisma.follow.create({ data: { userId: user.id, seriesId: series.id } });
   await prisma.progress.create({ data: { userId: user.id, seriesId: series.id, chapterId: chapter.id, page: 3 } });
+  await prisma.chapterRead.create({ data: { userId: user.id, chapterId: chapter.id } });
   const collection = await prisma.collection.create({ data: { userId: user.id, name: "Isekai" } });
   await prisma.collectionSeries.create({ data: { collectionId: collection.id, seriesId: series.id, position: 0 } });
 
@@ -35,6 +36,7 @@ test("borrar con contraseña elimina user/session/account y cae el dominio; el c
   expect(await prisma.account.count({ where: { userId: user.id } })).toBe(0);
   expect(await prisma.follow.count({ where: { userId: user.id } })).toBe(0);
   expect(await prisma.progress.count({ where: { userId: user.id } })).toBe(0);
+  expect(await prisma.chapterRead.count({ where: { userId: user.id } })).toBe(0);
   expect(await prisma.collection.count({ where: { userId: user.id } })).toBe(0);
   expect(await prisma.collectionSeries.count({ where: { collectionId: collection.id } })).toBe(0);
   // El contenido compartido no se toca.

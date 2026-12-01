@@ -35,3 +35,20 @@ test("borrar un Usuario borra sus Seguimientos y su Progreso", async () => {
   expect(await prisma.series.count({ where: { id: series.id } })).toBe(1);
   expect(await prisma.chapter.count({ where: { seriesId: series.id } })).toBe(1);
 });
+
+test("borrar un Capítulo borra sus marcas de Leído", async () => {
+  const series = await seedSeries();
+  const source = await prisma.source.create({ data: { slug: "fake", name: "Fuente falsa" } });
+  const chapter = await prisma.chapter.create({
+    data: { seriesId: series.id, sourceId: source.id, externalId: "capitulo-1", number: 1 },
+  });
+  const user = await prisma.user.create({
+    data: { id: "user-1", name: "Lectora", email: "lectora@example.com" },
+  });
+  await prisma.chapterRead.create({ data: { userId: user.id, chapterId: chapter.id } });
+
+  await prisma.chapter.delete({ where: { id: chapter.id } });
+
+  expect(await prisma.chapterRead.count({ where: { userId: user.id } })).toBe(0);
+  expect(await prisma.user.count({ where: { id: user.id } })).toBe(1);
+});

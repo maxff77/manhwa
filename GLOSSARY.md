@@ -108,6 +108,10 @@ _Avoid_: alerta, push
 Posición de lectura de un Usuario dentro de una Serie: último Capítulo donde el Usuario leyó de verdad (bajó más allá de la Página donde empezó) y su Página. Abrir un Capítulo para mirarlo no lo mueve.
 _Avoid_: historial, marca
 
+**Leído**:
+Marca de un Usuario sobre un Capítulo: lo terminó o lo marcó a mano. Vive en la cuenta.
+_Avoid_: visto, terminado
+
 **Descarga**:
 Copia local de las Páginas de un Capítulo en el dispositivo de un Usuario, legible sin conexión. Vive en el dispositivo, no en la cuenta.
 _Avoid_: caché, copia offline

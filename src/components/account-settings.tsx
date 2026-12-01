@@ -342,7 +342,7 @@ export function AccountSettings({
         id="borrar"
         title="Borrar cuenta"
         className="border-t border-separator pt-12"
-        description="Borra tu cuenta, tus Seguimientos, tu Progreso y tus Colecciones para siempre. Las Series del Catálogo no se tocan."
+        description="Borra tu cuenta, tus Seguimientos, tu Progreso, tus Capítulos Leídos y tus Colecciones para siempre. Las Series del Catálogo no se tocan."
       >
         <div>
           <Button variant="danger-soft" onPress={() => setConfirmOpen(true)}>
@@ -370,7 +370,7 @@ export function AccountSettings({
                 <AlertDialog.Heading>¿Borrar tu cuenta definitivamente?</AlertDialog.Heading>
               </AlertDialog.Header>
               <AlertDialog.Body className="flex flex-col gap-4">
-                <p>Se borran tu cuenta, tus Seguimientos, tu Progreso y tus Colecciones. No se puede deshacer.</p>
+                <p>Se borran tu cuenta, tus Seguimientos, tu Progreso, tus Capítulos Leídos y tus Colecciones. No se puede deshacer.</p>
                 {deleteError ? <ErrorAlert>{deleteError}</ErrorAlert> : null}
                 <TextField
                   isRequired
