@@ -142,7 +142,7 @@ export function Reader({ slug, externalId }: { slug: string; externalId: string 
   const restoring = useRef(true);
   /** Progreso del servidor para esta Serie (#29): Página guardada en cualquier dispositivo. */
   const serverPos = useRef<{ externalId: string; page: number } | null>(null);
-  /** Hay sesión: sin ella el lector no escribe Progreso (v1.md). */
+  /** Hay sesión: sin ella el lector no escribe Progreso (v1.md) ni marca Leído (#42). */
   const loggedIn = useRef(false);
   /** Capítulos Leídos de la Serie (#42), por `externalId`: la lista los marca. */
   const [read, setRead] = useState<ReadonlySet<string>>(() => new Set());
@@ -630,7 +630,7 @@ export function Reader({ slug, externalId }: { slug: string; externalId: string 
                 {chapters.map((c) => {
                   const here = c.externalId === externalId;
                   // Leído (#42): señal y texto atenuado, como en la Serie; aquí no se marca a mano.
-                  const done = read.has(c.externalId);
+                  const isRead = read.has(c.externalId);
                   return (
                     <li key={c.externalId}>
                       <NextLink
@@ -641,20 +641,20 @@ export function Reader({ slug, externalId }: { slug: string; externalId: string 
                         className={`grid h-11 place-items-center rounded-lg text-sm tabular-nums outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-overlay ${
                           here
                             ? "bg-accent font-semibold text-accent-foreground"
-                            : `bg-surface-secondary hover:bg-surface-tertiary ${done ? "text-muted" : "text-foreground"}`
+                            : `bg-surface-secondary hover:bg-surface-tertiary ${isRead ? "text-muted" : "text-foreground"}`
                         }`}
                       >
                         <span className="sr-only">Capítulo </span>
                         {/* Un solo hijo en flujo: en la rejilla, número y señal irían en filas distintas. */}
                         <span className="inline-flex items-center gap-0.5">
-                          {done ? (
+                          {isRead ? (
                             <svg aria-hidden="true" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2" className="size-3 shrink-0">
                               <path d="M3 8.5 6.5 12 13 4.5" strokeLinecap="round" strokeLinejoin="round" />
                             </svg>
                           ) : null}
                           {chapterNumber.format(c.number)}
                         </span>
-                        {done ? <span className="sr-only">, Leído</span> : null}
+                        {isRead ? <span className="sr-only">, Leído</span> : null}
                       </NextLink>
                     </li>
                   );
