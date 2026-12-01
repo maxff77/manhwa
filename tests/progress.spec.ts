@@ -112,7 +112,7 @@ test("GET progress devuelve el Progreso guardado y null sin Progreso; sin sesió
   // Sin Progreso aún: null, no 404.
   const empty = await request.get(`/api/series/${serie.slug}/progress`);
   expect(empty.status()).toBe(200);
-  expect(await empty.json()).toEqual({ progress: null });
+  expect(await empty.json()).toEqual({ progress: null, read: [] });
 
   expect(
     (
@@ -125,7 +125,7 @@ test("GET progress devuelve el Progreso guardado y null sin Progreso; sin sesió
   const saved = await request.get(`/api/series/${serie.slug}/progress`);
   expect(saved.status()).toBe(200);
   expect(saved.headers()["cache-control"]).toContain("no-store");
-  expect(await saved.json()).toEqual({ progress: { externalId: "capitulo-2", page: 2 } });
+  expect(await saved.json()).toEqual({ progress: { externalId: "capitulo-2", page: 2 }, read: [] });
 
   // Sin sesión: 401 JSON, nunca un redirect.
   const anon = await browser.newContext();
@@ -136,6 +136,31 @@ test("GET progress devuelve el Progreso guardado y null sin Progreso; sin sesió
   } finally {
     await anon.close();
   }
+});
+
+test("GET progress incluye los Capítulos Leídos de la Serie para el Usuario", async ({ request }) => {
+  const user = await lectora(request);
+  const { serie, chapters } = await serieConCapitulos();
+  const source = await prisma.source.findUniqueOrThrow({ where: { slug: "fake" } });
+  const otra = await seedSeries({ slug: "otra-serie", title: "Otra Serie", titleNormalized: "otra serie" });
+  const ajeno = await prisma.chapter.create({
+    data: { seriesId: otra.id, sourceId: source.id, externalId: "capitulo-9", number: 9 },
+  });
+  const otro = await prisma.user.create({ data: { id: "otro-usuario", name: "Otro", email: "otro@example.com" } });
+  await prisma.chapterRead.createMany({
+    data: [
+      { userId: user.id, chapterId: chapters[2].id },
+      { userId: user.id, chapterId: chapters[0].id },
+      // Otra Serie y otro Usuario: no cuentan.
+      { userId: user.id, chapterId: ajeno.id },
+      { userId: otro.id, chapterId: chapters[1].id },
+    ],
+  });
+
+  const response = await request.get(`/api/series/${serie.slug}/progress`);
+  expect(response.status()).toBe(200);
+  // Sin Progreso las marcas viajan igual, en orden de Capítulo.
+  expect(await response.json()).toEqual({ progress: null, read: ["capitulo-1", "capitulo-3"] });
 });
 
 /**
@@ -278,7 +303,7 @@ test("abrir un Capítulo y salir sin bajar no cambia el Progreso", async ({ page
 
     expect(escrituras).toEqual([]);
     const progreso = await page.request.get(`/api/series/${serie.slug}/progress`);
-    expect(await progreso.json()).toEqual({ progress: { externalId: "capitulo-3", page: 1 } });
+    expect(await progreso.json()).toEqual({ progress: { externalId: "capitulo-3", page: 1 }, read: [] });
   } finally {
     await images.close();
   }
@@ -318,7 +343,7 @@ test("ocultar la pestaña antes de bajar no escribe Progreso", async ({ page }) 
 
     expect(escrituras).toEqual([]);
     const progreso = await page.request.get(`/api/series/${serie.slug}/progress`);
-    expect(await progreso.json()).toEqual({ progress: { externalId: "capitulo-3", page: 1 } });
+    expect(await progreso.json()).toEqual({ progress: { externalId: "capitulo-3", page: 1 }, read: [] });
   } finally {
     await images.close();
   }
@@ -374,19 +399,127 @@ test("el salto de restauración no escribe hasta bajar más allá de la Página 
   }
 });
 
-test("sin sesión el lector no escribe Progreso", async ({ page }) => {
+test("sin sesión el lector no escribe Progreso ni marca Leído", async ({ page }) => {
   const images = await startImageFixture();
   try {
-    const { serie } = await serieConLector(images);
+    const { serie, chapters } = await serieConLector(images);
     const escrituras: string[] = [];
     page.on("request", (req) => {
-      if (req.method() === "PUT" && req.url().includes("/progress")) escrituras.push(req.url());
+      if (req.method() === "PUT") escrituras.push(req.url());
     });
     await page.goto(`/series/${serie.slug}/capitulo/capitulo-2`);
     await page.getByTestId("pagina-12").scrollIntoViewIfNeeded();
     await expect(page.getByTestId("lector-posicion")).toContainText("13/30");
+    await page.getByTestId("pagina-29").scrollIntoViewIfNeeded();
+    await expect.poll(async () => (await posicionLocal(page, chapters[1].id))?.page ?? null).toBe(29);
     expect(escrituras).toEqual([]);
     expect(await prisma.progress.count()).toBe(0);
+    expect(await prisma.chapterRead.count()).toBe(0);
+  } finally {
+    await images.close();
+  }
+});
+
+/** Anota cada PUT de marca de Leído que sale del navegador. */
+function marcasDeLeido(page: import("@playwright/test").Page) {
+  const marcas: string[] = [];
+  page.on("request", (req) => {
+    if (req.method() === "PUT" && req.url().includes("/read")) marcas.push(new URL(req.url()).pathname);
+  });
+  return marcas;
+}
+
+const leidos = async (page: import("@playwright/test").Page, slug: string) =>
+  (await (await page.request.get(`/api/series/${slug}/progress`)).json()).read;
+
+test("llegar a la última Página bajando marca el Capítulo como Leído con una sola petición y la lista del lector lo muestra", async ({ page }) => {
+  const images = await startImageFixture();
+  try {
+    await lectoraEnNavegador(page, page.request);
+    const { serie } = await serieConLector(images);
+    const marcas = marcasDeLeido(page);
+
+    await page.goto(`/series/${serie.slug}/capitulo/capitulo-2`);
+    await expect(page.getByTestId("pagina-0")).toBeAttached();
+    // A mitad del Capítulo aún no.
+    await page.getByTestId("pagina-20").scrollIntoViewIfNeeded();
+    await expect(page.getByTestId("lector-posicion")).toContainText("21/30");
+    expect(marcas).toEqual([]);
+
+    await page.getByTestId("pagina-29").scrollIntoViewIfNeeded();
+    await expect(page.getByTestId("lector-posicion")).toContainText("30/30");
+    await expect.poll(() => leidos(page, serie.slug)).toEqual(["capitulo-2"]);
+
+    // Irse y volver al final en la misma visita no repite la petición.
+    await page.getByTestId("pagina-25").scrollIntoViewIfNeeded();
+    await expect(page.getByTestId("lector-posicion")).toContainText("26/30");
+    const fin = page.getByRole("navigation", { name: "Fin del Capítulo" });
+    await fin.scrollIntoViewIfNeeded();
+    await expect(page.getByTestId("lector-posicion")).toContainText("30/30");
+    expect(marcas).toEqual([`/api/series/${serie.slug}/chapters/capitulo-2/read`]);
+
+    // La lista del lector muestra la marca, sin botones para marcar.
+    await fin.getByRole("button", { name: "Capítulos" }).click();
+    const lista = page.getByRole("dialog");
+    await expect(lista.getByRole("link", { name: /^Capítulo 2\b/ })).toHaveAccessibleName(/Leído/);
+    await expect(lista.getByRole("link", { name: /^Capítulo 1\b/ })).not.toHaveAccessibleName(/Leído/);
+    await expect(lista.getByRole("button", { name: /leído|Acciones/i })).toHaveCount(0);
+  } finally {
+    await images.close();
+  }
+});
+
+test("el salto de restauración a la última Página no marca Leído; volver a ella bajando sí", async ({ page }) => {
+  const images = await startImageFixture();
+  try {
+    await lectoraEnNavegador(page, page.request);
+    const { serie, chapters } = await serieConLector(images);
+    // Progreso de otro dispositivo en la última Página: el lector salta ahí.
+    expect(
+      (
+        await page.request.put(`/api/series/${serie.slug}/progress`, {
+          data: { chapterId: chapters[1].id, page: 29 },
+        })
+      ).status(),
+    ).toBe(204);
+    const marcas = marcasDeLeido(page);
+
+    await page.goto(`/series/${serie.slug}/capitulo/capitulo-2`);
+    await expect(page.getByTestId("lector-posicion")).toContainText("30/30");
+    // Se roza hasta que el lector anota la posición en local (ya restauró):
+    // seguir en la última Página no es llegar a ella.
+    await expect
+      .poll(async () => {
+        await page.mouse.wheel(0, 40);
+        return (await posicionLocal(page, chapters[1].id))?.page ?? null;
+      })
+      .toBe(29);
+    expect(marcas).toEqual([]);
+    expect(await leidos(page, serie.slug)).toEqual([]);
+
+    await page.getByTestId("pagina-25").scrollIntoViewIfNeeded();
+    await expect(page.getByTestId("lector-posicion")).toContainText("26/30");
+    await page.getByTestId("pagina-29").scrollIntoViewIfNeeded();
+    await expect.poll(() => leidos(page, serie.slug)).toEqual(["capitulo-2"]);
+  } finally {
+    await images.close();
+  }
+});
+
+test("un Capítulo ya Leído no vuelve a pedirse al llegar al final", async ({ page }) => {
+  const images = await startImageFixture();
+  try {
+    await lectoraEnNavegador(page, page.request);
+    const { serie, chapters } = await serieConLector(images);
+    expect((await page.request.put(`/api/series/${serie.slug}/chapters/capitulo-2/read`)).status()).toBe(204);
+    const marcas = marcasDeLeido(page);
+
+    await page.goto(`/series/${serie.slug}/capitulo/capitulo-2`);
+    await expect(page.getByTestId("pagina-0")).toBeAttached();
+    await page.getByTestId("pagina-29").scrollIntoViewIfNeeded();
+    // La posición local en la última Página prueba que el lector la vio llegar.
+    await expect.poll(async () => (await posicionLocal(page, chapters[1].id))?.page ?? null).toBe(29);
+    expect(marcas).toEqual([]);
   } finally {
     await images.close();
   }
@@ -421,9 +554,9 @@ test("dos dispositivos: gana la última escritura y no se mezclan campos", async
     ).toBe(204);
 
     const vistoPorA = await a.request.get(`/api/series/${serie.slug}/progress`);
-    expect(await vistoPorA.json()).toEqual({ progress: { externalId: "capitulo-1", page: 0 } });
+    expect(await vistoPorA.json()).toEqual({ progress: { externalId: "capitulo-1", page: 0 }, read: [] });
     const vistoPorB = await b.request.get(`/api/series/${serie.slug}/progress`);
-    expect(await vistoPorB.json()).toEqual({ progress: { externalId: "capitulo-1", page: 0 } });
+    expect(await vistoPorB.json()).toEqual({ progress: { externalId: "capitulo-1", page: 0 }, read: [] });
   } finally {
     await a.close();
     await b.close();

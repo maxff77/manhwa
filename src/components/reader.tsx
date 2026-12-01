@@ -144,6 +144,10 @@ export function Reader({ slug, externalId }: { slug: string; externalId: string 
   const serverPos = useRef<{ externalId: string; page: number } | null>(null);
   /** Hay sesión: sin ella el lector no escribe Progreso (v1.md). */
   const loggedIn = useRef(false);
+  /** Capítulos Leídos de la Serie (#42), por `externalId`: la lista los marca. */
+  const [read, setRead] = useState<ReadonlySet<string>>(() => new Set());
+  /** Copia para el efecto de guardado, que no se re-ejecuta al marcar. */
+  const readRef = useRef(read);
   /** Barras visibles: se ocultan al bajar leyendo y vuelven al subir, al tocar o al llegar a un extremo. */
   const [chrome, setChrome] = useState(true);
   const [listOpen, setListOpen] = useState(false);
@@ -179,13 +183,19 @@ export function Reader({ slug, externalId }: { slug: string; externalId: string 
           const res = await fetch(`/api/series/${slug}/progress`);
           if (res.ok) {
             loggedIn.current = true;
-            serverPos.current = ((await res.json()) as { progress: { externalId: string; page: number } | null }).progress;
+            const body = (await res.json()) as {
+              progress: { externalId: string; page: number } | null;
+              read: string[];
+            };
+            serverPos.current = body.progress;
+            readRef.current = new Set(body.read);
           }
         } catch {
           // Sin red: el offset local cubre este dispositivo.
         }
         if (!alive) return;
         setRatios(saved);
+        setRead(readRef.current);
         setManifest(data);
       })
       .catch(() => alive && setFailed(true));
@@ -223,6 +233,25 @@ export function Reader({ slug, externalId }: { slug: string; externalId: string 
     // Umbral de lectura de esta visita: ver `sendProgress`.
     let startPage = 0;
     let pastStart = false;
+    // Leído (#42): llegar al final por scroll del Usuario. Cuenta la última
+    // Página bajo el borde superior (el «30/30») o ya entera a la vista: una
+    // última Página corta nunca llega arriba. `atEnd` arranca con la posición
+    // restaurada: el salto no cuenta, hay que llegar.
+    const reachedEnd = (y: number) => {
+      const last = figures.current[pages.length - 1];
+      return !!last && (y >= last.offsetTop || y + window.innerHeight >= last.offsetTop + last.offsetHeight);
+    };
+    let atEnd = true;
+    // ponytail: sin reintento si falla el PUT; la marca se corrige al recargar y la cola offline es #32.
+    const markRead = () => {
+      if (!loggedIn.current || readRef.current.has(externalId)) return;
+      readRef.current = new Set(readRef.current).add(externalId);
+      setRead(readRef.current);
+      void fetch(`/api/series/${slug}/chapters/${encodeURIComponent(externalId)}/read`, {
+        method: "PUT",
+        keepalive: true,
+      }).catch(() => {});
+    };
     // Progreso del servidor para este Capítulo (#29): la Página manda sobre
     // el offset local cuando el servidor dice otra Página (otro dispositivo).
     const remote = serverPos.current?.externalId === externalId ? serverPos.current : null;
@@ -240,6 +269,7 @@ export function Reader({ slug, externalId }: { slug: string; externalId: string 
         if (fig) window.scrollTo(0, fig.offsetTop + (target!.off || 0));
         // El salto de la restauración no cuenta como «bajar leyendo».
         lastY.current = window.scrollY;
+        atEnd = reachedEnd(window.scrollY);
         startPage = indexAt(window.scrollY);
         setCurrent(startPage);
         restoring.current = false;
@@ -303,6 +333,9 @@ export function Reader({ slug, externalId }: { slug: string; externalId: string 
       live = { page, off };
       idbPut(readerDb.current, "pos", chapterId, { page, off });
       sendProgress(page);
+      const end = reachedEnd(y);
+      if (end && !atEnd) markRead();
+      atEnd = end;
     };
     const onScroll = () => {
       if (ticking || leaving) return;
@@ -596,6 +629,8 @@ export function Reader({ slug, externalId }: { slug: string; externalId: string 
               <ol className="relative grid grid-cols-5 gap-2 p-1 sm:grid-cols-6">
                 {chapters.map((c) => {
                   const here = c.externalId === externalId;
+                  // Leído (#42): señal y texto atenuado, como en la Serie; aquí no se marca a mano.
+                  const done = read.has(c.externalId);
                   return (
                     <li key={c.externalId}>
                       <NextLink
@@ -606,11 +641,20 @@ export function Reader({ slug, externalId }: { slug: string; externalId: string 
                         className={`grid h-11 place-items-center rounded-lg text-sm tabular-nums outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-overlay ${
                           here
                             ? "bg-accent font-semibold text-accent-foreground"
-                            : "bg-surface-secondary text-foreground hover:bg-surface-tertiary"
+                            : `bg-surface-secondary hover:bg-surface-tertiary ${done ? "text-muted" : "text-foreground"}`
                         }`}
                       >
                         <span className="sr-only">Capítulo </span>
-                        {chapterNumber.format(c.number)}
+                        {/* Un solo hijo en flujo: en la rejilla, número y señal irían en filas distintas. */}
+                        <span className="inline-flex items-center gap-0.5">
+                          {done ? (
+                            <svg aria-hidden="true" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2" className="size-3 shrink-0">
+                              <path d="M3 8.5 6.5 12 13 4.5" strokeLinecap="round" strokeLinejoin="round" />
+                            </svg>
+                          ) : null}
+                          {chapterNumber.format(c.number)}
+                        </span>
+                        {done ? <span className="sr-only">, Leído</span> : null}
                       </NextLink>
                     </li>
                   );

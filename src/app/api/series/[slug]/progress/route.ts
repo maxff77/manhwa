@@ -78,7 +78,8 @@ export async function PUT(request: Request, { params }: { params: Promise<{ slug
 /**
  * Progreso guardado del Usuario para esta Serie (#29). El lector lo usa para
  * retomar la Página en otro dispositivo; el offset exacto vive solo en el
- * IndexedDB local. Sin sesión → 401 JSON.
+ * IndexedDB local. `read` lleva los `externalId` de los Capítulos Leídos de
+ * la Serie (#42), en orden de Capítulo. Sin sesión → 401 JSON.
  */
 export async function GET(_request: Request, { params }: { params: Promise<{ slug: string }> }) {
   const session = await getSession();
@@ -86,12 +87,22 @@ export async function GET(_request: Request, { params }: { params: Promise<{ slu
     return NextResponse.json({ error: "sesión requerida" }, { status: 401 });
   }
   const { slug } = await params;
-  const progress = await prisma.progress.findFirst({
-    where: { userId: session.user.id, series: { slug } },
-    select: { page: true, chapter: { select: { externalId: true } } },
-  });
+  const [progress, read] = await Promise.all([
+    prisma.progress.findFirst({
+      where: { userId: session.user.id, series: { slug } },
+      select: { page: true, chapter: { select: { externalId: true } } },
+    }),
+    prisma.chapterRead.findMany({
+      where: { userId: session.user.id, chapter: { series: { slug } } },
+      orderBy: { chapter: { number: "asc" } },
+      select: { chapter: { select: { externalId: true } } },
+    }),
+  ]);
   return NextResponse.json(
-    { progress: progress ? { externalId: progress.chapter.externalId, page: progress.page } : null },
+    {
+      progress: progress ? { externalId: progress.chapter.externalId, page: progress.page } : null,
+      read: read.map((row) => row.chapter.externalId),
+    },
     { headers: { "Cache-Control": "no-store" } },
   );
 }
