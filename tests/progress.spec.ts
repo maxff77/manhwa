@@ -207,6 +207,173 @@ test("el lector guarda Progreso al cambiar de Página y lo restaura en otro disp
   }
 });
 
+/** Anota cada PUT de Progreso que sale del navegador. */
+function escriturasDeProgreso(page: import("@playwright/test").Page) {
+  const escrituras: string[] = [];
+  page.on("request", (req) => {
+    if (req.method() === "PUT" && req.url().includes("/progress")) escrituras.push(req.postData() ?? "");
+  });
+  return escrituras;
+}
+
+/**
+ * Posición local del lector (IndexedDB) para un Capítulo. Solo la escribe el
+ * lector ya restaurado: verla prueba que el lector estaba atento y que lo
+ * único que frenó la escritura de Progreso fue el umbral.
+ */
+function posicionLocal(page: import("@playwright/test").Page, chapterId: string) {
+  return page.evaluate(
+    (key) =>
+      new Promise<{ page: number; off: number } | null>((resolve) => {
+        const open = indexedDB.open("manhwa-reader");
+        open.onerror = () => resolve(null);
+        open.onsuccess = () => {
+          const db = open.result;
+          // Sin cerrar, la conexión bloquearía la apertura del lector.
+          const done = (value: { page: number; off: number } | null) => {
+            db.close();
+            resolve(value);
+          };
+          if (!db.objectStoreNames.contains("pos")) return done(null);
+          const get = db.transaction("pos").objectStore("pos").get(key);
+          get.onsuccess = () => done(get.result ?? null);
+          get.onerror = () => done(null);
+        };
+      }),
+    chapterId,
+  );
+}
+
+test("abrir un Capítulo y salir sin bajar no cambia el Progreso", async ({ page }) => {
+  const images = await startImageFixture();
+  try {
+    await lectoraEnNavegador(page, page.request);
+    const { serie, chapters } = await serieConLector(images);
+    // El Usuario va por el Capítulo 3; abre el 2 solo para mirarlo.
+    expect(
+      (
+        await page.request.put(`/api/series/${serie.slug}/progress`, {
+          data: { chapterId: chapters[2].id, page: 1 },
+        })
+      ).status(),
+    ).toBe(204);
+    const escrituras = escriturasDeProgreso(page);
+
+    await page.goto(`/series/${serie.slug}/capitulo/capitulo-2`);
+    await expect(page.getByTestId("lector-posicion")).toContainText("1/30");
+    // Un roce dentro de la primera Página no es bajar a la siguiente. Se roza
+    // hasta que el lector anota un offset en local (ya restauró): la Página 0
+    // empieza bajo la barra, así que los primeros píxeles dan offset 0.
+    await expect
+      .poll(async () => {
+        await page.mouse.wheel(0, 40);
+        return (await posicionLocal(page, chapters[1].id))?.off ?? 0;
+      })
+      .toBeGreaterThan(0);
+    expect((await posicionLocal(page, chapters[1].id))?.page).toBe(0);
+    await expect(page.getByTestId("lector-posicion")).toContainText("1/30");
+
+    await page.getByTestId("lector-volver-serie").click();
+    await expect(page).toHaveURL(`/series/${serie.slug}`);
+
+    expect(escrituras).toEqual([]);
+    const progreso = await page.request.get(`/api/series/${serie.slug}/progress`);
+    expect(await progreso.json()).toEqual({ progress: { externalId: "capitulo-3", page: 1 } });
+  } finally {
+    await images.close();
+  }
+});
+
+/** Simula ocultar la pestaña (cambiar de app, bloquear el teléfono). */
+async function ocultarPestana(page: import("@playwright/test").Page) {
+  await page.evaluate(() => {
+    Object.defineProperty(document, "visibilityState", { configurable: true, get: () => "hidden" });
+    document.dispatchEvent(new Event("visibilitychange"));
+  });
+}
+
+test("ocultar la pestaña antes de bajar no escribe Progreso", async ({ page }) => {
+  const images = await startImageFixture();
+  try {
+    await lectoraEnNavegador(page, page.request);
+    const { serie, chapters } = await serieConLector(images);
+    expect(
+      (
+        await page.request.put(`/api/series/${serie.slug}/progress`, {
+          data: { chapterId: chapters[2].id, page: 1 },
+        })
+      ).status(),
+    ).toBe(204);
+    const escrituras = escriturasDeProgreso(page);
+
+    await page.goto(`/series/${serie.slug}/capitulo/capitulo-2`);
+    await expect(page.getByTestId("lector-posicion")).toContainText("1/30");
+    // Se oculta hasta que el lector anota la posición en local (ya restauró).
+    await expect
+      .poll(async () => {
+        await ocultarPestana(page);
+        return (await posicionLocal(page, chapters[1].id))?.page ?? null;
+      })
+      .toBe(0);
+
+    expect(escrituras).toEqual([]);
+    const progreso = await page.request.get(`/api/series/${serie.slug}/progress`);
+    expect(await progreso.json()).toEqual({ progress: { externalId: "capitulo-3", page: 1 } });
+  } finally {
+    await images.close();
+  }
+});
+
+test("el salto de restauración no escribe hasta bajar más allá de la Página restaurada", async ({ page }) => {
+  const images = await startImageFixture();
+  try {
+    await lectoraEnNavegador(page, page.request);
+    const { serie, chapters } = await serieConLector(images);
+    const url = `/series/${serie.slug}/capitulo/capitulo-2`;
+    const progreso = async () =>
+      (await (await page.request.get(`/api/series/${serie.slug}/progress`)).json()).progress;
+
+    // Este dispositivo guarda su posición local en la Página 12 del Capítulo 2.
+    await page.goto(url);
+    await page.getByTestId("pagina-12").scrollIntoViewIfNeeded();
+    await expect.poll(progreso).toEqual({ externalId: "capitulo-2", page: 12 });
+    // Después el Usuario sigue leyendo en el Capítulo 3.
+    expect(
+      (
+        await page.request.put(`/api/series/${serie.slug}/progress`, {
+          data: { chapterId: chapters[2].id, page: 1 },
+        })
+      ).status(),
+    ).toBe(204);
+    const escrituras = escriturasDeProgreso(page);
+
+    // Vuelve a abrir el Capítulo 2: salta a la Página 12 guardada en local.
+    await page.goto(url);
+    await expect(page.getByTestId("lector-posicion")).toContainText("13/30");
+    const restaurado = await page.evaluate(() => window.scrollY);
+    // Un roce dentro de la Página restaurada no la supera.
+    await page.mouse.wheel(0, 100);
+    await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(restaurado);
+    await expect(page.getByTestId("lector-posicion")).toContainText("13/30");
+    expect(escrituras).toEqual([]);
+    expect(await progreso()).toEqual({ externalId: "capitulo-3", page: 1 });
+
+    // Bajar más allá de la Página restaurada sí es leer.
+    await page.getByTestId("pagina-14").scrollIntoViewIfNeeded();
+    await expect.poll(progreso).toEqual({ externalId: "capitulo-2", page: 14 });
+
+    // Ya leyendo, salir antes del throttle (5 s) manda la posición viva. La
+    // barra está oculta tras bajar: el clic se despacha sin mover la ventana.
+    await page.getByTestId("pagina-16").scrollIntoViewIfNeeded();
+    await expect(page.getByTestId("lector-posicion")).toContainText("17/30");
+    await page.getByTestId("lector-volver-serie").dispatchEvent("click");
+    await expect(page).toHaveURL(`/series/${serie.slug}`);
+    await expect.poll(progreso, { timeout: 2_000 }).toEqual({ externalId: "capitulo-2", page: 16 });
+  } finally {
+    await images.close();
+  }
+});
+
 test("sin sesión el lector no escribe Progreso", async ({ page }) => {
   const images = await startImageFixture();
   try {
@@ -298,17 +465,21 @@ test("al ocultar la pestaña el lector envía el Progreso sin esperar el throttl
     await page.goto(`/series/${serie.slug}/capitulo/capitulo-2`);
     await expect(page.getByTestId("pagina-0")).toBeAttached();
 
-    // Primera Página ya escrita (arranque). Se salta lejos y se oculta la
-    // pestaña en el mismo instante: el envío pendiente debe salir ya.
+    // Abrir no escribe (#40): bajar a la Página 5 cruza el umbral y escribe
+    // ya. Después se salta lejos y se oculta la pestaña en el mismo instante:
+    // el envío pendiente del throttle debe salir ya.
+    await page.getByTestId("pagina-5").scrollIntoViewIfNeeded();
+    await expect
+      .poll(async () => {
+        const row = await prisma.progress.findUnique({
+          where: { userId_seriesId: { userId: user.id, seriesId: serie.id } },
+        });
+        return row?.page ?? null;
+      })
+      .toBe(5);
     await page.getByTestId("pagina-20").scrollIntoViewIfNeeded();
     await expect(page.getByTestId("lector-posicion")).toContainText("21/30");
-    await page.evaluate(() => {
-      Object.defineProperty(document, "visibilityState", {
-        configurable: true,
-        get: () => "hidden",
-      });
-      document.dispatchEvent(new Event("visibilitychange"));
-    });
+    await ocultarPestana(page);
 
     await expect
       .poll(async () => {

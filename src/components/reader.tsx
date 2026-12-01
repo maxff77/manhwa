@@ -220,6 +220,9 @@ export function Reader({ slug, externalId }: { slug: string; externalId: string 
     // termina no se guarda nada: el scroll del arranque pisaría la posición
     // previa con la cima antes de haberla leído.
     restoring.current = true;
+    // Umbral de lectura de esta visita: ver `sendProgress`.
+    let startPage = 0;
+    let pastStart = false;
     // Progreso del servidor para este Capítulo (#29): la Página manda sobre
     // el offset local cuando el servidor dice otra Página (otro dispositivo).
     const remote = serverPos.current?.externalId === externalId ? serverPos.current : null;
@@ -237,7 +240,8 @@ export function Reader({ slug, externalId }: { slug: string; externalId: string 
         if (fig) window.scrollTo(0, fig.offsetTop + (target!.off || 0));
         // El salto de la restauración no cuenta como «bajar leyendo».
         lastY.current = window.scrollY;
-        setCurrent(indexAt(window.scrollY));
+        startPage = indexAt(window.scrollY);
+        setCurrent(startPage);
         restoring.current = false;
       });
     });
@@ -268,6 +272,14 @@ export function Reader({ slug, externalId }: { slug: string; externalId: string 
     };
     const sendProgress = (page: number, now = false) => {
       if (!loggedIn.current || page === sentPage) return;
+      // Solo cuenta como lectura bajar de verdad (#40): hasta que la Página
+      // viva supera la de inicio de esta visita (la primera o la restaurada)
+      // no se escribe nada. Abrir, rozar, ocultar la pestaña o el salto de
+      // restauración no la superan. Cruzado, todo sigue como antes.
+      if (!pastStart) {
+        if (page <= startPage) return;
+        pastStart = true;
+      }
       if (pending) clearTimeout(pending);
       const wait = now ? 0 : Math.max(0, 5_000 - (Date.now() - lastSent));
       if (wait === 0) push(page);
