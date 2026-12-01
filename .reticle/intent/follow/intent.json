@@ -58,10 +58,10 @@
       "declaredAt": 1796132097983,
       "id": "inline:a-signed-in-usuario-stops-following-a-serie-from-e2903518",
       "provenBy": {
-        "at": 1796132099741,
+        "at": 1796137293785,
         "grade": "net",
-        "runId": "drive-2d2dcab149738421",
-        "verdictId": "reticle_act_and_wait:1796132099741"
+        "runId": "drive-102b103e8252ca7a",
+        "verdictId": "reticle_act_and_wait:1796137293784"
       },
       "state": "proved",
       "statement": "A signed-in Usuario stops following a Serie from its page and the button returns to Seguir.",
@@ -73,7 +73,7 @@
         ],
         "route": "/series/el-hijo-menor-del-maestro-de-la-espada"
       },
-      "updatedAt": 1796132099754
+      "updatedAt": 1796137293801
     }
   },
   "subject": "follow",

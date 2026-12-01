@@ -251,39 +251,39 @@
       },
       "updatedAt": 1795872806713
     },
-    "inline:the-chapter-list-in-the-reader-lets-a-reader-jum-b5942459": {
+    "inline:the-biblioteca-card-built-with-the-shared-coverc-c6e7522e": {
       "binding": {
         "kind": "allOf",
         "predicates": [
           {
             "kind": "route",
-            "pathname": "/series/convirtiendome-en-el-perro-loco-del-clan-cheon-2/capitulo/3"
+            "pathname": "/series/el-hijo-menor-del-maestro-de-la-espada"
           },
           {
-            "contains": "Capítulo 3 ·",
+            "contains": "Siguiendo",
             "kind": "text"
           }
         ]
       },
-      "declaredAt": 1795798811961,
-      "id": "inline:the-chapter-list-in-the-reader-lets-a-reader-jum-b5942459",
+      "declaredAt": 1796137272296,
+      "id": "inline:the-biblioteca-card-built-with-the-shared-coverc-c6e7522e",
       "provenBy": {
-        "at": 1795798815170,
+        "at": 1796137274805,
         "grade": "presence",
-        "runId": "drive-1424b0e7f904b785",
-        "verdictId": "reticle_act_and_wait:1795798815170"
+        "runId": "drive-102b103e8252ca7a",
+        "verdictId": "reticle_act_and_wait:1796137274805"
       },
       "state": "proved",
-      "statement": "The Chapter list in the reader lets a reader jump to another Chapter of the same Serie.",
+      "statement": "The Biblioteca card built with the shared CoverCard opens that Serie page.",
       "status": "proved",
       "subject": "series",
       "surface": {
         "files": [
-          "src/components/reader.tsx"
+          "src/app/biblioteca/page.tsx"
         ],
-        "route": "/series/convirtiendome-en-el-perro-loco-del-clan-cheon-2/capitulo/3"
+        "route": "/series/el-hijo-menor-del-maestro-de-la-espada"
       },
-      "updatedAt": 1795798815181
+      "updatedAt": 1796137274828
     },
     "inline:the-biblioteca-lists-the-followed-serie-and-its-9484cd39": {
       "binding": {
@@ -318,6 +318,40 @@
         "route": "/series/el-hijo-menor-del-maestro-de-la-espada"
       },
       "updatedAt": 1796132080767
+    },
+    "inline:the-chapter-list-in-the-reader-lets-a-reader-jum-b5942459": {
+      "binding": {
+        "kind": "allOf",
+        "predicates": [
+          {
+            "kind": "route",
+            "pathname": "/series/convirtiendome-en-el-perro-loco-del-clan-cheon-2/capitulo/3"
+          },
+          {
+            "contains": "Capítulo 3 ·",
+            "kind": "text"
+          }
+        ]
+      },
+      "declaredAt": 1795798811961,
+      "id": "inline:the-chapter-list-in-the-reader-lets-a-reader-jum-b5942459",
+      "provenBy": {
+        "at": 1795798815170,
+        "grade": "presence",
+        "runId": "drive-1424b0e7f904b785",
+        "verdictId": "reticle_act_and_wait:1795798815170"
+      },
+      "state": "proved",
+      "statement": "The Chapter list in the reader lets a reader jump to another Chapter of the same Serie.",
+      "status": "proved",
+      "subject": "series",
+      "surface": {
+        "files": [
+          "src/components/reader.tsx"
+        ],
+        "route": "/series/convirtiendome-en-el-perro-loco-del-clan-cheon-2/capitulo/3"
+      },
+      "updatedAt": 1795798815181
     }
   },
   "subject": "series",

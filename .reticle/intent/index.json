@@ -247,6 +247,12 @@
       "subject": "series"
     },
     {
+      "id": "inline:the-biblioteca-card-built-with-the-shared-coverc-c6e7522e",
+      "statement": "The Biblioteca card built with the shared CoverCard opens that Serie pa…",
+      "status": "proved",
+      "subject": "series"
+    },
+    {
       "id": "inline:the-biblioteca-lists-the-followed-serie-and-its-9484cd39",
       "statement": "The Biblioteca lists the followed Serie and its card opens that Serie p…",
       "status": "proved",
