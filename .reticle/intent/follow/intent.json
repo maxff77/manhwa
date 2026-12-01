@@ -1,0 +1,81 @@
+{
+  "intents": {
+    "inline:a-signed-in-usuario-follows-a-serie-from-its-pag-3b44a086": {
+      "binding": {
+        "kind": "allOf",
+        "predicates": [
+          {
+            "kind": "net",
+            "method": "PUT",
+            "status": 204,
+            "urlContains": "/follow"
+          },
+          {
+            "contains": "Siguiendo",
+            "kind": "text"
+          }
+        ]
+      },
+      "declaredAt": 1796132015843,
+      "id": "inline:a-signed-in-usuario-follows-a-serie-from-its-pag-3b44a086",
+      "provenBy": {
+        "at": 1796132019751,
+        "grade": "net",
+        "runId": "drive-2d2dcab149738421",
+        "verdictId": "reticle_act_and_wait:1796132019751"
+      },
+      "state": "proved",
+      "statement": "A signed-in Usuario follows a Serie from its page and the button shows Siguiendo.",
+      "status": "proved",
+      "subject": "follow",
+      "surface": {
+        "files": [
+          "src/app/series/[slug]/page.tsx"
+        ],
+        "route": "/series/el-hijo-menor-del-maestro-de-la-espada"
+      },
+      "updatedAt": 1796132019772
+    },
+    "inline:a-signed-in-usuario-stops-following-a-serie-from-e2903518": {
+      "binding": {
+        "kind": "allOf",
+        "predicates": [
+          {
+            "kind": "net",
+            "method": "DELETE",
+            "status": 204,
+            "urlContains": "/follow"
+          },
+          {
+            "kind": "element",
+            "query": {
+              "name": "Seguir",
+              "role": "button"
+            }
+          }
+        ]
+      },
+      "declaredAt": 1796132097983,
+      "id": "inline:a-signed-in-usuario-stops-following-a-serie-from-e2903518",
+      "provenBy": {
+        "at": 1796132099741,
+        "grade": "net",
+        "runId": "drive-2d2dcab149738421",
+        "verdictId": "reticle_act_and_wait:1796132099741"
+      },
+      "state": "proved",
+      "statement": "A signed-in Usuario stops following a Serie from its page and the button returns to Seguir.",
+      "status": "proved",
+      "subject": "follow",
+      "surface": {
+        "files": [
+          "src/components/follow-button.tsx"
+        ],
+        "route": "/series/el-hijo-menor-del-maestro-de-la-espada"
+      },
+      "updatedAt": 1796132099754
+    }
+  },
+  "subject": "follow",
+  "version": 1
+}

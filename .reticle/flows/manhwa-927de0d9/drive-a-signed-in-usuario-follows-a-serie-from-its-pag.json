@@ -1,0 +1,184 @@
+{
+  "version": 2,
+  "name": "drive-a-signed-in-usuario-follows-a-serie-from-its-pag",
+  "projectId": "manhwa-927de0d9",
+  "createdAt": 1796132037561,
+  "steps": [
+    {
+      "tool": "reticle_navigate",
+      "anchor": {
+        "kind": "testid",
+        "value": "seguir-serie"
+      },
+      "navigate": "/series/el-hijo-menor-del-maestro-de-la-espada",
+      "expect": {
+        "kind": "element",
+        "query": {
+          "by": "testid",
+          "value": "seguir-serie"
+        }
+      },
+      "timeoutMs": 120000,
+      "page": "/series/el-hijo-menor-del-maestro-de-la-espada",
+      "source": {
+        "file": "src/app/series/[slug]/page.tsx",
+        "line": 179
+      }
+    },
+    {
+      "tool": "reticle_act",
+      "anchor": {
+        "kind": "testid",
+        "value": "seguir-serie",
+        "source": {
+          "file": "src/app/series/[slug]/page.tsx",
+          "line": 179,
+          "column": 18
+        }
+      },
+      "args": {},
+      "action": "click",
+      "expect": {
+        "kind": "allOf",
+        "predicates": [
+          {
+            "kind": "net",
+            "method": "PUT",
+            "urlContains": "/follow",
+            "status": 204
+          },
+          {
+            "kind": "text",
+            "contains": "Siguiendo"
+          }
+        ]
+      },
+      "page": "/series/el-hijo-menor-del-maestro-de-la-espada",
+      "writes": true,
+      "timeoutMs": 30000,
+      "source": {
+        "file": "src/components/follow-button.tsx",
+        "line": 51
+      }
+    },
+    {
+      "tool": "reticle_navigate",
+      "anchor": {
+        "kind": "testid",
+        "value": "biblioteca-el-hijo-menor-del-maestro-de-la-espada"
+      },
+      "navigate": "/biblioteca",
+      "expect": {
+        "kind": "element",
+        "query": {
+          "by": "testid",
+          "value": "biblioteca-el-hijo-menor-del-maestro-de-la-espada"
+        }
+      },
+      "timeoutMs": 30000,
+      "page": "/biblioteca",
+      "source": {
+        "file": "src/app/biblioteca/page.tsx",
+        "line": 105
+      }
+    },
+    {
+      "tool": "reticle_act",
+      "anchor": {
+        "kind": "testid",
+        "value": "biblioteca-el-hijo-menor-del-maestro-de-la-espada",
+        "source": {
+          "file": "src/app/biblioteca/page.tsx",
+          "line": 105,
+          "column": 6
+        }
+      },
+      "args": {},
+      "action": "click",
+      "expect": {
+        "kind": "allOf",
+        "predicates": [
+          {
+            "kind": "route",
+            "pathname": "/series/el-hijo-menor-del-maestro-de-la-espada"
+          },
+          {
+            "kind": "text",
+            "contains": "Siguiendo"
+          }
+        ]
+      },
+      "timeoutMs": 30000,
+      "page": "/biblioteca",
+      "endPage": "/series/el-hijo-menor-del-maestro-de-la-espada",
+      "source": {
+        "file": "src/app/biblioteca/page.tsx",
+        "line": 105
+      }
+    },
+    {
+      "tool": "reticle_act",
+      "anchor": {
+        "kind": "testid",
+        "value": "seguir-serie",
+        "source": {
+          "file": "src/components/follow-button.tsx",
+          "line": 53,
+          "column": 6
+        }
+      },
+      "args": {},
+      "action": "click",
+      "expect": {
+        "kind": "allOf",
+        "predicates": [
+          {
+            "kind": "net",
+            "method": "DELETE",
+            "urlContains": "/follow",
+            "status": 204
+          },
+          {
+            "kind": "element",
+            "query": {
+              "role": "button",
+              "name": "Seguir"
+            }
+          }
+        ]
+      },
+      "page": "/series/el-hijo-menor-del-maestro-de-la-espada",
+      "writes": true,
+      "timeoutMs": 30000,
+      "source": {
+        "file": "src/components/follow-button.tsx",
+        "line": 51
+      }
+    }
+  ],
+  "startPath": "/series/el-hijo-menor-del-maestro-de-la-espada",
+  "intent": "A signed-in Usuario follows a Serie from its page, sees it listed in the Biblioteca, opens it back from there, and stops following.",
+  "requires": [
+    {
+      "kind": "route",
+      "pathname": "/series/el-hijo-menor-del-maestro-de-la-espada"
+    }
+  ],
+  "ensures": [
+    {
+      "kind": "route",
+      "pathname": "/series/el-hijo-menor-del-maestro-de-la-espada"
+    }
+  ],
+  "author": {
+    "agent": "claude-code"
+  },
+  "intentId": "flow:drive-a-signed-in-usuario-follows-a-serie-from-its-pag",
+  "learned": [
+    {
+      "kind": "stale-response-applied",
+      "step": -1,
+      "state": "open"
+    }
+  ]
+}

@@ -43,6 +43,12 @@
       "subject": "cuentas-registro-y-verificacion"
     },
     {
+      "id": "flow:drive-a-signed-in-usuario-follows-a-serie-from-its-pag",
+      "statement": "A signed-in Usuario follows a Serie from its page and the button shows…",
+      "status": "proved",
+      "subject": "drive-a-signed-in-usuario-follows-a-seri"
+    },
+    {
       "id": "flow:drive-a-visitor-opens-a-serie-from-the-home-the-serie",
       "statement": "A visitor opens a Serie from the home. The Serie page shows its Chapter…",
       "status": "proposed",
@@ -131,6 +137,18 @@
       "statement": "Un visitante entra con Google desde Entrar y queda con sesión iniciada…",
       "status": "proved",
       "subject": "entrar"
+    },
+    {
+      "id": "inline:a-signed-in-usuario-follows-a-serie-from-its-pag-3b44a086",
+      "statement": "A signed-in Usuario follows a Serie from its page and the button shows…",
+      "status": "proved",
+      "subject": "follow"
+    },
+    {
+      "id": "inline:a-signed-in-usuario-stops-following-a-serie-from-e2903518",
+      "statement": "A signed-in Usuario stops following a Serie from its page and the butto…",
+      "status": "proved",
+      "subject": "follow"
     },
     {
       "id": "flow:home-busqueda-por-titulo",
@@ -225,6 +243,12 @@
     {
       "id": "inline:tapping-the-serie-title-block-in-the-reader-top-d00ee55a",
       "statement": "Tapping the Serie title block in the reader top bar returns to the Seri…",
+      "status": "proved",
+      "subject": "series"
+    },
+    {
+      "id": "inline:the-biblioteca-lists-the-followed-serie-and-its-9484cd39",
+      "statement": "The Biblioteca lists the followed Serie and its card opens that Serie p…",
       "status": "proved",
       "subject": "series"
     },
