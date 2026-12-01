@@ -1,8 +1,9 @@
-import { Card, Chip } from "@heroui/react";
+import { Card } from "@heroui/react";
 import { buttonVariants } from "@heroui/styles";
 import type { Metadata } from "next";
 import NextLink from "next/link";
 
+import { CoverCard } from "@/components/cover-card";
 import { SiteHeader } from "@/components/site-header";
 import { prisma } from "@/lib/db";
 import { STATUS_LABEL, chapterNumber } from "@/lib/format";
@@ -101,47 +102,17 @@ function FollowItem({ row, eager }: { row: FollowRow; eager: boolean }) {
   const chapter =
     row.number === null ? null : `Capítulo ${chapterNumber.format(row.number)}`;
   return (
-    <NextLink
-      data-testid={`biblioteca-${row.slug}`}
+    <CoverCard
+      testId={`biblioteca-${row.slug}`}
       href={`/series/${row.slug}`}
-      className="group flex flex-col gap-2 rounded-lg text-foreground no-underline outline-none focus-visible:status-focused"
+      title={row.title}
+      coverUrl={row.coverUrl}
+      chapter={chapter}
+      eager={eager}
     >
-      <div className="relative aspect-2/3 overflow-hidden rounded-lg bg-surface-tertiary">
-        {row.coverUrl ? (
-          <img
-            alt=""
-            src={row.coverUrl}
-            loading={eager ? "eager" : "lazy"}
-            decoding="async"
-            referrerPolicy="no-referrer"
-            className="size-full object-cover transition-transform duration-200 ease-out group-hover:scale-[1.03] motion-reduce:transition-none"
-          />
-        ) : (
-          <span
-            aria-hidden="true"
-            className="grid size-full place-items-center text-5xl font-semibold text-muted"
-          >
-            {row.title.replace(/^[^\p{L}\p{N}]+/u, "").charAt(0) || "?"}
-          </span>
-        )}
-        {chapter ? (
-          <Chip
-            aria-hidden="true"
-            color="accent"
-            variant="primary"
-            size="sm"
-            className="absolute bottom-2 left-2 rounded-md tabular-nums"
-          >
-            {chapter}
-          </Chip>
-        ) : null}
-      </div>
-      <span className="line-clamp-2 min-h-[2lh] text-sm leading-snug font-medium group-hover:underline group-hover:underline-offset-2">
-        {row.title}
-      </span>
       <span className="text-xs text-muted">
         {STATUS_LABEL[row.status] ?? row.status}
       </span>
-    </NextLink>
+    </CoverCard>
   );
 }
