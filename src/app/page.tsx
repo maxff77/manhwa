@@ -93,28 +93,55 @@ async function loadShelves(genres: string[]): Promise<Shelves> {
 const HOME_TTL_MS = 60_000;
 let shelvesCache: { shelves: Shelves; fingerprint: string; expiresAt: number } | null = null;
 
-/**
- * «Continúa leyendo» (#29, #39): hasta 10 Progresos del Usuario, por
- * `Progress.updatedAt` descendente, con el Capítulo donde va. Se resuelve por
- * petición (catalog.md), fuera de la caché pública: es dato de una sesión.
- */
-function loadContinue(userId: string) {
-  return prisma.progress.findMany({
-    where: { userId },
-    orderBy: { updatedAt: "desc" },
-    take: CONTINUE_SIZE,
-    select: {
-      page: true,
-      series: { select: { slug: true, title: true, coverSourceUrl: true, status: true } },
-      // ponytail: el total de Páginas se cuenta por petición (un COUNT por
-      // tarjeta, 10 como mucho), no se guarda (#38). Guardarlo en Chapter si la
-      // home se vuelve lenta.
-      chapter: { select: { externalId: true, number: true, _count: { select: { pages: true } } } },
-    },
-  });
-}
+type ContinueRow = {
+  slug: string;
+  title: string;
+  coverUrl: string | null;
+  status: string;
+  externalId: string;
+  number: number;
+  /** null (con `total`): es el Capítulo ofrecido tras el Leído, sin empezar ni barra. */
+  page: number | null;
+  total: number | null;
+};
 
-type ContinueRow = Awaited<ReturnType<typeof loadContinue>>[number];
+/**
+ * «Continúa leyendo» (#29, #39, #43): por cada Progreso del Usuario, en orden de
+ * `Progress.updatedAt` descendente, su Capítulo; si ya está Leído, el primer
+ * Capítulo posterior de la Serie que no esté Leído (decidido por el usuario el
+ * 2026-12-01: marcar el ofrecido mueve la tarjeta), y si no hay ninguno la Serie
+ * está al día y no aparece. El LIMIT va después de ese filtro: las Series al
+ * día no ocupan lugares. Se resuelve por petición (catalog.md).
+ */
+function loadContinue(userId: string): Promise<ContinueRow[]> {
+  // ponytail: el total de Páginas del Capítulo no Leído se cuenta por petición
+  // (un COUNT por tarjeta, 10 como mucho), no se guarda (#38). Guardarlo en
+  // Chapter si la home se vuelve lenta.
+  return prisma.$queryRaw<ContinueRow[]>`
+    SELECT s."slug", s."title", s."coverSourceUrl" AS "coverUrl", s."status"::text AS "status",
+           COALESCE(nxt."externalId", cur."externalId") AS "externalId",
+           COALESCE(nxt."number", cur."number") AS "number",
+           CASE WHEN r."chapterId" IS NULL THEN p."page" END AS "page",
+           CASE WHEN r."chapterId" IS NULL
+                THEN (SELECT count(*)::int FROM "pages" pg WHERE pg."chapterId" = cur."id") END AS "total"
+    FROM "progress" p
+    JOIN "series" s ON s."id" = p."seriesId"
+    JOIN "chapters" cur ON cur."id" = p."chapterId"
+    LEFT JOIN "chapter_reads" r ON r."userId" = p."userId" AND r."chapterId" = p."chapterId"
+    LEFT JOIN LATERAL (
+      SELECT ch."id", ch."externalId", ch."number" FROM "chapters" ch
+      WHERE ch."seriesId" = p."seriesId" AND ch."number" > cur."number"
+        AND NOT EXISTS (
+          SELECT 1 FROM "chapter_reads" cr WHERE cr."userId" = p."userId" AND cr."chapterId" = ch."id"
+        )
+      ORDER BY ch."number" ASC, ch."id" ASC
+      LIMIT 1
+    ) nxt ON r."chapterId" IS NOT NULL
+    WHERE p."userId" = ${userId} AND (r."chapterId" IS NULL OR nxt."id" IS NOT NULL)
+    ORDER BY p."updatedAt" DESC
+    LIMIT ${CONTINUE_SIZE}
+  `;
+}
 
 /** Huella barata del estado del Catálogo; también da el total de Series. */
 async function catalogStats() {
@@ -263,9 +290,9 @@ export default async function HomePage({
 
         {continuing.length > 0 ? (
           <Rail title="Continúa leyendo">
-            {continuing.map((progress, index) => (
-              <li key={progress.series.slug} className="w-40 shrink-0 snap-start sm:w-48 lg:w-56">
-                <ContinueItem progress={progress} eager={index < 3} />
+            {continuing.map((row, index) => (
+              <li key={row.slug} className="w-40 shrink-0 snap-start sm:w-48 lg:w-56">
+                <ContinueItem row={row} eager={index < 3} />
               </li>
             ))}
           </Rail>
@@ -445,31 +472,33 @@ function SeriesItem({ serie, now, eager = false }: { serie: SeriesRow; now: numb
 }
 
 /**
- * Tarjeta de «Continúa leyendo» (#39): el Capítulo donde va el Usuario, no el
- * último publicado ni su fecha, y enlace directo al lector, que restaura la
- * Página guardada por su cuenta.
+ * Tarjeta de «Continúa leyendo» (#39, #43): el Capítulo donde va el Usuario, no
+ * el último publicado ni su fecha, y enlace directo al lector, que restaura la
+ * Página guardada por su cuenta. Si ese Capítulo está Leído, el ofrecido en su
+ * lugar no hereda esa Página (el lector solo restaura el Progreso de su mismo
+ * Capítulo) y abre en la primera, salvo posición local del dispositivo.
  */
-function ContinueItem({ progress, eager }: { progress: ContinueRow; eager: boolean }) {
-  const { series, page } = progress;
-  const chapter = `Capítulo ${chapterNumber.format(progress.chapter.number)}`;
+function ContinueItem({ row, eager }: { row: ContinueRow; eager: boolean }) {
+  const chapter = `Capítulo ${chapterNumber.format(row.number)}`;
   // El lector solo escribe Progreso con el manifiesto cargado, que sincroniza
   // las Páginas; aun así `PUT /progress` no exige Páginas ni pone tope a
   // `page`. Sin Páginas no hay barra, y una Página fuera de rango se ve como
-  // la última.
-  const total = progress.chapter._count.pages;
-  const current = Math.min(page + 1, total);
+  // la última. El Capítulo ofrecido tras el Leído no lleva barra (`total`
+  // null): aún no empezó.
+  const total = row.total ?? 0;
+  const current = Math.min((row.page ?? 0) + 1, total);
   return (
     <CoverCard
-      testId={`continuar-${series.slug}`}
-      href={`/series/${series.slug}/capitulo/${progress.chapter.externalId}`}
-      title={series.title}
-      coverUrl={series.coverSourceUrl}
+      testId={`continuar-${row.slug}`}
+      href={`/series/${row.slug}/capitulo/${row.externalId}`}
+      title={row.title}
+      coverUrl={row.coverUrl}
       chapter={chapter}
       eager={eager}
     >
       <span className="text-xs text-muted">
         <span className="sr-only">{chapter}, </span>
-        {STATUS_LABEL[series.status] ?? series.status}
+        {STATUS_LABEL[row.status] ?? row.status}
       </span>
       {total > 0 ? (
         // El avance va en aria-valuetext: al calcular el nombre del enlace desde

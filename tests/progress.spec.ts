@@ -748,3 +748,149 @@ test("la tarjeta de «Continúa leyendo» lleva una barra de avance por Páginas
     await images.close();
   }
 });
+
+test("con el Capítulo del Progreso Leído, la tarjeta ofrece el siguiente sin barra y abre su lector en la primera Página; desmarcarlo la devuelve", async ({ page }) => {
+  const images = await startImageFixture();
+  try {
+    const user = await lectoraEnNavegador(page, page.request);
+    const { serie, chapters } = await serieConLector(images);
+    await prisma.page.createMany({
+      data: Array.from({ length: 5 }, (_, position) => ({
+        chapterId: chapters[2].id,
+        position,
+        sourceUrl: images.url(`/academia/capitulo-3/${position}.png`),
+      })),
+    });
+    await prisma.progress.create({
+      data: { userId: user.id, seriesId: serie.id, chapterId: chapters[1].id, page: 8 },
+    });
+    const read = `/api/series/${serie.slug}/chapters/capitulo-2/read`;
+    const tarjeta = page.getByTestId(`continuar-${serie.slug}`);
+
+    expect((await page.request.put(read)).status()).toBe(204);
+    await page.goto("/");
+    await expect(tarjeta).toHaveAttribute("href", `/series/${serie.slug}/capitulo/capitulo-3`);
+    await expect(tarjeta).toContainText("Capítulo 3");
+    await expect(tarjeta.getByRole("progressbar")).toHaveCount(0);
+
+    // Desmarcarlo la devuelve a su Capítulo, con su barra.
+    expect((await page.request.delete(read)).status()).toBe(204);
+    await page.goto("/");
+    await expect(tarjeta).toHaveAttribute("href", `/series/${serie.slug}/capitulo/capitulo-2`);
+    await expect(tarjeta.getByRole("progressbar")).toHaveAttribute("aria-valuetext", "Página 9 de 30");
+
+    // Marcado otra vez: abre el lector del siguiente en su primera Página.
+    expect((await page.request.put(read)).status()).toBe(204);
+    await page.goto("/");
+    await tarjeta.click();
+    await expect(page).toHaveURL(`/series/${serie.slug}/capitulo/capitulo-3`);
+    await expect(page.getByTestId("lector-posicion")).toContainText("1/5");
+  } finally {
+    await images.close();
+  }
+});
+
+test("al día en una Serie, su tarjeta no aparece; al ingerir un Capítulo nuevo vuelve apuntando a él", async ({ page }) => {
+  const user = await lectoraEnNavegador(page, page.request);
+  const { serie, chapters } = await serieConCapitulos();
+  await prisma.progress.create({
+    data: { userId: user.id, seriesId: serie.id, chapterId: chapters[2].id, page: 0 },
+  });
+  expect((await page.request.put(`/api/series/${serie.slug}/chapters/capitulo-3/read`)).status()).toBe(204);
+
+  // La home se renderiza en el servidor: tras `goto` el HTML ya está completo.
+  await page.goto("/");
+  await expect(page.getByTestId(`continuar-${serie.slug}`)).toHaveCount(0);
+  await expect(page.getByRole("heading", { level: 2, name: "Continúa leyendo" })).toHaveCount(0);
+
+  const link = await prisma.seriesSource.findFirstOrThrow({ where: { seriesId: serie.id } });
+  await prisma.chapter.create({
+    data: {
+      seriesId: serie.id,
+      sourceId: link.sourceId,
+      externalId: "capitulo-4",
+      number: 4,
+      publishedAt: new Date("2026-01-04T12:00:00.000Z"),
+    },
+  });
+  await page.goto("/");
+  const tarjeta = page.getByTestId(`continuar-${serie.slug}`);
+  await expect(tarjeta).toHaveAttribute("href", `/series/${serie.slug}/capitulo/capitulo-4`);
+  await expect(tarjeta).toContainText("Capítulo 4");
+});
+
+test("las Series al día no ocupan los 10 lugares de «Continúa leyendo»", async ({ page }) => {
+  await lectoraEnNavegador(page, page.request);
+  const source = await prisma.source.create({ data: { slug: "fake", name: "Fuente falsa" } });
+  const slugs: string[] = [];
+  for (let i = 0; i < 11; i++) {
+    const slug = `serie-${String(i).padStart(2, "0")}`;
+    slugs.push(slug);
+    const serie = await seedSeries({ slug, title: `Serie ${i}`, titleNormalized: `serie ${i}` });
+    const chapter = await prisma.chapter.create({
+      data: { seriesId: serie.id, sourceId: source.id, externalId: `${slug}-cap-1`, number: 1 },
+    });
+    const saved = await page.request.put(`/api/series/${slug}/progress`, {
+      data: { chapterId: chapter.id, page: 0 },
+    });
+    expect(saved.status()).toBe(204);
+  }
+  // La más reciente queda al día: no ocupa lugar y entra la más antigua.
+  expect(
+    (await page.request.put(`/api/series/${slugs[10]}/chapters/${slugs[10]}-cap-1/read`)).status(),
+  ).toBe(204);
+
+  await page.goto("/");
+  const links = page.locator("a[data-testid^='continuar-']");
+  await expect(links).toHaveCount(10);
+  await expect(page.getByTestId(`continuar-${slugs[10]}`)).toHaveCount(0);
+  await expect(links.first()).toHaveAttribute("data-testid", `continuar-${slugs[9]}`);
+  await expect(links.last()).toHaveAttribute("data-testid", `continuar-${slugs[0]}`);
+});
+
+test("marcar a mano otros Capítulos no crea ni mueve tarjetas de «Continúa leyendo»", async ({ page }) => {
+  const user = await lectoraEnNavegador(page, page.request);
+  const { serie, chapters } = await serieConCapitulos();
+  const otra = await seedSeries({ slug: "otra-serie", title: "Otra Serie", titleNormalized: "otra serie" });
+  const source = await prisma.source.findUniqueOrThrow({ where: { slug: "fake" } });
+  await prisma.chapter.create({
+    data: { seriesId: otra.id, sourceId: source.id, externalId: "capitulo-1", number: 1 },
+  });
+  await prisma.progress.create({
+    data: { userId: user.id, seriesId: serie.id, chapterId: chapters[1].id, page: 1 },
+  });
+
+  // Otros Capítulos de la Serie con Progreso, y uno de una Serie sin Progreso.
+  for (const url of [
+    `/api/series/${serie.slug}/chapters/capitulo-1/read`,
+    `/api/series/${serie.slug}/chapters/capitulo-3/read`,
+    `/api/series/otra-serie/chapters/capitulo-1/read`,
+  ]) {
+    expect((await page.request.put(url)).status()).toBe(204);
+  }
+
+  await page.goto("/");
+  const tarjeta = page.getByTestId(`continuar-${serie.slug}`);
+  await expect(tarjeta).toHaveAttribute("href", `/series/${serie.slug}/capitulo/capitulo-2`);
+  await expect(tarjeta.getByRole("progressbar")).toHaveAttribute("aria-valuetext", "Página 2 de 3");
+  await expect(page.getByTestId("continuar-otra-serie")).toHaveCount(0);
+});
+
+test("la tarjeta ofrece el primer Capítulo no Leído tras el del Progreso: marcar el ofrecido la mueve y con todos Leídos se oculta", async ({ page }) => {
+  const user = await lectoraEnNavegador(page, page.request);
+  const { serie, chapters } = await serieConCapitulos();
+  await prisma.progress.create({
+    data: { userId: user.id, seriesId: serie.id, chapterId: chapters[0].id, page: 0 },
+  });
+  const read = (n: number) => `/api/series/${serie.slug}/chapters/capitulo-${n}/read`;
+  const tarjeta = page.getByTestId(`continuar-${serie.slug}`);
+
+  expect((await page.request.put(read(1))).status()).toBe(204);
+  expect((await page.request.put(read(2))).status()).toBe(204);
+  await page.goto("/");
+  await expect(tarjeta).toHaveAttribute("href", `/series/${serie.slug}/capitulo/capitulo-3`);
+
+  expect((await page.request.put(read(3))).status()).toBe(204);
+  await page.goto("/");
+  await expect(tarjeta).toHaveCount(0);
+});
