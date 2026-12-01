@@ -77,7 +77,7 @@ Mismo endpoint que la búsqueda. Parámetros:
 - Se renderiza en el servidor (server component de Next.js) consultando Prisma directo. **No existe `/api/home`.**
 - Secciones:
   - **Buscador**: envía a `GET /api/series?q=`.
-  - **Continúa leyendo**: 10 Series con `Progress` del Usuario de la sesión, orden `Progress.updatedAt` descendente. Solo aparece con sesión y con al menos un Progreso. Cada tarjeta muestra «Capítulo N» del Capítulo del Progreso (no el último publicado ni su fecha), una barra `(page + 1) / total` con texto accesible «Página N de M» (el total se cuenta de las filas `Page` del Capítulo) y enlaza al lector de ese Capítulo, que restaura la Página guardada (#39).
+  - **Continúa leyendo**: 10 Series con `Progress` del Usuario de la sesión, orden `Progress.updatedAt` descendente. Solo aparece con sesión y con al menos un Progreso. Cada tarjeta muestra «Capítulo N» del Capítulo del Progreso (no el último publicado ni su fecha), el estado de la Serie, una barra `(page + 1) / total` con texto accesible «Página N de M» (el total se cuenta de las filas `Page` del Capítulo) y enlaza al lector de ese Capítulo, que restaura la Página guardada (#39).
   - **Últimos capítulos**: 20 Series con `sort=latest`. Visitante anónimo también la ve.
   - **Géneros**: rejilla con todos los géneros de `/api/genres`, enlazando al catálogo filtrado.
 - Sin «Destacados» (no hay herramienta editorial en v1) y sin «Recién añadido» (`Series.createdAt` es la fecha de ingesta y el backfill inicial los iguala).

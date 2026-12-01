@@ -105,7 +105,7 @@ function loadContinue(userId: string) {
     take: CONTINUE_SIZE,
     select: {
       page: true,
-      series: { select: { slug: true, title: true, coverSourceUrl: true } },
+      series: { select: { slug: true, title: true, coverSourceUrl: true, status: true } },
       // ponytail: el total de Páginas se cuenta por petición (un COUNT por
       // tarjeta, 10 como mucho), no se guarda (#38). Guardarlo en Chapter si la
       // home se vuelve lenta.
@@ -467,7 +467,10 @@ function ContinueItem({ progress, eager }: { progress: ContinueRow; eager: boole
       chapter={chapter}
       eager={eager}
     >
-      <span className="sr-only">{chapter}</span>
+      <span className="text-xs text-muted">
+        <span className="sr-only">{chapter}, </span>
+        {STATUS_LABEL[series.status] ?? series.status}
+      </span>
       {total > 0 ? (
         // El avance va en aria-valuetext: al calcular el nombre del enlace desde
         // su contenido, Chrome toma el valor de la barra, no su aria-label

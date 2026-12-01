@@ -581,7 +581,8 @@ test("la tarjeta de «Continúa leyendo» muestra el Capítulo del Progreso y ab
     await expect(tarjeta).toHaveAttribute("href", `/series/${serie.slug}/capitulo/capitulo-2`);
     await expect(tarjeta).toContainText("Capítulo 2");
     await expect(tarjeta).not.toContainText("Capítulo 3");
-    // Sin la fecha del último Capítulo publicado.
+    // El estado de la Serie sí; la fecha del último Capítulo publicado, no.
+    await expect(tarjeta).toContainText("En emisión");
     await expect(tarjeta.locator("time")).toHaveCount(0);
 
     await tarjeta.click();
