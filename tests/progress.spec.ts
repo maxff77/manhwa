@@ -848,6 +848,39 @@ test("las Series al día no ocupan los 10 lugares de «Continúa leyendo»", asy
   await expect(links.last()).toHaveAttribute("data-testid", `continuar-${slugs[0]}`);
 });
 
+test("una Serie marcada no aparece en «Continúa leyendo» ni ocupa uno de los 10 lugares (#44)", async ({ page }) => {
+  const user = await lectoraEnNavegador(page, page.request);
+  const source = await prisma.source.create({ data: { slug: "fake", name: "Fuente falsa" } });
+  const slugs: string[] = [];
+  for (let i = 0; i < 11; i++) {
+    const slug = `serie-${String(i).padStart(2, "0")}`;
+    slugs.push(slug);
+    const serie = await seedSeries({ slug, title: `Serie ${i}`, titleNormalized: `serie ${i}` });
+    const chapter = await prisma.chapter.create({
+      data: { seriesId: serie.id, sourceId: source.id, externalId: `${slug}-cap-1`, number: 1 },
+    });
+    expect(
+      (await page.request.put(`/api/series/${slug}/progress`, {
+        data: { chapterId: chapter.id, page: 0 },
+      })).status(),
+    ).toBe(204);
+  }
+  // La más reciente se retiró: su tarjeta desaparece y entra la más antigua.
+  await prisma.series.update({ where: { slug: slugs[10] }, data: { deletedAt: new Date() } });
+
+  await page.goto("/");
+  const links = page.locator("a[data-testid^='continuar-']");
+  await expect(links).toHaveCount(10);
+  await expect(page.getByTestId(`continuar-${slugs[10]}`)).toHaveCount(0);
+  await expect(links.first()).toHaveAttribute("data-testid", `continuar-${slugs[9]}`);
+  await expect(links.last()).toHaveAttribute("data-testid", `continuar-${slugs[0]}`);
+
+  // El Progreso sigue en la base: si la Serie vuelve, la tarjeta reaparece.
+  expect(
+    await prisma.progress.count({ where: { userId: user.id, series: { slug: slugs[10] } } }),
+  ).toBe(1);
+});
+
 test("marcar a mano otros Capítulos no crea ni mueve tarjetas de «Continúa leyendo»", async ({ page }) => {
   const user = await lectoraEnNavegador(page, page.request);
   const { serie, chapters } = await serieConCapitulos();

@@ -61,6 +61,12 @@
       "subject": "drive-a-visitor-signs-in-with-discord-fr"
     },
     {
+      "id": "flow:drive-a-withdrawn-serie-is-not-offered-by-the-catalog",
+      "statement": "A withdrawn Serie is not offered by the Catalog search.",
+      "status": "proposed",
+      "subject": "drive-a-withdrawn-serie-is-not-offered-b"
+    },
+    {
       "id": "flow:drive-el-bot-n-de-tema-cambia-la-app-al-modo-claro-del",
       "statement": "El botón de tema cambia la app al modo claro del theme monocromo.",
       "status": "proposed",
@@ -107,6 +113,12 @@
       "statement": "Opening a Chapter on the development server shows its Pages in the vert…",
       "status": "proposed",
       "subject": "drive-opening-a-chapter-on-the-developme"
+    },
+    {
+      "id": "flow:drive-the-biblioteca-card-built-with-the-shared-coverc",
+      "statement": "The Biblioteca card built with the shared CoverCard opens that Serie pa…",
+      "status": "proposed",
+      "subject": "drive-the-biblioteca-card-built-with-the"
     },
     {
       "id": "flow:drive-the-reader-offers-a-chapter-list-opening-it-show",
@@ -271,6 +283,12 @@
       "subject": "unsorted"
     },
     {
+      "id": "inline:a-serie-marked-as-withdrawn-does-not-appear-in-t-0dbd5a50",
+      "statement": "A Serie marked as withdrawn does not appear in the Catalog.",
+      "status": "proved",
+      "subject": "unsorted"
+    },
+    {
       "id": "inline:a-signed-in-reader-who-leaves-a-chapter-and-open-08878647",
       "statement": "A signed-in reader who leaves a Chapter and opens it again lands on the…",
       "status": "proposed",
@@ -279,6 +297,18 @@
     {
       "id": "inline:a-verified-usuario-signs-in-with-email-and-passw-9cdf6007",
       "statement": "A verified Usuario signs in with email and password on the login page.…",
+      "status": "proved",
+      "subject": "unsorted"
+    },
+    {
+      "id": "inline:a-withdrawn-serie-does-not-appear-in-contin-a-le-c42370e6",
+      "statement": "A withdrawn Serie does not appear in Continúa leyendo while a visible o…",
+      "status": "proved",
+      "subject": "unsorted"
+    },
+    {
+      "id": "inline:a-withdrawn-serie-is-not-offered-by-the-catalog-cfd165a7",
+      "statement": "A withdrawn Serie is not offered by the Catalog search.",
       "status": "proved",
       "subject": "unsorted"
     },

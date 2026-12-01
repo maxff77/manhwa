@@ -26,9 +26,10 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
   const { slug } = await params;
   const serie = await prisma.series.findUnique({
     where: { slug },
-    select: { title: true, synopsis: true, coverSourceUrl: true },
+    select: { title: true, synopsis: true, coverSourceUrl: true, deletedAt: true },
   });
-  if (!serie) return {};
+  // #44: una Serie retirada no ofrece ni vista previa al compartir.
+  if (!serie || serie.deletedAt) return {};
   // La portada viaja en la vista previa al compartir el enlace.
   return {
     title: serie.title,
@@ -44,8 +45,12 @@ export default async function SeriesPage({
   const { slug } = await params;
   const oldestFirst = (await searchParams).orden === "antiguos";
 
-  const existe = await prisma.series.findUnique({ where: { slug }, select: { id: true } });
-  if (!existe) notFound();
+  const existe = await prisma.series.findUnique({
+    where: { slug },
+    select: { id: true, deletedAt: true },
+  });
+  // #44: la Serie retirada responde 404 y no se sincroniza con la Fuente.
+  if (!existe || existe.deletedAt) notFound();
 
   // Sincronizar antes de renderizar (v1.md). Un fallo del adapter conserva lo
   // persistido: syncSeries registra y lanza sin tocar nada; aquí se sirve lo

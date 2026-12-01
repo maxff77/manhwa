@@ -68,12 +68,14 @@ type Shelves = {
  * carril repetía casi entero el de «Últimos capítulos».
  */
 async function loadShelves(genres: string[]): Promise<Shelves> {
-  const latest = await loadSeries(Prisma.empty, LATEST_SIZE);
+  // #44: las Series retiradas no se ofrecen en ninguna vista pública.
+  const visible = Prisma.sql`s."deletedAt" IS NULL`;
+  const latest = await loadSeries(Prisma.sql`WHERE ${visible}`, LATEST_SIZE);
   const shown = latest.map((serie) => serie.slug);
   const rails: Shelves["rails"] = [];
   for (const genre of genres.slice(0, RAIL_GENRES)) {
     const items = await loadSeries(
-      Prisma.sql`WHERE ${genre} = ANY(s."genres") AND s."slug" <> ALL(${shown}::text[])`,
+      Prisma.sql`WHERE ${visible} AND ${genre} = ANY(s."genres") AND s."slug" <> ALL(${shown}::text[])`,
       RAIL_SIZE,
     );
     shown.push(...items.map((serie) => serie.slug));
@@ -138,7 +140,8 @@ function loadContinue(userId: string): Promise<ContinueRow[]> {
       ORDER BY ch."number" ASC, ch."id" ASC
       LIMIT 1
     ) nxt ON r."chapterId" IS NOT NULL
-    WHERE p."userId" = ${userId} AND (r."chapterId" IS NULL OR nxt."id" IS NOT NULL)
+    WHERE p."userId" = ${userId} AND s."deletedAt" IS NULL
+      AND (r."chapterId" IS NULL OR nxt."id" IS NOT NULL)
     ORDER BY p."updatedAt" DESC
     LIMIT ${CONTINUE_SIZE}
   `;
@@ -147,9 +150,11 @@ function loadContinue(userId: string): Promise<ContinueRow[]> {
 /** Huella barata del estado del Catálogo; también da el total de Series. */
 async function catalogStats() {
   const [row] = await prisma.$queryRaw<Array<{ series: bigint; chapters: bigint; newest: Date | null }>>`
-    SELECT (SELECT count(*) FROM "series") AS series,
-           (SELECT count(*) FROM "chapters") AS chapters,
-           (SELECT MAX("publishedAt") FROM "chapters") AS newest
+    SELECT (SELECT count(*) FROM "series" WHERE "deletedAt" IS NULL) AS series,
+           (SELECT count(*) FROM "chapters" ch JOIN "series" s ON s."id" = ch."seriesId"
+             WHERE s."deletedAt" IS NULL) AS chapters,
+           (SELECT MAX(ch."publishedAt") FROM "chapters" ch JOIN "series" s ON s."id" = ch."seriesId"
+             WHERE s."deletedAt" IS NULL) AS newest
   `;
   return {
     total: Number(row.series),
@@ -163,6 +168,7 @@ async function catalogStats() {
 async function loadGenres(): Promise<string[]> {
   const rows = await prisma.$queryRaw<Array<{ genre: string }>>`
     SELECT g AS genre FROM "series", unnest("genres") AS g
+    WHERE "deletedAt" IS NULL
     GROUP BY g ORDER BY count(*) DESC, g ASC
   `;
   return rows.map((row) => row.genre);
@@ -204,7 +210,8 @@ export default async function HomePage({
   } else if (filtering) {
     // Mismas reglas que GET /api/series (search.md + catalog.md): todos los
     // términos como substring, OR dentro del filtro y AND entre filtros.
-    const conditions: Prisma.Sql[] = [];
+    // #44: las Series retiradas no se ofrecen en ninguna vista pública.
+    const conditions: Prisma.Sql[] = [Prisma.sql`s."deletedAt" IS NULL`];
     for (const term of terms) {
       const pattern = `%${term.replace(/[\\%_]/g, (ch) => `\\${ch}`)}%`;
       conditions.push(

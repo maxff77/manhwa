@@ -1,0 +1,81 @@
+{
+  "version": 2,
+  "name": "drive-a-withdrawn-serie-is-not-offered-by-the-catalog",
+  "projectId": "manhwa-927de0d9",
+  "createdAt": 1796157121004,
+  "steps": [
+    {
+      "tool": "reticle_act",
+      "anchor": {
+        "kind": "role",
+        "role": "searchbox",
+        "name": "Buscar Series",
+        "within": [
+          "group"
+        ]
+      },
+      "args": {
+        "value": "retirada"
+      },
+      "action": "fill",
+      "source": {
+        "file": "src/components/catalog-search.tsx",
+        "line": 37
+      },
+      "page": "/"
+    },
+    {
+      "tool": "reticle_act",
+      "anchor": {
+        "kind": "role",
+        "role": "searchbox",
+        "name": "Buscar Series",
+        "within": [
+          "group"
+        ]
+      },
+      "args": {
+        "text": "Enter"
+      },
+      "action": "press",
+      "source": {
+        "file": "src/components/catalog-search.tsx",
+        "line": 37
+      },
+      "expect": {
+        "kind": "allOf",
+        "predicates": [
+          {
+            "kind": "route",
+            "pathname": "/"
+          },
+          {
+            "kind": "text",
+            "contains": "Ninguna Serie coincide"
+          }
+        ]
+      },
+      "timeoutMs": 30000,
+      "page": "/",
+      "endPage": "/?q=retirada"
+    }
+  ],
+  "startPath": "/",
+  "intent": "A withdrawn Serie is not offered by the Catalog search.",
+  "requires": [
+    {
+      "kind": "route",
+      "pathname": "/"
+    }
+  ],
+  "ensures": [
+    {
+      "kind": "route",
+      "pathname": "/?q=retirada"
+    }
+  ],
+  "author": {
+    "agent": "claude-code"
+  },
+  "intentId": "flow:drive-a-withdrawn-serie-is-not-offered-by-the-catalog"
+}

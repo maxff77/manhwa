@@ -35,6 +35,23 @@ async function serieConCapitulos() {
   return serie;
 }
 
+test("una Serie marcada responde 404 en su página (#44)", async ({ page, request }) => {
+  await serieConCapitulos();
+  await prisma.series.update({
+    where: { slug: "academia-de-la-ascension" },
+    data: { deletedAt: new Date() },
+  });
+
+  const response = await request.get("/series/academia-de-la-ascension");
+  expect(response.status()).toBe(404);
+
+  const nav = await page.goto("/series/academia-de-la-ascension");
+  expect(nav?.status()).toBe(404);
+  await expect(
+    page.getByRole("heading", { level: 1, name: "Academia de la Ascensión" }),
+  ).toHaveCount(0);
+});
+
 test("la página de Serie muestra sus campos y el calendario de Capítulos", async ({ page, request }) => {
   await serieConCapitulos();
 

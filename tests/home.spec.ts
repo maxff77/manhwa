@@ -141,6 +141,28 @@ test("el filtro de estado combina con la búsqueda y cambiar un criterio descart
   await expect(page).not.toHaveURL(/cursor=/);
 });
 
+test("una Serie marcada desaparece del Catálogo y de la Búsqueda en la home (#44)", async ({ page }) => {
+  await seedSeries();
+  await seedSeries({
+    slug: "retirada",
+    title: "Academia Retirada",
+    titleNormalized: "academia retirada",
+    deletedAt: new Date(),
+  });
+
+  // Vista sin criterios: solo la visible, y el recuento no cuenta la retirada.
+  await page.goto("/");
+  await expect(page.getByTestId("serie-academia-de-la-ascension")).toBeVisible();
+  await expect(page.getByTestId("serie-retirada")).toHaveCount(0);
+  await expect(page.getByText("1 Serie", { exact: true })).toBeVisible();
+
+  // Búsqueda por título: la retirada tampoco aparece ni suma al total.
+  await page.goto("/?q=academia");
+  await expect(page.getByRole("status")).toContainText("1 Serie");
+  await expect(page.getByTestId("serie-academia-de-la-ascension")).toBeVisible();
+  await expect(page.getByTestId("serie-retirada")).toHaveCount(0);
+});
+
 test("el tema sigue al sistema y aplica los tokens de HeroUI", async ({ page }) => {
   await page.emulateMedia({ colorScheme: "light" });
   await page.goto("/");

@@ -1,0 +1,18 @@
+{
+  "intents": {
+    "flow:drive-a-withdrawn-serie-is-not-offered-by-the-catalog": {
+      "declaredAt": 1796157121690,
+      "id": "flow:drive-a-withdrawn-serie-is-not-offered-by-the-catalog",
+      "state": "declared",
+      "statement": "A withdrawn Serie is not offered by the Catalog search.",
+      "status": "proposed",
+      "subject": "drive-a-withdrawn-serie-is-not-offered-b",
+      "surface": {
+        "flow": "drive-a-withdrawn-serie-is-not-offered-by-the-catalog"
+      },
+      "updatedAt": 1796157121693
+    }
+  },
+  "subject": "drive-a-withdrawn-serie-is-not-offered-b",
+  "version": 1
+}

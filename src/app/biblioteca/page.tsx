@@ -32,7 +32,7 @@ function loadFollows(userId: string): Promise<FollowRow[]> {
     JOIN "series" s ON s."id" = f."seriesId"
     LEFT JOIN "progress" p ON p."userId" = f."userId" AND p."seriesId" = f."seriesId"
     LEFT JOIN "chapters" ch ON ch."id" = p."chapterId"
-    WHERE f."userId" = ${userId}
+    WHERE f."userId" = ${userId} AND s."deletedAt" IS NULL
     ORDER BY f."createdAt" DESC
   `;
 }

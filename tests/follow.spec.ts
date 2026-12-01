@@ -254,3 +254,36 @@ test("la Biblioteca lista los Seguimientos con su Progreso y enlaza a cada Serie
   await expect(sinProgreso).toHaveAttribute("href", `/series/${otra.slug}`);
   await expect(sinProgreso).not.toContainText("Capítulo");
 });
+
+test("una Serie marcada no se lista en Seguimientos y su Progreso sigue en la base (#44)", async ({ page }) => {
+  const user = await seguidoraEnNavegador(page, page.request);
+  const { serie } = await serieConVinculo();
+  const source = await prisma.source.findUniqueOrThrow({ where: { slug: "fake" } });
+  const chapter = await prisma.chapter.create({
+    data: { seriesId: serie.id, sourceId: source.id, externalId: "capitulo-7", number: 7 },
+  });
+  const otra = await seedSeries({ slug: "otra-serie", title: "Otra Serie", titleNormalized: "otra serie" });
+  await prisma.follow.createMany({
+    data: [
+      { userId: user.id, seriesId: serie.id },
+      { userId: user.id, seriesId: otra.id },
+    ],
+  });
+  await prisma.progress.create({
+    data: { userId: user.id, seriesId: serie.id, chapterId: chapter.id, page: 4 },
+  });
+  // La fusión de duplicados la retiró: el Seguimiento y el Progreso quedan.
+  await prisma.series.update({ where: { id: serie.id }, data: { deletedAt: new Date() } });
+
+  await page.goto("/biblioteca");
+  await expect(page.getByTestId(`biblioteca-${serie.slug}`)).toHaveCount(0);
+  await expect(page.getByTestId(`biblioteca-${otra.slug}`)).toBeVisible();
+
+  // Nada se destruyó: si la Serie vuelve, todo reaparece.
+  expect(await prisma.follow.count({ where: { userId: user.id, seriesId: serie.id } })).toBe(1);
+  expect(
+    await prisma.progress.findUniqueOrThrow({
+      where: { userId_seriesId: { userId: user.id, seriesId: serie.id } },
+    }),
+  ).toMatchObject({ chapterId: chapter.id, page: 4 });
+});

@@ -89,6 +89,9 @@ model Series {
   year                    Int?
   createdAt               DateTime     @default(now())
   updatedAt               DateTime     @updatedAt
+  /// Serie retirada del Catálogo (#44). Conserva Capítulos, Progreso y
+  /// pertenencia a Colecciones; ninguna vista pública la ofrece.
+  deletedAt               DateTime?
 
   sources     SeriesSource[]
   chapters    Chapter[]

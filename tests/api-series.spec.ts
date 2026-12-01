@@ -302,6 +302,25 @@ test("GET /api/series ignora los términos sobrantes a partir del octavo", async
   expect(await response.json()).toEqual({ items: [], nextCursor: null });
 });
 
+test("una Serie marcada no aparece en el Catálogo ni en la Búsqueda, en ningún modo (#44)", async ({ request }) => {
+  await seedSeries();
+  await seedSeries({
+    slug: "retirada",
+    title: "Academia Retirada",
+    titleNormalized: "academia retirada",
+    deletedAt: new Date(),
+  });
+
+  for (const query of ["", "sort=latest", "q=academia", "genre=Acci%C3%B3n", "status=ongoing"]) {
+    const response = await request.get(`/api/series?${query}`);
+    expect(response.status(), query).toBe(200);
+    const body = await response.json();
+    expect(body.items.map((s: { slug: string }) => s.slug), query).toEqual([
+      "academia-de-la-ascension",
+    ]);
+  }
+});
+
 test("GET /api/series acepta los mismos filtros repetidos en otro orden o duplicados", async ({ request }) => {
   await seedSeries();
   await seedSeries({ slug: "beta", title: "Beta", titleNormalized: "beta" });

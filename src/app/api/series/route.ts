@@ -74,7 +74,8 @@ export async function GET(request: Request) {
   if (terms.length > 0) {
     const query = normalizeTitle(params.get("q") ?? "");
     const escape = (term: string) => term.replace(/[\\%_]/g, (ch) => `\\${ch}`);
-    const where: string[] = [];
+    // #44: las Series retiradas no se ofrecen en ninguna vista pública.
+    const where: string[] = ['s."deletedAt" IS NULL'];
     const values: unknown[] = [];
     for (const term of terms.slice(0, 8)) {
       values.push(`%${escape(term)}%`);
@@ -151,7 +152,8 @@ export async function GET(request: Request) {
   // ponytail: MAX(publishedAt) por Serie vía SQL crudo; Prisma no ordena por agregado.
   // El cursor sigue siendo offset + huella: la deriva con Capítulos nuevos está aceptada en v1.
   if (sort === "latest") {
-    const where: string[] = [];
+    // #44: las Series retiradas no se ofrecen en ninguna vista pública.
+    const where: string[] = ['s."deletedAt" IS NULL'];
     const values: unknown[] = [];
     if (genres.length > 0) {
       values.push(genres);
@@ -217,6 +219,8 @@ export async function GET(request: Request) {
 
   const series = await prisma.series.findMany({
     where: {
+      // #44: las Series retiradas no se ofrecen en ninguna vista pública.
+      deletedAt: null,
       ...(genres.length > 0 ? { genres: { hasSome: genres } } : {}),
       ...(statuses.length > 0
         ? { status: { in: statuses as Array<"ONGOING" | "COMPLETED" | "HIATUS" | "CANCELLED"> } }

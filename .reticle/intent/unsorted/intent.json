@@ -36,6 +36,30 @@
       },
       "updatedAt": 1795873533551
     },
+    "inline:a-serie-marked-as-withdrawn-does-not-appear-in-t-0dbd5a50": {
+      "binding": {
+        "kind": "not",
+        "predicate": {
+          "kind": "element",
+          "query": {
+            "testid": "serie-retirada-44"
+          }
+        }
+      },
+      "declaredAt": 1796155209380,
+      "id": "inline:a-serie-marked-as-withdrawn-does-not-appear-in-t-0dbd5a50",
+      "provenBy": {
+        "at": 1796155209441,
+        "grade": "presence",
+        "runId": "drive-6c8382a4ed3c0e68",
+        "verdictId": "reticle_assert:1796155209441"
+      },
+      "state": "proved",
+      "statement": "A Serie marked as withdrawn does not appear in the Catalog.",
+      "status": "proved",
+      "subject": "unsorted",
+      "updatedAt": 1796155209448
+    },
     "inline:a-signed-in-reader-who-leaves-a-chapter-and-open-08878647": {
       "binding": {
         "contains": "Capítulo 1 · 11/22",
@@ -76,6 +100,74 @@
       "status": "proved",
       "subject": "unsorted",
       "updatedAt": 1795878086998
+    },
+    "inline:a-withdrawn-serie-does-not-appear-in-contin-a-le-c42370e6": {
+      "binding": {
+        "kind": "allOf",
+        "predicates": [
+          {
+            "kind": "element",
+            "query": {
+              "testid": "continuar-visible-44"
+            }
+          },
+          {
+            "kind": "not",
+            "predicate": {
+              "kind": "element",
+              "query": {
+                "testid": "continuar-retirada-44"
+              }
+            }
+          }
+        ]
+      },
+      "declaredAt": 1796157040441,
+      "id": "inline:a-withdrawn-serie-does-not-appear-in-contin-a-le-c42370e6",
+      "provenBy": {
+        "at": 1796157040492,
+        "grade": "presence",
+        "runId": "drive-11edc13034b664d9",
+        "verdictId": "reticle_assert:1796157040492"
+      },
+      "state": "proved",
+      "statement": "A withdrawn Serie does not appear in Continúa leyendo while a visible one does.",
+      "status": "proved",
+      "subject": "unsorted",
+      "updatedAt": 1796157040499
+    },
+    "inline:a-withdrawn-serie-is-not-offered-by-the-catalog-cfd165a7": {
+      "binding": {
+        "kind": "allOf",
+        "predicates": [
+          {
+            "kind": "route",
+            "pathname": "/"
+          },
+          {
+            "contains": "Ninguna Serie coincide",
+            "kind": "text"
+          }
+        ]
+      },
+      "declaredAt": 1796157058396,
+      "id": "inline:a-withdrawn-serie-is-not-offered-by-the-catalog-cfd165a7",
+      "provenBy": {
+        "at": 1796157077756,
+        "grade": "presence",
+        "runId": "drive-11edc13034b664d9",
+        "verdictId": "reticle_act_and_wait:1796157077756"
+      },
+      "state": "proved",
+      "statement": "A withdrawn Serie is not offered by the Catalog search.",
+      "status": "proved",
+      "subject": "unsorted",
+      "surface": {
+        "files": [
+          "src/components/catalog-search.tsx"
+        ]
+      },
+      "updatedAt": 1796157077768
     },
     "inline:el-bot-n-de-tema-cambia-la-app-al-modo-claro-del-0f10eb37": {
       "binding": {

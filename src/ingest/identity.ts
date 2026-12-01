@@ -21,9 +21,9 @@ function stableExternalId(externalId: string): string {
  * duplicados que el sufijo produjo.
  *
  * Conserva la Serie más reciente (`updatedAt`), que es la que la última pasada
- * refrescó. Una Serie con datos de Usuario (Seguimiento, Progreso, Colección o
- * Comentario) NO se borra: la cascada se llevaría esos datos, así que se omite
- * con log para revisión humana. Reejecutar no cambia nada.
+ * refrescó. Las demás se marcan con `deletedAt` (#44): borrado lógico, no físico.
+ * Sus Capítulos, Páginas, Seguimientos, Progreso y marcas de Leído sobreviven;
+ * ninguna vista pública las ofrece. Reejecutar no cambia nada.
  */
 export async function migrateSeriesIdentity(
   deps: IdentityMigrationDeps,
@@ -40,12 +40,7 @@ export async function migrateSeriesIdentity(
       seriesId: true,
       sourceId: true,
       series: {
-        select: {
-          updatedAt: true,
-          _count: {
-            select: { follows: true, progress: true, collections: true, comments: true },
-          },
-        },
+        select: { updatedAt: true, deletedAt: true },
       },
     },
     orderBy: { externalId: "asc" },
@@ -70,33 +65,23 @@ export async function migrateSeriesIdentity(
     const keep = ordered[0];
 
     for (const stale of ordered.slice(1)) {
-      const userData =
-        stale.series._count.follows +
-        stale.series._count.progress +
-        stale.series._count.collections +
-        stale.series._count.comments;
-
-      if (userData > 0) {
-        skipped++;
-        log({
-          event: "merge-skipped",
-          externalId: stale.externalId,
-          seriesId: stale.seriesId,
-          reason: "user-data",
-          ...stale.series._count,
+      // #44: marcar en vez de borrar. La fila, sus Capítulos y los datos del
+      // Usuario quedan; solo el vínculo se libera para que la conservada tome
+      // la identidad estable.
+      if (stale.series.deletedAt === null) {
+        await db.series.update({
+          where: { id: stale.seriesId },
+          data: { deletedAt: new Date() },
         });
-        continue;
+        merged++;
+        log({
+          event: "series-merged",
+          externalId: stale.externalId,
+          keptSeriesId: keep.seriesId,
+          removedSeriesId: stale.seriesId,
+        });
       }
-
-      // Borrar la Serie arrastra sus Capítulos y su vínculo (onDelete: Cascade).
-      await db.series.delete({ where: { id: stale.seriesId } });
-      merged++;
-      log({
-        event: "series-merged",
-        externalId: stale.externalId,
-        keptSeriesId: keep.seriesId,
-        removedSeriesId: stale.seriesId,
-      });
+      await db.seriesSource.delete({ where: { id: stale.id } });
     }
 
     // El vínculo conservado pasa a la identidad estable. Si otro vínculo ya la

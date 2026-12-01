@@ -83,11 +83,15 @@ test("dos vínculos de la misma Serie se fusionan conservando el más reciente",
   const result = await migrateSeriesIdentity({ db: prisma, log: (e) => events.push(e) });
 
   expect(result.merged).toBe(1);
-  expect(await prisma.series.count()).toBe(1);
+  // #44: la duplicada se marca, no se borra; su fila y sus Capítulos sobreviven.
+  expect(await prisma.series.count()).toBe(2);
   expect(await prisma.seriesSource.count()).toBe(1);
-  // Se conserva la Serie más reciente, con sus Capítulos intactos.
-  expect(await prisma.series.findUniqueOrThrow({ where: { id: nueva } })).toBeTruthy();
-  expect(await prisma.series.findUnique({ where: { id: vieja } })).toBeNull();
+  const retirada = await prisma.series.findUniqueOrThrow({ where: { id: vieja } });
+  expect(retirada.deletedAt).not.toBeNull();
+  expect(await prisma.chapter.count({ where: { seriesId: vieja } })).toBe(2);
+  // Se conserva la Serie más reciente, visible y con sus Capítulos intactos.
+  const conservada = await prisma.series.findUniqueOrThrow({ where: { id: nueva } });
+  expect(conservada.deletedAt).toBeNull();
   expect(await prisma.chapter.count({ where: { seriesId: nueva } })).toBe(3);
   const vinculo = await prisma.seriesSource.findFirstOrThrow();
   expect(vinculo.externalId).toBe("comic-academia-de-la-ascension");
@@ -113,7 +117,7 @@ test("reejecutar la migración no cambia nada", async () => {
   expect(await prisma.chapter.count()).toBe(1);
 });
 
-test("una Serie con Seguimiento no se borra: se registra y se deja intacta", async () => {
+test("una Serie con Seguimiento se marca en vez de borrarse: el hueco sobrevive", async () => {
   const source = await prisma.source.create({ data: { slug: "olympus", name: "Olympus" } });
   const vieja = await seedVinculo(
     source.id,
@@ -137,25 +141,28 @@ test("una Serie con Seguimiento no se borra: se registra y se deja intacta", asy
   const events: Array<Record<string, unknown>> = [];
   const result = await migrateSeriesIdentity({ db: prisma, log: (e) => events.push(e) });
 
-  // Borrarla arrastraría el Seguimiento en cascada: se omite con log.
-  expect(result.skipped).toBe(1);
+  // #44: antes se omitía por miedo a la cascada; ahora se marca y el Seguimiento sigue.
+  expect(result.merged).toBe(1);
+  expect(result.skipped).toBe(0);
+  const retirada = await prisma.series.findUniqueOrThrow({ where: { id: vieja } });
+  expect(retirada.deletedAt).not.toBeNull();
   expect(await prisma.follow.count()).toBe(1);
-  expect(await prisma.series.count()).toBe(2);
-  expect(events).toContainEqual(expect.objectContaining({ event: "merge-skipped" }));
+  expect(await prisma.chapter.count({ where: { seriesId: vieja } })).toBe(1);
+  expect(events).toContainEqual(expect.objectContaining({ event: "series-merged" }));
 });
 
-test("si la identidad estable ya la ocupa una Serie protegida, el vínculo conservado no se renombra", async () => {
+test("la identidad estable la toma la más reciente aunque la vieja tenga Seguimiento", async () => {
   const source = await prisma.source.create({ data: { slug: "olympus", name: "Olympus" } });
-  // La que YA tiene la identidad estable es más vieja y tiene datos de Usuario:
-  // no se puede borrar, así que la identidad sigue ocupada por ella.
-  const protegida = await seedVinculo(
+  // La que YA tiene la identidad estable es más vieja y tiene datos de Usuario.
+  // #44: marcarla libera el vínculo sin destruir el Seguimiento.
+  const vieja = await seedVinculo(
     source.id,
     "comic-academia-de-la-ascension",
     "academia-de-la-ascension",
     new Date("2026-11-20T00:00:00.000Z"),
     [1],
   );
-  const sufijada = await seedVinculo(
+  const nueva = await seedVinculo(
     source.id,
     "comic-academia-de-la-ascension-20261124-080148151",
     "academia-de-la-ascension-2",
@@ -165,22 +172,18 @@ test("si la identidad estable ya la ocupa una Serie protegida, el vínculo conse
   const user = await prisma.user.create({
     data: { id: "user-1", name: "Lectora", email: "lectora@example.com" },
   });
-  await prisma.follow.create({ data: { userId: user.id, seriesId: protegida } });
+  await prisma.follow.create({ data: { userId: user.id, seriesId: vieja } });
 
   const events: Array<Record<string, unknown>> = [];
   const result = await migrateSeriesIdentity({ db: prisma, log: (e) => events.push(e) });
 
-  // Dos omisiones: no borrar la protegida y no renombrar sobre una identidad ocupada.
-  expect(result).toEqual({ renamed: 0, merged: 0, skipped: 2 });
+  expect(result).toEqual({ renamed: 1, merged: 1, skipped: 0 });
   expect(await prisma.series.count()).toBe(2);
   expect(await prisma.follow.count()).toBe(1);
-  expect(
-    (await prisma.seriesSource.findFirstOrThrow({ where: { seriesId: protegida } })).externalId,
-  ).toBe("comic-academia-de-la-ascension");
-  expect(
-    (await prisma.seriesSource.findFirstOrThrow({ where: { seriesId: sufijada } })).externalId,
-  ).toBe("comic-academia-de-la-ascension-20261124-080148151");
-  expect(events).toContainEqual(
-    expect.objectContaining({ event: "rename-skipped", reason: "identity-taken" }),
-  );
+  expect((await prisma.series.findUniqueOrThrow({ where: { id: vieja } })).deletedAt).not.toBeNull();
+  expect(await prisma.seriesSource.count()).toBe(1);
+  const vinculo = await prisma.seriesSource.findFirstOrThrow();
+  expect(vinculo.externalId).toBe("comic-academia-de-la-ascension");
+  expect(vinculo.seriesId).toBe(nueva);
+  expect(events).toContainEqual(expect.objectContaining({ event: "series-merged" }));
 });
