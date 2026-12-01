@@ -6,6 +6,7 @@ import { notFound } from "next/navigation";
 import { Fragment } from "react";
 
 import { ChapterMenu } from "@/components/chapter-menu";
+import { FollowButton } from "@/components/follow-button";
 import { SiteHeader } from "@/components/site-header";
 import { Synopsis } from "@/components/synopsis";
 import { syncSeries } from "@/ingest/catalog";
@@ -67,16 +68,20 @@ export default async function SeriesPage({
   const chapters = serie.chapters;
   // Leídos del Usuario (#41). Sin sesión la lista se ve como siempre: sin señal ni menú.
   const session = await getSession();
-  const readIds = session
-    ? new Set(
-        (
-          await prisma.chapterRead.findMany({
-            where: { userId: session.user.id, chapter: { seriesId: serie.id } },
-            select: { chapterId: true },
-          })
-        ).map((row) => row.chapterId),
-      )
-    : null;
+  // Seguimiento del Usuario (#30): el estado del botón se resuelve aquí, no en el cliente.
+  const [readRows, follow] = session
+    ? await Promise.all([
+        prisma.chapterRead.findMany({
+          where: { userId: session.user.id, chapter: { seriesId: serie.id } },
+          select: { chapterId: true },
+        }),
+        prisma.follow.findUnique({
+          where: { userId_seriesId: { userId: session.user.id, seriesId: serie.id } },
+          select: { alerts: true },
+        }),
+      ])
+    : [[], null];
+  const readIds = session ? new Set(readRows.map((row) => row.chapterId)) : null;
   // Anteriores aún no Leídos de cada Capítulo: `chapters` va por número ascendente.
   const unreadBefore = new Map<string, number>();
   let unread = 0;
@@ -166,8 +171,20 @@ export default async function SeriesPage({
               </p>
             </div>
 
-            {first && last ? (
-              <div className="col-span-2 grid grid-cols-2 gap-2 lg:col-span-1 lg:col-start-2 lg:flex lg:gap-3">
+            <div className="col-span-2 grid grid-cols-2 gap-2 lg:col-span-1 lg:col-start-2 lg:flex lg:gap-3">
+              {session ? (
+                <FollowButton slug={serie.slug} following={Boolean(follow)} alerts={follow?.alerts ?? true} />
+              ) : (
+                <NextLink
+                  data-testid="seguir-serie"
+                  href={`/entrar?next=/series/${serie.slug}`}
+                  className={buttonVariants({ variant: "secondary", size: "lg", fullWidth: true, className: "lg:w-auto lg:px-6" })}
+                >
+                  Seguir
+                </NextLink>
+              )}
+              {first && last ? (
+                <>
                 <NextLink
                   href={chapterHref(first.externalId)}
                   className={buttonVariants({
@@ -197,8 +214,9 @@ export default async function SeriesPage({
                     </span>
                   </NextLink>
                 ) : null}
-              </div>
-            ) : null}
+                </>
+              ) : null}
+            </div>
 
             {serie.genres.length > 0 ? (
               <ul

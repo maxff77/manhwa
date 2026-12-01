@@ -61,6 +61,13 @@ export async function SiteHeader({
             </NextLink>
           )}
           <div className="flex items-center gap-1">
+            {/* La Biblioteca es un destino real desde #30: la barra ya puede nombrarla. */}
+            <NextLink
+              href="/biblioteca"
+              className={buttonVariants({ variant: "ghost", size: "lg", className: "px-3" })}
+            >
+              Biblioteca
+            </NextLink>
             {session ? (
               <NextLink
                 href="/ajustes"
