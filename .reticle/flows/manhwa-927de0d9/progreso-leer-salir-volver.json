@@ -57,32 +57,10 @@
       "tool": "reticle_act",
       "anchor": {
         "kind": "testid",
-        "value": "pagina-0",
+        "value": "pagina-20",
         "source": {
           "file": "src/components/reader.tsx",
-          "line": 407,
-          "column": 12
-        }
-      },
-      "args": {
-        "value": 1
-      },
-      "action": "scroll",
-      "timeoutMs": 30000,
-      "page": "/series/el-jugador-que-no-puede-subir-de-nivel-2/capitulo/1",
-      "source": {
-        "file": "src/components/reader.tsx",
-        "line": 434
-      }
-    },
-    {
-      "tool": "reticle_act",
-      "anchor": {
-        "kind": "testid",
-        "value": "pagina-10",
-        "source": {
-          "file": "src/components/reader.tsx",
-          "line": 407,
+          "line": 446,
           "column": 12
         }
       },
@@ -90,38 +68,34 @@
       "action": "scrollIntoView",
       "expect": {
         "kind": "text",
-        "contains": "Capítulo 1 · 11/22"
+        "contains": "Capítulo 1 · 21/22"
       },
       "timeoutMs": 30000,
       "page": "/series/el-jugador-que-no-puede-subir-de-nivel-2/capitulo/1",
       "source": {
         "file": "src/components/reader.tsx",
-        "line": 434
+        "line": 446
       }
     },
     {
-      "tool": "reticle_act",
+      "tool": "reticle_navigate",
       "anchor": {
         "kind": "testid",
-        "value": "lector-volver-serie",
-        "source": {
-          "file": "src/components/reader.tsx",
-          "line": 353,
-          "column": 8
+        "value": "capitulo-1"
+      },
+      "navigate": "/series/el-jugador-que-no-puede-subir-de-nivel-2",
+      "expect": {
+        "kind": "element",
+        "query": {
+          "by": "testid",
+          "value": "capitulo-1"
         }
       },
-      "args": {},
-      "action": "click",
-      "expect": {
-        "kind": "route",
-        "pathname": "/series/el-jugador-que-no-puede-subir-de-nivel-2"
-      },
-      "timeoutMs": 30000,
-      "page": "/series/el-jugador-que-no-puede-subir-de-nivel-2/capitulo/1",
-      "endPage": "/series/el-jugador-que-no-puede-subir-de-nivel-2",
+      "timeoutMs": 120000,
+      "page": "/series/el-jugador-que-no-puede-subir-de-nivel-2",
       "source": {
-        "file": "src/components/reader.tsx",
-        "line": 380
+        "file": "src/app/series/[slug]/page.tsx",
+        "line": 267
       }
     },
     {
@@ -139,7 +113,7 @@
       "action": "click",
       "expect": {
         "kind": "text",
-        "contains": "Capítulo 1 · 11/22"
+        "contains": "Capítulo 1 · 21/22"
       },
       "timeoutMs": 30000,
       "page": "/series/el-jugador-que-no-puede-subir-de-nivel-2",
@@ -148,10 +122,65 @@
         "file": "src/app/series/[slug]/page.tsx",
         "line": 267
       }
+    },
+    {
+      "tool": "reticle_navigate",
+      "anchor": {
+        "kind": "testid",
+        "value": "continuar-el-jugador-que-no-puede-subir-de-nivel-2"
+      },
+      "navigate": "/",
+      "expect": {
+        "kind": "element",
+        "query": {
+          "by": "testid",
+          "value": "continuar-el-jugador-que-no-puede-subir-de-nivel-2"
+        }
+      },
+      "timeoutMs": 120000,
+      "page": "/",
+      "source": {
+        "file": "src/app/page.tsx",
+        "line": 266
+      }
+    },
+    {
+      "tool": "reticle_act",
+      "anchor": {
+        "kind": "testid",
+        "value": "continuar-el-jugador-que-no-puede-subir-de-nivel-2",
+        "source": {
+          "file": "src/app/page.tsx",
+          "line": 266,
+          "column": 14
+        }
+      },
+      "args": {},
+      "action": "click",
+      "expect": {
+        "kind": "allOf",
+        "predicates": [
+          {
+            "kind": "route",
+            "pathname": "/series/el-jugador-que-no-puede-subir-de-nivel-2/capitulo/1"
+          },
+          {
+            "kind": "text",
+            "contains": "Capítulo 1 · 21/22"
+          }
+        ]
+      },
+      "timeoutMs": 30000,
+      "page": "/",
+      "endPage": "/series/el-jugador-que-no-puede-subir-de-nivel-2/capitulo/1",
+      "source": {
+        "file": "src/app/page.tsx",
+        "line": 266
+      }
     }
   ],
   "startPath": "/series/el-jugador-que-no-puede-subir-de-nivel-2",
-  "intent": "A signed-in reader scrolls to Page 11 of Chapter 1, goes back to the Serie, opens the same Chapter again and lands on Page 11. The server Progress restores the Page.",
+  "intent": "A signed-in reader opens Chapter 1 at Page 21, from the Serie page and from the «Continúa leyendo» card on the home. Both land on the saved Page. The scroll to Page 21 writes the Progress only when the saved Page is lower: on a replay the reader already restores Page 21, so the flow proves the restore, not the write. tests/progress.spec.ts proves the write.",
   "requires": [
     {
       "kind": "route",

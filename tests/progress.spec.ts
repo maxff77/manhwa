@@ -553,11 +553,64 @@ test("la home muestra «Continúa leyendo» con hasta 10 Series ordenadas por up
     await page.goto("/");
     const heading = page.getByRole("heading", { level: 2, name: "Continúa leyendo" });
     await expect(heading).toBeVisible();
-    const links = page.locator("section:has(h2:text-is('Continúa leyendo')) a[data-testid^='serie-']");
+    const links = page.locator("a[data-testid^='continuar-']");
     await expect(links).toHaveCount(10);
     const firstHref = await links.first().getAttribute("href");
-    expect(firstHref).toBe(`/series/${slugs.at(-1)}`);
+    expect(firstHref).toBe(`/series/${slugs.at(-1)}/capitulo/${slugs.at(-1)}-cap-1`);
   } finally {
     await ctx.close();
+  }
+});
+
+test("la tarjeta de «Continúa leyendo» muestra el Capítulo del Progreso y abre el lector en la Página guardada", async ({ page }) => {
+  const images = await startImageFixture();
+  try {
+    await lectoraEnNavegador(page, page.request);
+    const { serie, chapters } = await serieConLector(images);
+    // El Usuario va por la Página 13 del Capítulo 2; el último publicado es el 3.
+    expect(
+      (
+        await page.request.put(`/api/series/${serie.slug}/progress`, {
+          data: { chapterId: chapters[1].id, page: 12 },
+        })
+      ).status(),
+    ).toBe(204);
+
+    await page.goto("/");
+    const tarjeta = page.getByTestId(`continuar-${serie.slug}`);
+    await expect(tarjeta).toHaveAttribute("href", `/series/${serie.slug}/capitulo/capitulo-2`);
+    await expect(tarjeta).toContainText("Capítulo 2");
+    await expect(tarjeta).not.toContainText("Capítulo 3");
+    // Sin la fecha del último Capítulo publicado.
+    await expect(tarjeta.locator("time")).toHaveCount(0);
+
+    await tarjeta.click();
+    await expect(page).toHaveURL(`/series/${serie.slug}/capitulo/capitulo-2`);
+    await expect(page.getByTestId("lector-posicion")).toContainText("13/30");
+  } finally {
+    await images.close();
+  }
+});
+
+test("la tarjeta de «Continúa leyendo» lleva una barra de avance por Páginas, también con un Progreso ya guardado", async ({ page }) => {
+  const images = await startImageFixture();
+  try {
+    const user = await lectoraEnNavegador(page, page.request);
+    const { serie, chapters } = await serieConLector(images);
+    // Progreso guardado antes de #39: la fila no sabe el total de Páginas.
+    await prisma.progress.create({
+      data: { userId: user.id, seriesId: serie.id, chapterId: chapters[1].id, page: 8 },
+    });
+
+    await page.goto("/");
+    const tarjeta = page.getByTestId(`continuar-${serie.slug}`);
+    const barra = tarjeta.getByRole("progressbar");
+    await expect(barra).toHaveAttribute("aria-valuetext", "Página 9 de 30");
+    await expect(barra).toHaveAttribute("aria-valuenow", "9");
+    await expect(barra).toHaveAttribute("aria-valuemax", "30");
+    // El avance forma parte del nombre de la tarjeta: se oye al llegar a ella.
+    await expect(tarjeta).toHaveAccessibleName(/Capítulo 2.*Página 9 de 30/);
+  } finally {
+    await images.close();
   }
 });

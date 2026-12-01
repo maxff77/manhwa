@@ -1,4 +1,4 @@
-import { Card, Chip } from "@heroui/react";
+import { Card, Chip, ProgressBar } from "@heroui/react";
 import { linkVariants } from "@heroui/styles";
 import NextLink from "next/link";
 
@@ -94,27 +94,27 @@ const HOME_TTL_MS = 60_000;
 let shelvesCache: { shelves: Shelves; fingerprint: string; expiresAt: number } | null = null;
 
 /**
- * «Continúa leyendo» (#29): hasta 10 Series con Progreso del Usuario, por
- * `Progress.updatedAt` descendente. Se resuelve por petición (catalog.md),
- * fuera de la caché pública: es dato de una sesión, no del Catálogo.
+ * «Continúa leyendo» (#29, #39): hasta 10 Progresos del Usuario, por
+ * `Progress.updatedAt` descendente, con el Capítulo donde va. Se resuelve por
+ * petición (catalog.md), fuera de la caché pública: es dato de una sesión.
  */
-async function loadContinue(userId: string): Promise<SeriesRow[]> {
-  return prisma.$queryRaw<SeriesRow[]>`
-    SELECT s."slug", s."title", s."coverSourceUrl" AS "coverUrl", s."status"::text AS "status",
-           c."number" AS "latestNumber", c."publishedAt" AS "latestAt"
-    FROM "progress" p
-    JOIN "series" s ON s."id" = p."seriesId"
-    LEFT JOIN LATERAL (
-      SELECT ch."number", ch."publishedAt" FROM "chapters" ch
-      WHERE ch."seriesId" = s."id"
-      ORDER BY ch."publishedAt" DESC NULLS LAST, ch."number" DESC
-      LIMIT 1
-    ) c ON true
-    WHERE p."userId" = ${userId}
-    ORDER BY p."updatedAt" DESC
-    LIMIT ${CONTINUE_SIZE}
-  `;
+function loadContinue(userId: string) {
+  return prisma.progress.findMany({
+    where: { userId },
+    orderBy: { updatedAt: "desc" },
+    take: CONTINUE_SIZE,
+    select: {
+      page: true,
+      series: { select: { slug: true, title: true, coverSourceUrl: true } },
+      // ponytail: el total de Páginas se cuenta por petición (un COUNT por
+      // tarjeta, 10 como mucho), no se guarda (#38). Guardarlo en Chapter si la
+      // home se vuelve lenta.
+      chapter: { select: { externalId: true, number: true, _count: { select: { pages: true } } } },
+    },
+  });
 }
+
+type ContinueRow = Awaited<ReturnType<typeof loadContinue>>[number];
 
 /** Huella barata del estado del Catálogo; también da el total de Series. */
 async function catalogStats() {
@@ -263,9 +263,9 @@ export default async function HomePage({
 
         {continuing.length > 0 ? (
           <Rail title="Continúa leyendo">
-            {continuing.map((serie, index) => (
-              <li key={serie.slug} className="w-40 shrink-0 snap-start sm:w-48 lg:w-56">
-                <SeriesItem serie={serie} now={Date.now()} eager={index < 3} />
+            {continuing.map((progress, index) => (
+              <li key={progress.series.slug} className="w-40 shrink-0 snap-start sm:w-48 lg:w-56">
+                <ContinueItem progress={progress} eager={index < 3} />
               </li>
             ))}
           </Rail>
@@ -418,18 +418,104 @@ function SeriesItem({ serie, now, eager = false }: { serie: SeriesRow; now: numb
   const chapter =
     serie.latestNumber === null ? null : `Capítulo ${chapterNumber.format(serie.latestNumber)}`;
   return (
-    <NextLink
+    <CoverCard
       // El slug es la identidad estable de la Serie: los flujos guardados anclan
       // por él en vez del nombre accesible, que lleva el Capítulo y «hace N días».
-      data-testid={`serie-${serie.slug}`}
+      testId={`serie-${serie.slug}`}
       href={`/series/${serie.slug}`}
+      title={serie.title}
+      coverUrl={serie.coverUrl}
+      chapter={chapter}
+      eager={eager}
+    >
+      <span className="text-xs text-muted">
+        {chapter ? <span className="sr-only">{chapter}, </span> : null}
+        {STATUS_LABEL[serie.status] ?? serie.status}
+        {" · "}
+        {chapter === null ? (
+          "Sin Capítulos"
+        ) : serie.latestAt ? (
+          <time dateTime={serie.latestAt.toISOString()}>{timeAgo(serie.latestAt, now)}</time>
+        ) : (
+          "Sin fecha"
+        )}
+      </span>
+    </CoverCard>
+  );
+}
+
+/**
+ * Tarjeta de «Continúa leyendo» (#39): el Capítulo donde va el Usuario, no el
+ * último publicado ni su fecha, y enlace directo al lector, que restaura la
+ * Página guardada por su cuenta.
+ */
+function ContinueItem({ progress, eager }: { progress: ContinueRow; eager: boolean }) {
+  const { series, page } = progress;
+  const chapter = `Capítulo ${chapterNumber.format(progress.chapter.number)}`;
+  // El lector solo escribe Progreso con el manifiesto cargado, que sincroniza
+  // las Páginas; aun así `PUT /progress` no exige Páginas ni pone tope a
+  // `page`. Sin Páginas no hay barra, y una Página fuera de rango se ve como
+  // la última.
+  const total = progress.chapter._count.pages;
+  const current = Math.min(page + 1, total);
+  return (
+    <CoverCard
+      testId={`continuar-${series.slug}`}
+      href={`/series/${series.slug}/capitulo/${progress.chapter.externalId}`}
+      title={series.title}
+      coverUrl={series.coverSourceUrl}
+      chapter={chapter}
+      eager={eager}
+    >
+      <span className="sr-only">{chapter}</span>
+      {total > 0 ? (
+        // El avance va en aria-valuetext: al calcular el nombre del enlace desde
+        // su contenido, Chrome toma el valor de la barra, no su aria-label
+        // (medido: sin valueLabel la tarjeta se anunciaba «…Capítulo 2 30%»).
+        <ProgressBar
+          aria-label="Avance en el Capítulo"
+          size="sm"
+          value={current}
+          maxValue={total}
+          valueLabel={`Página ${current} de ${total}`}
+        >
+          <ProgressBar.Track>
+            <ProgressBar.Fill />
+          </ProgressBar.Track>
+        </ProgressBar>
+      ) : null}
+    </CoverCard>
+  );
+}
+
+function CoverCard({
+  testId,
+  href,
+  title,
+  coverUrl,
+  chapter,
+  eager,
+  children,
+}: {
+  testId: string;
+  href: string;
+  title: string;
+  coverUrl: string | null;
+  chapter: string | null;
+  eager: boolean;
+  children: React.ReactNode;
+}) {
+  return (
+    <NextLink
+      data-testid={testId}
+      href={href}
       className="group flex flex-col gap-2 rounded-lg text-foreground no-underline outline-none focus-visible:status-focused"
     >
       <div className="relative aspect-2/3 overflow-hidden rounded-lg bg-surface-tertiary">
-        {serie.coverUrl ? (
+        {coverUrl ? (
           <img
             alt=""
-            src={serie.coverUrl}
+            src={coverUrl}
             loading={eager ? "eager" : "lazy"}
             decoding="async"
             referrerPolicy="no-referrer"
@@ -440,7 +526,7 @@ function SeriesItem({ serie, now, eager = false }: { serie: SeriesRow; now: numb
             aria-hidden="true"
             className="grid size-full place-items-center text-5xl font-semibold text-muted"
           >
-            {serie.title.replace(/^[^\p{L}\p{N}]+/u, "").charAt(0) || "?"}
+            {title.replace(/^[^\p{L}\p{N}]+/u, "").charAt(0) || "?"}
           </span>
         )}
         {chapter ? (
@@ -457,20 +543,9 @@ function SeriesItem({ serie, now, eager = false }: { serie: SeriesRow; now: numb
       </div>
       {/* Dos líneas reservadas: la línea de estado queda alineada en todo el carril. */}
       <span className="line-clamp-2 min-h-[2lh] text-sm leading-snug font-medium group-hover:underline group-hover:underline-offset-2">
-        {serie.title}
+        {title}
       </span>
-      <span className="text-xs text-muted">
-        {chapter ? <span className="sr-only">{chapter}, </span> : null}
-        {STATUS_LABEL[serie.status] ?? serie.status}
-        {" · "}
-        {chapter === null ? (
-          "Sin Capítulos"
-        ) : serie.latestAt ? (
-          <time dateTime={serie.latestAt.toISOString()}>{timeAgo(serie.latestAt, now)}</time>
-        ) : (
-          "Sin fecha"
-        )}
-      </span>
+      {children}
     </NextLink>
   );
 }
