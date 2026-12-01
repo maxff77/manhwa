@@ -137,11 +137,13 @@ Prior art: `tests/follow.spec.ts` (contrato HTTP + UI con sesión verificada en 
 
 Cinco cortes verticales; cada uno atraviesa esquema, API, UI y tests, y es verificable por sí solo.
 
-1. **Borrado lógico de Series** — `deletedAt`, la migración de identidad marca en vez de borrar, filtros en Catálogo, Búsqueda, página de Serie, «Continúa leyendo» y Seguimientos. Sin bloqueos.
-2. **CRUD de Colecciones y Biblioteca** — API de Colecciones, topes, sección Colecciones con mosaico y creación vacía, Dropdown en la página de Serie. Sin bloqueos.
-3. **Página de la Colección** — buscador para añadir, quitar, renombrar inline, borrar con diálogo, hueco «Serie no disponible». Bloqueado por 1 y 2.
-4. **Arrastre y orden** — `@dnd-kit`, PATCH de orden optimista con aviso al fallar, compactación. Bloqueado por 3.
-5. **Compartir por enlace** — `shareId`, interruptor con copia, `/compartida/<shareId>` con el Capítulo del dueño. Bloqueado por 3.
+1. [#44 Borrado lógico de Series](https://github.com/maxff77/manhwa/issues/44) — `deletedAt`, la migración de identidad marca en vez de borrar, filtros en Catálogo, Búsqueda, página de Serie, «Continúa leyendo» y Seguimientos. Sin bloqueos.
+2. [#45 CRUD de Colecciones y Biblioteca](https://github.com/maxff77/manhwa/issues/45) — API de Colecciones, topes, sección Colecciones con mosaico y creación vacía, Dropdown en la página de Serie. Sin bloqueos.
+3. [#46 Página de la Colección](https://github.com/maxff77/manhwa/issues/46) — buscador para añadir, quitar, renombrar inline, borrar con diálogo, hueco «Serie no disponible». Bloqueado por #44 y #45.
+4. [#47 Arrastre y orden](https://github.com/maxff77/manhwa/issues/47) — `@dnd-kit`, PATCH de orden optimista con aviso al fallar, compactación. Bloqueado por #46.
+5. [#48 Compartir por enlace](https://github.com/maxff77/manhwa/issues/48) — `shareId`, interruptor con copia, `/compartida/<shareId>` con el Capítulo del dueño. Bloqueado por #46.
+
+Los cinco son sub-issues de #31 con los bloqueos como dependencias nativas de GitHub: la frontera arranca en #44 y #45, que pueden trabajarse en paralelo.
 
 ## Fuera de alcance
 
