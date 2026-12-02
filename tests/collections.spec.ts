@@ -370,3 +370,184 @@ test("un visitante no ve el control de Colecciones en la página de Serie ni en 
   await page.goto(`/series/${serie.slug}/capitulo/capitulo-1`);
   await expect(page.getByTestId("colecciones-serie")).toHaveCount(0);
 });
+
+test("la tarjeta de Colección abre su página privada con su nombre y estado vacío (#46)", async ({ page }) => {
+  const user = await lectoraEnNavegador(page, page.request);
+  const collection = await prisma.collection.create({ data: { userId: user.id, name: "Isekai" } });
+  await page.goto("/biblioteca");
+  await page.getByTestId(`coleccion-${collection.id}`).click();
+  await expect(page).toHaveURL(`/biblioteca/colecciones/${collection.id}`);
+  await expect(page.getByTestId("nombre-coleccion-pagina")).toHaveValue("Isekai");
+  await expect(page.getByText("Añade Series para empezar.")).toBeVisible();
+  // El buscador está visible siempre, también con la Colección vacía.
+  await expect(page.getByTestId("buscador-coleccion")).toBeVisible();
+});
+
+test("una Colección ajena responde 404 y sin sesión invita a Entrar (#46)", async ({ page, browser }) => {
+  const user = await lectoraEnNavegador(page, page.request);
+  const collection = await prisma.collection.create({ data: { userId: user.id, name: "Isekai" } });
+
+  const anon = await browser.newContext();
+  try {
+    const response = await anon.request.get(`/biblioteca/colecciones/${collection.id}`, {
+      maxRedirects: 0,
+    });
+    expect(response.status()).toBe(307);
+    expect(response.headers().location).toContain("/entrar?next=");
+
+    await verifiedUser(anon.request, {
+      email: "bea@example.com",
+      password: PASSWORD,
+      username: "bea_lectora",
+    });
+    const ajena = await anon.newPage();
+    const res = await ajena.goto(`/biblioteca/colecciones/${collection.id}`);
+    expect(res?.status()).toBe(404);
+  } finally {
+    await anon.close();
+  }
+});
+
+/** Crea una Colección con dos Series visibles y una retirada en el medio (#46). */
+async function coleccionConHueco(userId: string) {
+  const collection = await prisma.collection.create({ data: { userId, name: "Isekai" } });
+  const visible = await seedSeries();
+  const retirada = await seedSeries({
+    slug: "retirada",
+    title: "Retirada",
+    titleNormalized: "retirada",
+    deletedAt: new Date(),
+  });
+  const otra = await seedSeries({ slug: "otra-serie", title: "Otra Serie", titleNormalized: "otra serie" });
+  await prisma.collectionSeries.createMany({
+    data: [
+      { collectionId: collection.id, seriesId: visible.id, position: 1 },
+      { collectionId: collection.id, seriesId: retirada.id, position: 2 },
+      { collectionId: collection.id, seriesId: otra.id, position: 3 },
+    ],
+  });
+  return { collection, visible, retirada, otra };
+}
+
+test("la página muestra el hueco «Serie no disponible» en su posición y Quitar compacta (#46)", async ({ page }) => {
+  const user = await lectoraEnNavegador(page, page.request);
+  const { collection, visible, retirada, otra } = await coleccionConHueco(user.id);
+  await page.goto(`/biblioteca/colecciones/${collection.id}`);
+
+  // El hueco ocupa la posición 2, entre las dos visibles, y no ofrece título ni enlace.
+  const filas = page.locator('[data-testid^="fila-"], [data-testid^="hueco-"]');
+  await expect(filas).toHaveCount(3);
+  await expect(filas.nth(0)).toHaveAttribute("data-testid", `fila-${visible.slug}`);
+  await expect(filas.nth(1)).toHaveAttribute("data-testid", `hueco-${retirada.id}`);
+  await expect(filas.nth(1)).toContainText("Serie no disponible");
+  await expect(filas.nth(2)).toHaveAttribute("data-testid", `fila-${otra.slug}`);
+  // El recuento separa las visibles del hueco.
+  await expect(page.getByText("2 Series · +1 no disponible")).toBeVisible();
+
+  // Quitar el hueco no pide confirmación y compacta a 1..N.
+  await filas.nth(1).getByRole("button", { name: "Quitar" }).click();
+  await expect(filas).toHaveCount(2);
+  await expect
+    .poll(async () =>
+      (
+        await prisma.collectionSeries.findMany({
+          where: { collectionId: collection.id },
+          orderBy: { position: "asc" },
+          select: { seriesId: true, position: true },
+        })
+      ).map((row) => [row.seriesId, row.position]),
+    )
+    .toEqual([
+      [visible.id, 1],
+      [otra.id, 2],
+    ]);
+  // La Serie retirada sigue en la base: quitarla de la lista no la destruye.
+  expect(await prisma.series.count({ where: { id: retirada.id } })).toBe(1);
+});
+
+test("el buscador del Catálogo añade una Serie al final y no ofrece las que ya están (#46)", async ({ page }) => {
+  const user = await lectoraEnNavegador(page, page.request);
+  const collection = await prisma.collection.create({ data: { userId: user.id, name: "Isekai" } });
+  const dentro = await seedSeries();
+  await prisma.collectionSeries.create({
+    data: { collectionId: collection.id, seriesId: dentro.id, position: 1 },
+  });
+  const fuera = await seedSeries({
+    slug: "academia-del-viento",
+    title: "Academia del Viento",
+    titleNormalized: "academia del viento",
+  });
+
+  await page.goto(`/biblioteca/colecciones/${collection.id}`);
+  await page.getByTestId("buscador-coleccion").fill("academia");
+  const resultadoDentro = page.getByTestId(`resultado-${dentro.slug}`);
+  const resultadoFuera = page.getByTestId(`resultado-${fuera.slug}`);
+  await expect(resultadoDentro).toBeVisible();
+  await expect(resultadoFuera).toBeVisible();
+  // La que ya está no ofrece «Añadir».
+  await expect(resultadoDentro.getByRole("button", { name: "Añadir" })).toHaveCount(0);
+  await resultadoFuera.getByRole("button", { name: "Añadir" }).click();
+
+  await expect(page.getByTestId(`fila-${fuera.slug}`)).toBeVisible();
+  await expect
+    .poll(() =>
+      prisma.collectionSeries.findUnique({
+        where: { collectionId_seriesId: { collectionId: collection.id, seriesId: fuera.id } },
+        select: { position: true },
+      }),
+    )
+    .toEqual({ position: 2 });
+});
+
+test("renombrar guarda con Enter, Escape revierte y un nombre repetido vuelve al guardado (#46)", async ({ page }) => {
+  const user = await lectoraEnNavegador(page, page.request);
+  const collection = await prisma.collection.create({ data: { userId: user.id, name: "Isekai" } });
+  await prisma.collection.create({ data: { userId: user.id, name: "Para un viernes" } });
+  const url = `/biblioteca/colecciones/${collection.id}`;
+  await page.goto(url);
+  const campo = page.getByTestId("nombre-coleccion-pagina");
+
+  // Enter guarda.
+  await campo.fill("Favoritas");
+  await campo.press("Enter");
+  await expect
+    .poll(() => prisma.collection.findUniqueOrThrow({ where: { id: collection.id } }))
+    .toMatchObject({ name: "Favoritas" });
+
+  // Escape revierte lo escrito sin guardar.
+  await campo.fill("Borrador");
+  await campo.press("Escape");
+  await expect(campo).toHaveValue("Favoritas");
+  expect((await prisma.collection.findUniqueOrThrow({ where: { id: collection.id } })).name).toBe("Favoritas");
+
+  // Nombre repetido: 409 bajo el campo y el nombre vuelve al guardado.
+  await campo.fill("Para un viernes");
+  await campo.press("Enter");
+  await expect(page.getByText("Ya tienes una Colección con ese nombre")).toBeVisible();
+  await expect(campo).toHaveValue("Favoritas");
+  expect((await prisma.collection.findUniqueOrThrow({ where: { id: collection.id } })).name).toBe("Favoritas");
+});
+
+test("borrar la Colección pide confirmación con el recuento y vuelve a la Biblioteca (#46)", async ({ page }) => {
+  const user = await lectoraEnNavegador(page, page.request);
+  const { collection, visible, otra } = await coleccionConHueco(user.id);
+  await page.goto(`/biblioteca/colecciones/${collection.id}`);
+
+  await page.getByTestId("borrar-coleccion").click();
+  const dialogo = page.getByRole("alertdialog");
+  await expect(dialogo).toContainText("¿Borrar «Isekai»?");
+  await expect(dialogo).toContainText("las Series siguen en el Catálogo");
+
+  // Cancelar no borra nada.
+  await dialogo.getByRole("button", { name: "Cancelar" }).click();
+  await expect(dialogo).toHaveCount(0);
+  expect(await prisma.collection.count({ where: { id: collection.id } })).toBe(1);
+
+  await page.getByTestId("borrar-coleccion").click();
+  await page.getByTestId("confirmar-borrar").click();
+  await expect(page).toHaveURL(/\/biblioteca$/);
+  expect(await prisma.collection.count({ where: { id: collection.id } })).toBe(0);
+  expect(await prisma.collectionSeries.count({ where: { collectionId: collection.id } })).toBe(0);
+  // Las Series no se tocan.
+  expect(await prisma.series.count({ where: { id: { in: [visible.id, otra.id] } } })).toBe(2);
+});
