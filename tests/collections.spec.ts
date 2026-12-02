@@ -274,7 +274,12 @@ test("el Dropdown de la página de Serie crea una Colección y añade la Serie e
   await page.goto(`/series/${serie.slug}`);
   await page.getByTestId("colecciones-serie").click();
   await page.getByTestId("crear-nueva-menu").click();
-  await page.getByTestId("nombre-coleccion-menu").fill("Isekai");
+  // Teclado real, no `fill`: el bug era que el Menu se tragaba las teclas
+  // (FocusScope + typeahead) y el campo quedaba vacío. `fill` lo saltaba.
+  const campo = page.getByTestId("nombre-coleccion-menu");
+  await campo.click();
+  await page.keyboard.type("Isekai", { delay: 20 });
+  await expect(campo).toHaveValue("Isekai");
   await page.getByTestId("crear-coleccion-menu").click();
   // El menú sigue abierto y la Colección nueva aparece marcada.
   await expect(page.getByRole("menuitemcheckbox", { name: /Isekai/ })).toBeVisible();
