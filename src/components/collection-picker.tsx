@@ -107,7 +107,7 @@ export function CollectionPicker({
           }}
         >
           {rows.map((row) => (
-            <Dropdown.Item id={row.id} textValue={row.name}>
+            <Dropdown.Item key={row.id} id={row.id} textValue={row.name}>
               <Dropdown.ItemIndicator />
               <Label>{row.has ? `Ya está en ${row.name}` : row.name}</Label>
             </Dropdown.Item>
