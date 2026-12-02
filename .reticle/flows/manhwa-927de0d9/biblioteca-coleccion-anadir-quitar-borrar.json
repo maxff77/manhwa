@@ -116,6 +116,65 @@
       }
     },
     {
+      "tool": "reticle_navigate",
+      "anchor": {
+        "kind": "role",
+        "role": "link",
+        "name": "Biblioteca"
+      },
+      "navigate": "/biblioteca",
+      "expect": {
+        "kind": "element",
+        "query": {
+          "by": "testid",
+          "value": "nueva-coleccion"
+        }
+      },
+      "timeoutMs": 120000,
+      "page": "/biblioteca",
+      "source": {
+        "file": "src/app/biblioteca/page.tsx",
+        "line": 83
+      }
+    },
+    {
+      "tool": "reticle_act",
+      "anchor": {
+        "kind": "role",
+        "role": "link",
+        "name": "*Colección de prueba 0 Series",
+        "within": [
+          "listitem",
+          "list"
+        ]
+      },
+      "args": {},
+      "action": "click",
+      "expect": {
+        "kind": "allOf",
+        "predicates": [
+          {
+            "kind": "element",
+            "query": {
+              "testid": "nombre-coleccion-pagina"
+            }
+          },
+          {
+            "kind": "element",
+            "query": {
+              "testid": "buscador-coleccion"
+            }
+          },
+          {
+            "kind": "text",
+            "contains": "Añade Series para empezar."
+          }
+        ]
+      },
+      "page": "/biblioteca",
+      "endPage": "/biblioteca/colecciones/"
+    },
+    {
       "tool": "reticle_act",
       "anchor": {
         "kind": "testid",
@@ -238,7 +297,7 @@
           },
           {
             "kind": "text",
-            "contains": "las Series siguen en el Catálogo"
+            "contains": "Se quitan sus 0 Series de la lista; las Series siguen en el Catálogo."
           }
         ]
       },
