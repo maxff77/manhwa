@@ -3,7 +3,7 @@ title: "La suite de la app corre sobre el build, no sobre el código fuente: una
 author: Richard
 date: 2026-12-02
 branch: design/theme-uber
-cost: { minutes: 290, tokens: 83488925 }
+cost: { minutes: 302, tokens: 91155307 }
 id: l-fc28e140
 scope: repo
 status: active
@@ -33,6 +33,7 @@ Cuando una consulta SQL cruda lleva el tipo de fila escrito en varias líneas de
 In the code:
 - `src/app/biblioteca/colecciones/[id]/page.tsx`, función `loadRows`: `prisma.$queryRaw<Array<{...}>>` seguido de la plantilla. La forma correcta es `...}>` newline `>\`` para que el genérico cierre antes de la plantilla.
 - Comprobación: `npm run typecheck` (tsc --noEmit). Falló con TS2365/TS2345/TS2339 sobre esa línea; tras añadir el `>` de cierre pasó limpio.
+Al terminar una sesión, los archivos que la herramienta de verificación escribe sola (flujos auto-guardados, intents, cápsulas) se revisan antes de commitear, no se añaden en bloque. Un flujo nuevo solo entra si es un viaje propio; si sus pasos son subconjunto de uno ya commiteado, se borra **junto con su intent y su entrada en el índice**. Los cambios que el daemon hace a archivos ya trackeados durante un replay (marcas de "cleanRuns", intents que pasan a "proved") se revierten al estado HEAD: son resultado de una corrida, no trabajo de este cambio.
 
 ## Tried and ruled out
 - Sospechar del código de la ruta nueva cuando el test devuelve 404: el 404 lo da Next porque la ruta no está en el manifiesto del build, no porque el handler esté mal.
@@ -43,6 +44,9 @@ In the code:
 - `Dropdown.Section selectionMode="multiple"` para separar la acción «Crear nueva…» de las casillas: cualquier `MenuItem` sigue siendo seleccionable y cerraba el popover; por eso «Crear nueva…» es un Button normal fuera del Menu.
 - `fill()` de Playwright como prueba: **no reproduce el bug**. Escribe por valor y salta el teclado real. Solo `keyboard.type()` dispara keydown y expone el fallo.
 - Sospechar del tipo de fila o del `return rows.map(...)`: los tres errores eran consecuencia del genérico sin cerrar, no del tipo ni del mapeo.
+- Commitear el índice de intents tal como lo dejó el daemon: metía una entrada cuyo flujo no estaba en el repo y cuyo registro tampoco. Verificado cruzando índice ↔ archivos de flujo ↔ registros: 1 entrada huérfana antes, 0 después.
+- Borrar solo el flujo redundante y dejar su intent: quedan registros huérfanos en tres sitios (archivo de flujo, directorio de intent, índice). Ya estaba descartado en un aprendizaje previo; se repite el criterio.
+- Añadir todos los archivos sin trackear de golpe: dos cápsulas y dos archivos de otra herramienta no pertenecen a este cambio y se quedan fuera.
 
 ## Watch out
 - El mismo criterio aplica a componentes cliente nuevos y a modelos Prisma nuevos: sin rebuild (o sin reiniciar un `next dev` ya abierto) el bundle viejo sigue sirviéndose.
@@ -59,3 +63,9 @@ In the code:
 - `tests/collections.spec.ts` («el Dropdown de la página de Serie crea una Colección…»): `campo.click()` + `page.keyboard.type("Isekai", { delay: 20 })` + `expect(campo).toHaveValue("Isekai")`.
 - Reproducción: con el form inline, ese test falla con `Received: ""`; con el Modal pasa. Suite completa: 160 passed.
 - El mismo patrón aplica a cualquier consulta cruda con tipo multilinea. Con el tipo en una sola línea el problema no aparece, porque `>>` cierra solo.
+- El índice puede traer una entrada huérfana **desde HEAD**, no solo de la sesión actual: hay que cruzarlo contra `git ls-files`, no contra el árbol de trabajo.
+- Comprobar si un flujo es subconjunto comparando (acción, ancla) contra el viaje commiteado, no por el nombre: los nombres auto-generados no dicen nada.
+
+- `.reticle/intent/index.json` (clave `entries`), `.reticle/flows/<projectId>/*.json`, `.reticle/intent/<subject>/intent.json`.
+- Cruce: para cada entrada con id `flow:<nombre>`, debe existir el archivo de flujo trackeado y el `intent.json` de su `subject`. Resultado final: 65 entradas, 0 sin archivo, 0 sin registro.
+- Revertir residuos de replay: `git checkout HEAD -- <archivos de .reticle modificados>`.
