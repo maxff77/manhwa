@@ -115,12 +115,6 @@
       "subject": "drive-opening-a-chapter-on-the-developme"
     },
     {
-      "id": "flow:drive-the-biblioteca-card-built-with-the-shared-coverc",
-      "statement": "The Biblioteca card built with the shared CoverCard opens that Serie pa…",
-      "status": "proposed",
-      "subject": "drive-the-biblioteca-card-built-with-the"
-    },
-    {
       "id": "flow:drive-the-reader-offers-a-chapter-list-opening-it-show",
       "statement": "The reader offers a Chapter list. Opening it shows every Chapter of the…",
       "status": "proposed",
