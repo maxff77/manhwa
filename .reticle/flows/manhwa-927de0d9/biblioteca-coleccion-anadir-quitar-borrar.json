@@ -5,6 +5,27 @@
   "createdAt": 1796239573817,
   "steps": [
     {
+      "tool": "reticle_navigate",
+      "anchor": {
+        "kind": "testid",
+        "value": "nueva-coleccion"
+      },
+      "navigate": "/biblioteca",
+      "expect": {
+        "kind": "element",
+        "query": {
+          "by": "testid",
+          "value": "nueva-coleccion"
+        }
+      },
+      "timeoutMs": 120000,
+      "page": "/biblioteca",
+      "source": {
+        "file": "src/app/biblioteca/page.tsx",
+        "line": 83
+      }
+    },
+    {
       "tool": "reticle_act",
       "anchor": {
         "kind": "testid",
@@ -181,7 +202,7 @@
           {
             "kind": "net",
             "method": "DELETE",
-            "urlContains": "/series/",
+            "urlContains": "/api/collections/",
             "status": 204
           },
           {
@@ -296,8 +317,7 @@
     {
       "kind": "ui-advanced-request-failed",
       "step": 2,
-      "state": "open",
-      "cleanRuns": 1
+      "state": "guarded"
     }
   ]
 }
