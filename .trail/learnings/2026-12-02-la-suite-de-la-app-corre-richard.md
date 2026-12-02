@@ -3,7 +3,7 @@ title: "La suite de la app corre sobre el build, no sobre el código fuente: una
 author: Richard
 date: 2026-12-02
 branch: design/theme-uber
-cost: { minutes: 302, tokens: 91155307 }
+cost: { minutes: 337, tokens: 115635154 }
 id: l-fc28e140
 scope: repo
 status: active
@@ -34,6 +34,9 @@ In the code:
 - `src/app/biblioteca/colecciones/[id]/page.tsx`, función `loadRows`: `prisma.$queryRaw<Array<{...}>>` seguido de la plantilla. La forma correcta es `...}>` newline `>\`` para que el genérico cierre antes de la plantilla.
 - Comprobación: `npm run typecheck` (tsc --noEmit). Falló con TS2365/TS2345/TS2339 sobre esa línea; tras añadir el `>` de cierre pasó limpio.
 Al terminar una sesión, los archivos que la herramienta de verificación escribe sola (flujos auto-guardados, intents, cápsulas) se revisan antes de commitear, no se añaden en bloque. Un flujo nuevo solo entra si es un viaje propio; si sus pasos son subconjunto de uno ya commiteado, se borra **junto con su intent y su entrada en el índice**. Los cambios que el daemon hace a archivos ya trackeados durante un replay (marcas de "cleanRuns", intents que pasan a "proved") se revierten al estado HEAD: son resultado de una corrida, no trabajo de este cambio.
+Un aviso de consola de React (keys, hydration) solo puede reproducirse contra `next dev`. El arnés de Playwright sirve `next start` sobre el build de producción, donde React elimina esos avisos del bundle: un assert de consola ahí pasa siempre, con o sin el bug.
+
+El bucle rojo se hizo apuntando Playwright al dev server ya abierto (:3001) con la sesión del Usuario de desarrollo, capturando `page.on("console")` y filtrando el texto exacto del aviso. Sin la key: rojo con el mensaje del Usuario. Con la key: verde.
 
 ## Tried and ruled out
 - Sospechar del código de la ruta nueva cuando el test devuelve 404: el 404 lo da Next porque la ruta no está en el manifiesto del build, no porque el handler esté mal.
@@ -47,6 +50,10 @@ Al terminar una sesión, los archivos que la herramienta de verificación escrib
 - Commitear el índice de intents tal como lo dejó el daemon: metía una entrada cuyo flujo no estaba en el repo y cuyo registro tampoco. Verificado cruzando índice ↔ archivos de flujo ↔ registros: 1 entrada huérfana antes, 0 después.
 - Borrar solo el flujo redundante y dejar su intent: quedan registros huérfanos en tres sitios (archivo de flujo, directorio de intent, índice). Ya estaba descartado en un aprendizaje previo; se repite el criterio.
 - Añadir todos los archivos sin trackear de golpe: dos cápsulas y dos archivos de otra herramienta no pertenecen a este cambio y se quedan fuera.
+- Assert de consola dentro de `tests/collections.spec.ts`: tautológico. Verificado con grep: 0 ocurrencias de `unique "key" prop` en `react-dom-client.production.js`, 1 en el de desarrollo.
+- Un segundo `next dev` con su propio config y base de test: Next 16 lo rechaza («Another next dev server is already running») por el lock en `.next/dev/lock`, que guarda pid/puerto del server activo. No hay flag para permitirlo; la guía de Next para agentes dice continuar con el server existente.
+- Dejar el spec de consola en `tests/` sin arnés que lo corra: la suite normal lo recogería (`testIgnore` solo excluye contract/smoke/ingest) y pasaría en verde falso.
+- Buscar la key como prop en el chunk servido (`key: row.id`): no aparece. El compilador la pasa como tercer argumento de `jsxDEV` (`}, row.id, true, {`). Buscarla como prop lleva a creer que el fix no se aplicó.
 
 ## Watch out
 - El mismo criterio aplica a componentes cliente nuevos y a modelos Prisma nuevos: sin rebuild (o sin reiniciar un `next dev` ya abierto) el bundle viejo sigue sirviéndose.
@@ -69,3 +76,9 @@ In the code:
 - `.reticle/intent/index.json` (clave `entries`), `.reticle/flows/<projectId>/*.json`, `.reticle/intent/<subject>/intent.json`.
 - Cruce: para cada entrada con id `flow:<nombre>`, debe existir el archivo de flujo trackeado y el `intent.json` de su `subject`. Resultado final: 65 entradas, 0 sin archivo, 0 sin registro.
 - Revertir residuos de replay: `git checkout HEAD -- <archivos de .reticle modificados>`.
+- El `id` de un item de React Aria Collections NO sustituye la `key` de React: son cosas distintas y hacen falta las dos.
+- Cualquier futuro aviso de consola (hydration, keys, act) necesita el mismo camino: dev server, no el arnés de producción.
+
+- `src/components/collection-picker.tsx:110`: `<Dropdown.Item key={row.id} id={row.id} ...>` dentro de `rows.map`.
+- Repro: config de Playwright con `use.baseURL: http://localhost:3001` y `storageState` con la cookie de sesión firmada; `page.on("console")` + filtro `unique "key" prop`.
+- Lock del dev server: `.next/dev/lock` → `{"pid":...,"port":3001,...}`.
