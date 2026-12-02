@@ -1,0 +1,303 @@
+{
+  "version": 2,
+  "name": "biblioteca-coleccion-anadir-quitar-borrar",
+  "projectId": "manhwa-927de0d9",
+  "createdAt": 1796239573817,
+  "steps": [
+    {
+      "tool": "reticle_act",
+      "anchor": {
+        "kind": "testid",
+        "value": "nueva-coleccion",
+        "source": {
+          "file": "src/app/biblioteca/page.tsx",
+          "line": 83,
+          "column": 10
+        }
+      },
+      "args": {},
+      "action": "click",
+      "expect": {
+        "kind": "element",
+        "query": {
+          "testid": "nombre-coleccion"
+        }
+      },
+      "page": "/biblioteca",
+      "source": {
+        "file": "src/app/biblioteca/page.tsx",
+        "line": 83
+      }
+    },
+    {
+      "tool": "reticle_act",
+      "anchor": {
+        "kind": "testid",
+        "value": "nombre-coleccion",
+        "source": {
+          "file": "src/components/new-collection.tsx",
+          "line": 45,
+          "column": 4
+        }
+      },
+      "args": {
+        "value": "Colección de prueba"
+      },
+      "action": "fill",
+      "expect": {
+        "kind": "element",
+        "query": {
+          "testid": "crear-coleccion"
+        }
+      },
+      "page": "/biblioteca",
+      "source": {
+        "file": "src/components/new-collection.tsx",
+        "line": 45
+      }
+    },
+    {
+      "tool": "reticle_act",
+      "anchor": {
+        "kind": "testid",
+        "value": "crear-coleccion",
+        "source": {
+          "file": "src/components/new-collection.tsx",
+          "line": 63,
+          "column": 6
+        }
+      },
+      "args": {},
+      "action": "click",
+      "expect": {
+        "kind": "allOf",
+        "predicates": [
+          {
+            "kind": "net",
+            "method": "POST",
+            "urlContains": "/api/collections",
+            "status": 201
+          },
+          {
+            "kind": "element",
+            "query": {
+              "testid": "nombre-coleccion-pagina"
+            }
+          }
+        ]
+      },
+      "page": "/biblioteca",
+      "endPage": "/biblioteca/colecciones/",
+      "writes": true,
+      "source": {
+        "file": "src/components/new-collection.tsx",
+        "line": 63
+      }
+    },
+    {
+      "tool": "reticle_act",
+      "anchor": {
+        "kind": "testid",
+        "value": "buscador-coleccion",
+        "source": {
+          "file": "src/components/collection-editor.tsx",
+          "line": 143,
+          "column": 6
+        }
+      },
+      "args": {
+        "value": "devorador de acero"
+      },
+      "action": "fill",
+      "expect": {
+        "kind": "element",
+        "query": {
+          "testid": "resultado-jugador-devorador-de-acero"
+        }
+      },
+      "page": "/biblioteca/colecciones/",
+      "source": {
+        "file": "src/components/collection-editor.tsx",
+        "line": 143
+      }
+    },
+    {
+      "tool": "reticle_act",
+      "anchor": {
+        "kind": "role",
+        "role": "button",
+        "name": "Añadir",
+        "within": [
+          "listitem",
+          "list"
+        ]
+      },
+      "args": {},
+      "action": "click",
+      "source": {
+        "file": "src/components/collection-editor.tsx",
+        "line": 166
+      },
+      "expect": {
+        "kind": "allOf",
+        "predicates": [
+          {
+            "kind": "net",
+            "method": "POST",
+            "urlContains": "/series/",
+            "status": 204
+          },
+          {
+            "kind": "element",
+            "query": {
+              "testid": "fila-jugador-devorador-de-acero"
+            }
+          }
+        ]
+      },
+      "page": "/biblioteca/colecciones/",
+      "writes": true
+    },
+    {
+      "tool": "reticle_act",
+      "anchor": {
+        "kind": "role",
+        "role": "button",
+        "name": "Quitar",
+        "within": [
+          "listitem",
+          "list"
+        ]
+      },
+      "args": {},
+      "action": "click",
+      "source": {
+        "file": "src/components/collection-editor.tsx",
+        "line": 204
+      },
+      "expect": {
+        "kind": "allOf",
+        "predicates": [
+          {
+            "kind": "net",
+            "method": "DELETE",
+            "urlContains": "/series/",
+            "status": 204
+          },
+          {
+            "kind": "text",
+            "contains": "Añade Series para empezar."
+          }
+        ]
+      },
+      "page": "/biblioteca/colecciones/",
+      "writes": true
+    },
+    {
+      "tool": "reticle_act",
+      "anchor": {
+        "kind": "testid",
+        "value": "borrar-coleccion",
+        "source": {
+          "file": "src/components/collection-editor.tsx",
+          "line": 114,
+          "column": 6
+        }
+      },
+      "args": {},
+      "action": "click",
+      "expect": {
+        "kind": "allOf",
+        "predicates": [
+          {
+            "kind": "element",
+            "query": {
+              "role": "alertdialog"
+            }
+          },
+          {
+            "kind": "text",
+            "contains": "las Series siguen en el Catálogo"
+          }
+        ]
+      },
+      "page": "/biblioteca/colecciones/",
+      "source": {
+        "file": "src/components/collection-editor.tsx",
+        "line": 114
+      }
+    },
+    {
+      "tool": "reticle_act",
+      "anchor": {
+        "kind": "testid",
+        "value": "confirmar-borrar",
+        "source": {
+          "file": "src/app/layout.tsx",
+          "line": 25,
+          "column": 6
+        }
+      },
+      "args": {},
+      "action": "click",
+      "expect": {
+        "kind": "allOf",
+        "predicates": [
+          {
+            "kind": "net",
+            "method": "DELETE",
+            "urlContains": "/api/collections/",
+            "status": 204
+          },
+          {
+            "kind": "route",
+            "pathname": "/biblioteca"
+          },
+          {
+            "kind": "not",
+            "predicate": {
+              "kind": "element",
+              "query": {
+                "role": "textbox",
+                "name": "Nombre de la Colección"
+              }
+            }
+          }
+        ]
+      },
+      "page": "/biblioteca/colecciones/",
+      "endPage": "/biblioteca",
+      "writes": true,
+      "source": {
+        "file": "src/app/layout.tsx",
+        "line": 25
+      }
+    }
+  ],
+  "startPath": "/biblioteca",
+  "intent": "Un Usuario crea una Colección desde la Biblioteca, entra en su página privada, añade una Serie buscándola en el Catálogo, la quita sin confirmación y borra la Colección con un diálogo que dice cuántas Series se quitan y que siguen en el Catálogo; vuelve a la Biblioteca.",
+  "requires": [
+    {
+      "kind": "route",
+      "pathname": "/biblioteca"
+    }
+  ],
+  "ensures": [
+    {
+      "kind": "route",
+      "pathname": "/biblioteca"
+    }
+  ],
+  "author": {
+    "agent": "claude-code"
+  },
+  "intentId": "flow:biblioteca-coleccion-anadir-quitar-borrar",
+  "learned": [
+    {
+      "kind": "ui-advanced-request-failed",
+      "step": 2,
+      "state": "open",
+      "cleanRuns": 1
+    }
+  ]
+}

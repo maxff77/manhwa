@@ -1,0 +1,44 @@
+{
+  "intents": {
+    "inline:crear-una-colecci-n-desde-la-biblioteca-navega-a-c57f16b5": {
+      "binding": {
+        "kind": "allOf",
+        "predicates": [
+          {
+            "kind": "net",
+            "method": "POST",
+            "status": 201,
+            "urlContains": "/api/collections"
+          },
+          {
+            "kind": "element",
+            "query": {
+              "testid": "nombre-coleccion-pagina"
+            }
+          }
+        ]
+      },
+      "declaredAt": 1796239392036,
+      "id": "inline:crear-una-colecci-n-desde-la-biblioteca-navega-a-c57f16b5",
+      "provenBy": {
+        "at": 1796239392931,
+        "grade": "net",
+        "runId": "drive-d511b74d9e73efdb",
+        "verdictId": "reticle_act_and_wait:1796239392931"
+      },
+      "state": "proved",
+      "statement": "Crear una Colección desde la Biblioteca navega a su página privada con el nombre editable y el buscador visible",
+      "status": "proved",
+      "subject": "api",
+      "surface": {
+        "files": [
+          "src/components/new-collection.tsx"
+        ],
+        "route": "/biblioteca/colecciones/cmx6ik1rc02qgksuibzqc3a7y"
+      },
+      "updatedAt": 1796239392976
+    }
+  },
+  "subject": "api",
+  "version": 1
+}

@@ -7,6 +7,60 @@
       "subject": "ajustes-borrar-pide-confirmacion-en-dial"
     },
     {
+      "id": "inline:crear-una-colecci-n-desde-la-biblioteca-navega-a-c57f16b5",
+      "statement": "Crear una Colección desde la Biblioteca navega a su página privada con…",
+      "status": "proved",
+      "subject": "api"
+    },
+    {
+      "id": "inline:a-adir-desde-el-buscador-del-cat-logo-pone-la-se-f43663dc",
+      "statement": "Añadir desde el buscador del Catálogo pone la Serie al final de la list…",
+      "status": "proved",
+      "subject": "biblioteca"
+    },
+    {
+      "id": "inline:abrir-una-colecci-n-desde-la-biblioteca-muestra-f262386b",
+      "statement": "Abrir una Colección desde la Biblioteca muestra su página privada con e…",
+      "status": "proved",
+      "subject": "biblioteca"
+    },
+    {
+      "id": "inline:borrar-la-colecci-n-abre-un-di-logo-de-confirmac-995ca148",
+      "statement": "Borrar la Colección abre un diálogo de confirmación que dice cuántas Se…",
+      "status": "proved",
+      "subject": "biblioteca"
+    },
+    {
+      "id": "inline:confirmar-el-borrado-elimina-la-colecci-n-y-vuel-bde60a74",
+      "statement": "Confirmar el borrado elimina la Colección y vuelve a la Biblioteca; las…",
+      "status": "proved",
+      "subject": "biblioteca"
+    },
+    {
+      "id": "inline:crear-una-colecci-n-desde-la-biblioteca-abre-el-6a04bb1a",
+      "statement": "Crear una Colección desde la Biblioteca abre el formulario con su campo…",
+      "status": "proved",
+      "subject": "biblioteca"
+    },
+    {
+      "id": "inline:el-buscador-del-cat-logo-encuentra-series-y-ofre-f2c3391a",
+      "statement": "El buscador del Catálogo encuentra Series y ofrece Añadir las que no es…",
+      "status": "proved",
+      "subject": "biblioteca"
+    },
+    {
+      "id": "inline:quitar-una-serie-de-la-colecci-n-la-saca-de-la-l-a50c5397",
+      "statement": "Quitar una Serie de la Colección la saca de la lista sin pedir confirma…",
+      "status": "proved",
+      "subject": "biblioteca"
+    },
+    {
+      "id": "flow:biblioteca-coleccion-anadir-quitar-borrar",
+      "statement": "Un Usuario crea una Colección desde la Biblioteca, entra en su página p…",
+      "status": "proved",
+      "subject": "biblioteca-coleccion-anadir-quitar-borra"
+    },
+    {
       "id": "flow:cuenta-borrar-con-contrasena",
       "statement": "A signed-in Usuario opens Ajustes, types their password and presses Bor…",
       "status": "proposed",

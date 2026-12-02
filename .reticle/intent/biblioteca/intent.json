@@ -1,0 +1,257 @@
+{
+  "intents": {
+    "inline:a-adir-desde-el-buscador-del-cat-logo-pone-la-se-f43663dc": {
+      "binding": {
+        "kind": "allOf",
+        "predicates": [
+          {
+            "kind": "net",
+            "method": "POST",
+            "status": 204,
+            "urlContains": "/api/collections/cmx6ik1rc02qgksuibzqc3a7y/series/"
+          },
+          {
+            "kind": "element",
+            "query": {
+              "testid": "fila-jugador-devorador-de-acero"
+            }
+          }
+        ]
+      },
+      "declaredAt": 1796238020260,
+      "id": "inline:a-adir-desde-el-buscador-del-cat-logo-pone-la-se-f43663dc",
+      "provenBy": {
+        "at": 1796239459598,
+        "grade": "net",
+        "runId": "drive-d511b74d9e73efdb",
+        "verdictId": "reticle_act_and_wait:1796239459598"
+      },
+      "state": "proved",
+      "statement": "Añadir desde el buscador del Catálogo pone la Serie al final de la lista de la Colección",
+      "status": "proved",
+      "subject": "biblioteca",
+      "surface": {
+        "files": [
+          "src/components/collection-editor.tsx"
+        ],
+        "route": "/biblioteca/colecciones/cmx6f7xx8023sksuib6esggrv"
+      },
+      "updatedAt": 1796239459607
+    },
+    "inline:abrir-una-colecci-n-desde-la-biblioteca-muestra-f262386b": {
+      "binding": {
+        "kind": "allOf",
+        "predicates": [
+          {
+            "kind": "route",
+            "pathname": "/biblioteca/colecciones/cmx6bpvi4018dksui3ngkadyx"
+          },
+          {
+            "kind": "element",
+            "query": {
+              "testid": "nombre-coleccion-pagina"
+            }
+          },
+          {
+            "kind": "element",
+            "query": {
+              "testid": "buscador-coleccion"
+            }
+          }
+        ]
+      },
+      "declaredAt": 1796237904472,
+      "id": "inline:abrir-una-colecci-n-desde-la-biblioteca-muestra-f262386b",
+      "provenBy": {
+        "at": 1796238821670,
+        "grade": "presence",
+        "runId": "drive-d511b74d9e73efdb",
+        "verdictId": "reticle_act_and_wait:1796238821670"
+      },
+      "state": "proved",
+      "statement": "Abrir una Colección desde la Biblioteca muestra su página privada con el nombre editable y el buscador siempre visible",
+      "status": "proved",
+      "subject": "biblioteca",
+      "surface": {
+        "files": [
+          "src/app/biblioteca/page.tsx"
+        ],
+        "route": "/biblioteca/colecciones/cmx6f7xx8023sksuib6esggrv"
+      },
+      "updatedAt": 1796238821698
+    },
+    "inline:borrar-la-colecci-n-abre-un-di-logo-de-confirmac-995ca148": {
+      "binding": {
+        "kind": "allOf",
+        "predicates": [
+          {
+            "kind": "element",
+            "query": {
+              "role": "alertdialog"
+            }
+          },
+          {
+            "contains": "las Series siguen en el Catálogo",
+            "kind": "text"
+          }
+        ]
+      },
+      "declaredAt": 1796238051836,
+      "id": "inline:borrar-la-colecci-n-abre-un-di-logo-de-confirmac-995ca148",
+      "provenBy": {
+        "at": 1796239526484,
+        "grade": "presence",
+        "runId": "drive-d511b74d9e73efdb",
+        "verdictId": "reticle_act_and_wait:1796239526484"
+      },
+      "state": "proved",
+      "statement": "Borrar la Colección abre un diálogo de confirmación que dice cuántas Series se quitan y que siguen en el Catálogo",
+      "status": "proved",
+      "subject": "biblioteca",
+      "surface": {
+        "files": [
+          "src/components/collection-editor.tsx"
+        ],
+        "route": "/biblioteca/colecciones/cmx6f7xx8023sksuib6esggrv"
+      },
+      "updatedAt": 1796239526494
+    },
+    "inline:confirmar-el-borrado-elimina-la-colecci-n-y-vuel-bde60a74": {
+      "binding": {
+        "kind": "allOf",
+        "predicates": [
+          {
+            "kind": "net",
+            "method": "DELETE",
+            "status": 204,
+            "urlContains": "/api/collections/cmx6ik1rc02qgksuibzqc3a7y"
+          },
+          {
+            "kind": "route",
+            "pathname": "/biblioteca"
+          },
+          {
+            "kind": "not",
+            "predicate": {
+              "kind": "element",
+              "query": {
+                "testid": "coleccion-cmx6ik1rc02qgksuibzqc3a7y"
+              }
+            }
+          }
+        ]
+      },
+      "declaredAt": 1796238068591,
+      "id": "inline:confirmar-el-borrado-elimina-la-colecci-n-y-vuel-bde60a74",
+      "provenBy": {
+        "at": 1796239541229,
+        "grade": "net",
+        "runId": "drive-d511b74d9e73efdb",
+        "verdictId": "reticle_act_and_wait:1796239541229"
+      },
+      "state": "proved",
+      "statement": "Confirmar el borrado elimina la Colección y vuelve a la Biblioteca; las Series siguen en el Catálogo",
+      "status": "proved",
+      "subject": "biblioteca",
+      "surface": {
+        "files": [
+          "src/app/layout.tsx"
+        ],
+        "route": "/biblioteca"
+      },
+      "updatedAt": 1796239541237
+    },
+    "inline:crear-una-colecci-n-desde-la-biblioteca-abre-el-6a04bb1a": {
+      "binding": {
+        "kind": "element",
+        "query": {
+          "testid": "nombre-coleccion"
+        }
+      },
+      "declaredAt": 1796239363896,
+      "id": "inline:crear-una-colecci-n-desde-la-biblioteca-abre-el-6a04bb1a",
+      "provenBy": {
+        "at": 1796239364458,
+        "grade": "presence",
+        "runId": "drive-d511b74d9e73efdb",
+        "verdictId": "reticle_act_and_wait:1796239364458"
+      },
+      "state": "proved",
+      "statement": "Crear una Colección desde la Biblioteca abre el formulario con su campo de nombre",
+      "status": "proved",
+      "subject": "biblioteca",
+      "surface": {
+        "files": [
+          "src/app/biblioteca/page.tsx"
+        ],
+        "route": "/biblioteca"
+      },
+      "updatedAt": 1796239364491
+    },
+    "inline:el-buscador-del-cat-logo-encuentra-series-y-ofre-f2c3391a": {
+      "binding": {
+        "kind": "element",
+        "query": {
+          "testid": "resultado-jugador-devorador-de-acero"
+        }
+      },
+      "declaredAt": 1796237967008,
+      "id": "inline:el-buscador-del-cat-logo-encuentra-series-y-ofre-f2c3391a",
+      "provenBy": {
+        "at": 1796239409097,
+        "grade": "presence",
+        "runId": "drive-d511b74d9e73efdb",
+        "verdictId": "reticle_act_and_wait:1796239409097"
+      },
+      "state": "proved",
+      "statement": "El buscador del Catálogo encuentra Series y ofrece Añadir las que no están",
+      "status": "proved",
+      "subject": "biblioteca",
+      "surface": {
+        "files": [
+          "src/components/collection-editor.tsx"
+        ],
+        "route": "/biblioteca/colecciones/cmx6f7xx8023sksuib6esggrv"
+      },
+      "updatedAt": 1796239409105
+    },
+    "inline:quitar-una-serie-de-la-colecci-n-la-saca-de-la-l-a50c5397": {
+      "binding": {
+        "kind": "allOf",
+        "predicates": [
+          {
+            "kind": "net",
+            "method": "DELETE",
+            "status": 204,
+            "urlContains": "/api/collections/cmx6ik1rc02qgksuibzqc3a7y/series/"
+          },
+          {
+            "contains": "Añade Series para empezar.",
+            "kind": "text"
+          }
+        ]
+      },
+      "declaredAt": 1796237984627,
+      "id": "inline:quitar-una-serie-de-la-colecci-n-la-saca-de-la-l-a50c5397",
+      "provenBy": {
+        "at": 1796239499313,
+        "grade": "net",
+        "runId": "drive-d511b74d9e73efdb",
+        "verdictId": "reticle_act_and_wait:1796239499313"
+      },
+      "state": "proved",
+      "statement": "Quitar una Serie de la Colección la saca de la lista sin pedir confirmación",
+      "status": "proved",
+      "subject": "biblioteca",
+      "surface": {
+        "files": [
+          "src/components/collection-editor.tsx"
+        ],
+        "route": "/biblioteca/colecciones/cmx6f7xx8023sksuib6esggrv"
+      },
+      "updatedAt": 1796239499335
+    }
+  },
+  "subject": "biblioteca",
+  "version": 1
+}
