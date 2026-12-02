@@ -3,7 +3,7 @@ title: "La suite de la app corre sobre el build, no sobre el código fuente: una
 author: Richard
 date: 2026-12-02
 branch: design/theme-uber
-cost: { minutes: 251, tokens: 60716371 }
+cost: { minutes: 290, tokens: 83488925 }
 id: l-fc28e140
 scope: repo
 status: active
@@ -28,6 +28,11 @@ Un cambio solo en `tests/` NO necesita rebuild: el arnés lee los specs desde di
 El formulario para nombrar una Colección desde la página de la Serie vive en un **Modal propio**, no dentro del Dropdown. El Dropdown solo lista y marca Colecciones; «Crear nueva…» abre el Modal.
 
 La causa se midió, no se supuso: el `Menu` de React Aria envuelve **solo su propio nodo** en un `FocusScope` con contención, y además consume las teclas como typeahead. Un TextField hermano del menú (dentro del mismo popover) nunca recibe el foco: cada `focusin` rebota al menú. Metido dentro del menú entra la primera tecla y el resto se lo come el typeahead.
+Cuando una consulta SQL cruda lleva el tipo de fila escrito en varias líneas dentro del genérico, hay que cerrar el genérico con su propio `>` en una línea aparte antes de abrir las comillas invertidas de la plantilla. Sin ese cierre, el compilador lee `<` como una comparación y la plantilla como un argumento: aparecen tres errores en cadena (operador inválido, plantilla no asignable al tipo de fila, y `.map` inexistente sobre un booleano) que no señalan la causa real.
+
+In the code:
+- `src/app/biblioteca/colecciones/[id]/page.tsx`, función `loadRows`: `prisma.$queryRaw<Array<{...}>>` seguido de la plantilla. La forma correcta es `...}>` newline `>\`` para que el genérico cierre antes de la plantilla.
+- Comprobación: `npm run typecheck` (tsc --noEmit). Falló con TS2365/TS2345/TS2339 sobre esa línea; tras añadir el `>` de cierre pasó limpio.
 
 ## Tried and ruled out
 - Sospechar del código de la ruta nueva cuando el test devuelve 404: el 404 lo da Next porque la ruta no está en el manifiesto del build, no porque el handler esté mal.
@@ -37,6 +42,7 @@ La causa se midió, no se supuso: el `Menu` de React Aria envuelve **solo su pro
 - Sacar el form al `body`: el nodo existe pero el Overlay del menú sigue conteniendo el foco; el clic al input nunca aterriza (timeout).
 - `Dropdown.Section selectionMode="multiple"` para separar la acción «Crear nueva…» de las casillas: cualquier `MenuItem` sigue siendo seleccionable y cerraba el popover; por eso «Crear nueva…» es un Button normal fuera del Menu.
 - `fill()` de Playwright como prueba: **no reproduce el bug**. Escribe por valor y salta el teclado real. Solo `keyboard.type()` dispara keydown y expone el fallo.
+- Sospechar del tipo de fila o del `return rows.map(...)`: los tres errores eran consecuencia del genérico sin cerrar, no del tipo ni del mapeo.
 
 ## Watch out
 - El mismo criterio aplica a componentes cliente nuevos y a modelos Prisma nuevos: sin rebuild (o sin reiniciar un `next dev` ya abierto) el bundle viejo sigue sirviéndose.
@@ -52,3 +58,4 @@ In the code:
 - `src/components/collection-picker.tsx`: el form está en `Modal.Backdrop isOpen={creating}`; el botón submit lleva `form="create-collection-form"` porque vive en `Modal.Footer`, fuera del `<form>`.
 - `tests/collections.spec.ts` («el Dropdown de la página de Serie crea una Colección…»): `campo.click()` + `page.keyboard.type("Isekai", { delay: 20 })` + `expect(campo).toHaveValue("Isekai")`.
 - Reproducción: con el form inline, ese test falla con `Received: ""`; con el Modal pasa. Suite completa: 160 passed.
+- El mismo patrón aplica a cualquier consulta cruda con tipo multilinea. Con el tipo en una sola línea el problema no aparece, porque `>>` cierra solo.
