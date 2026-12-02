@@ -3,7 +3,7 @@
 import { AlertDialog, Button, FieldError, Input, Label, SearchField, TextField } from "@heroui/react";
 import NextLink from "next/link";
 import { useRouter } from "next/navigation";
-import { useState, useTransition } from "react";
+import { useEffect, useState, useTransition } from "react";
 
 export type CollectionSeriesRow = {
   id: string;
@@ -34,6 +34,8 @@ export function CollectionEditor({
 
   // Renombrar: guarda al salir del campo o con Enter; Escape revierte.
   const [draft, setDraft] = useState(name);
+  // El servidor manda tras cada refresh (mismo criterio que FollowButton).
+  useEffect(() => setDraft(name), [name]);
   const [nameError, setNameError] = useState<string | null>(null);
   const saveName = () => {
     if (draft === name) return;
