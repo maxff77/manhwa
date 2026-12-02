@@ -145,13 +145,13 @@
     {
       "tool": "reticle_act",
       "anchor": {
-        "kind": "role",
-        "role": "button",
-        "name": "Añadir",
-        "within": [
-          "listitem",
-          "list"
-        ]
+        "kind": "testid",
+        "value": "anadir-jugador-devorador-de-acero",
+        "source": {
+          "file": "src/components/collection-editor.tsx",
+          "line": 183,
+          "column": 20
+        }
       },
       "args": {},
       "action": "click",
@@ -182,13 +182,13 @@
     {
       "tool": "reticle_act",
       "anchor": {
-        "kind": "role",
-        "role": "button",
-        "name": "Quitar",
-        "within": [
-          "listitem",
-          "list"
-        ]
+        "kind": "testid",
+        "value": "quitar-jugador-devorador-de-acero",
+        "source": {
+          "file": "src/components/collection-editor.tsx",
+          "line": 231,
+          "column": 18
+        }
       },
       "args": {},
       "action": "click",

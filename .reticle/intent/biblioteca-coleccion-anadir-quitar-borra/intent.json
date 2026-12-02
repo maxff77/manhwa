@@ -7,9 +7,9 @@
       "declaredAt": 1796239573819,
       "id": "flow:biblioteca-coleccion-anadir-quitar-borrar",
       "provenBy": {
-        "at": 1796241992536,
+        "at": 1796242739452,
         "grade": "asserted",
-        "verdictId": "flow_replay:biblioteca-coleccion-anadir-quitar-borrar:1796241992536"
+        "verdictId": "flow_replay:biblioteca-coleccion-anadir-quitar-borrar:1796242739452"
       },
       "state": "proved",
       "statement": "Un Usuario crea una Colección desde la Biblioteca, entra en su página privada, añade una Serie buscándola en el Catálogo, la quita sin confirmación y borra la Colección con un diálogo que dice cuántas Series se quitan y que siguen en el Catálogo; vuelve a la Biblioteca.",
@@ -18,7 +18,7 @@
       "surface": {
         "flow": "biblioteca-coleccion-anadir-quitar-borrar"
       },
-      "updatedAt": 1796241992548
+      "updatedAt": 1796242739462
     }
   },
   "subject": "biblioteca-coleccion-anadir-quitar-borra",

@@ -180,6 +180,7 @@ export function CollectionEditor({
                   <Button
                     size="sm"
                     variant="secondary"
+                    data-testid={`anadir-${result.slug}`}
                     isDisabled={pending}
                     onPress={() => mutate(`/api/collections/${id}/series/${result.id}`, "POST")}
                   >
@@ -227,6 +228,7 @@ export function CollectionEditor({
                 <Button
                   size="sm"
                   variant="tertiary"
+                  data-testid={`quitar-${row.unavailable ? row.id : row.slug}`}
                   isDisabled={pending}
                   onPress={() => mutate(`/api/collections/${id}/series/${row.id}`, "DELETE")}
                 >
