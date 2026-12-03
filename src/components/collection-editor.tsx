@@ -1,5 +1,23 @@
 "use client";
 
+import {
+  DndContext,
+  KeyboardSensor,
+  MouseSensor,
+  TouchSensor,
+  closestCenter,
+  useSensor,
+  useSensors,
+  type DragEndEvent,
+} from "@dnd-kit/core";
+import {
+  SortableContext,
+  arrayMove,
+  sortableKeyboardCoordinates,
+  useSortable,
+  verticalListSortingStrategy,
+} from "@dnd-kit/sortable";
+import { CSS } from "@dnd-kit/utilities";
 import { AlertDialog, Button, FieldError, Input, Label, SearchField, TextField } from "@heroui/react";
 import NextLink from "next/link";
 import { useRouter } from "next/navigation";
@@ -16,9 +34,40 @@ export type CollectionSeriesRow = {
 
 type SearchResult = { id: string; slug: string; title: string; coverUrl: string | null };
 
+/** Fila arrastrable: el asa lleva los sensores; el resto de la fila queda clicable. */
+function SortableRow({ row, children }: { row: CollectionSeriesRow; children: React.ReactNode }) {
+  const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } =
+    useSortable({ id: row.id });
+  return (
+    <li
+      ref={setNodeRef}
+      style={{ transform: CSS.Transform.toString(transform), transition }}
+      data-testid={row.unavailable ? `hueco-${row.id}` : `fila-${row.slug}`}
+      className={`flex items-center gap-3 rounded-lg bg-surface p-2 ${isDragging ? "relative z-10 opacity-80 shadow-lg" : ""}`}
+    >
+      <button
+        type="button"
+        ref={setActivatorNodeRef}
+        {...attributes}
+        {...listeners}
+        aria-label={`Reordenar ${row.title ?? "Serie no disponible"}`}
+        data-testid={`asa-${row.unavailable ? row.id : row.slug}`}
+        className="shrink-0 cursor-grab touch-none rounded-md px-1 py-2 text-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent active:cursor-grabbing"
+      >
+        <svg width="12" height="16" viewBox="0 0 12 16" fill="currentColor" aria-hidden="true">
+          <circle cx="3" cy="3" r="1.5" /><circle cx="9" cy="3" r="1.5" />
+          <circle cx="3" cy="8" r="1.5" /><circle cx="9" cy="8" r="1.5" />
+          <circle cx="3" cy="13" r="1.5" /><circle cx="9" cy="13" r="1.5" />
+        </svg>
+      </button>
+      {children}
+    </li>
+  );
+}
+
 /**
- * Gestión de una Colección (#46): renombrar inline, añadir por buscador del
- * Catálogo, quitar y borrar con confirmación. El orden por arrastre es #47.
+ * Gestión de una Colección (#46, #47): renombrar inline, añadir por buscador
+ * del Catálogo, quitar, borrar con confirmación y reordenar por arrastre.
  */
 export function CollectionEditor({
   id,
@@ -92,6 +141,39 @@ export function CollectionEditor({
     });
 
   const inCollection = new Set(rows.map((row) => row.id));
+
+  // Arrastre (#47): copia local del orden para mover la lista al instante.
+  // El servidor manda tras cada refresh (mismo criterio que el nombre).
+  const [order, setOrder] = useState(rows);
+  useEffect(() => setOrder(rows), [rows]);
+  const sensors = useSensors(
+    useSensor(MouseSensor, { activationConstraint: { distance: 5 } }),
+    useSensor(TouchSensor, { activationConstraint: { delay: 200, tolerance: 8 } }),
+    useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
+  );
+  const reorder = ({ active, over }: DragEndEvent) => {
+    if (!over || active.id === over.id) return;
+    const previous = order;
+    const from = previous.findIndex((row) => row.id === active.id);
+    const to = previous.findIndex((row) => row.id === over.id);
+    const next = arrayMove(previous, from, to);
+    setOrder(next);
+    startTransition(async () => {
+      setActionError(null);
+      const response = await fetch(`/api/collections/${id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ seriesIds: next.map((row) => row.id) }),
+      });
+      if (!response.ok) {
+        // Optimista con aviso: si guardar falla, la lista vuelve a su sitio.
+        setOrder(previous);
+        setActionError("No se pudo guardar el orden");
+        return;
+      }
+      router.refresh();
+    });
+  };
 
   // Borrar: confirmación con el recuento, como el menú de Capítulo (#41).
   const [confirming, setConfirming] = useState(false);
@@ -197,46 +279,46 @@ export function CollectionEditor({
         <h2 id="lista-title" className="text-xl font-semibold tracking-tight">
           Series
         </h2>
-        {rows.length === 0 ? (
+        {order.length === 0 ? (
           <p className="text-sm text-muted">Añade Series para empezar.</p>
         ) : (
-          <ul className="flex flex-col gap-2">
-            {rows.map((row) => (
-              <li
-                key={row.id}
-                data-testid={row.unavailable ? `hueco-${row.id}` : `fila-${row.slug}`}
-                className="flex items-center gap-3 rounded-lg bg-surface p-2"
-              >
-                <span className="relative aspect-2/3 w-10 shrink-0 overflow-hidden rounded-md bg-surface-tertiary">
-                  {row.coverUrl ? (
-                    <img alt="" src={row.coverUrl} loading="lazy" decoding="async" referrerPolicy="no-referrer" className="size-full object-cover" />
-                  ) : null}
-                </span>
-                {row.unavailable ? (
-                  <span className="flex-1 text-sm text-muted">Serie no disponible</span>
-                ) : (
-                  <NextLink
-                    href={`/series/${row.slug}`}
-                    className="flex-1 text-sm font-medium hover:underline hover:underline-offset-2"
-                  >
-                    {row.title}
-                    {row.number !== null ? (
-                      <span className="block text-xs text-muted tabular-nums">Capítulo {row.number}</span>
-                    ) : null}
-                  </NextLink>
-                )}
-                <Button
-                  size="sm"
-                  variant="tertiary"
-                  data-testid={`quitar-${row.unavailable ? row.id : row.slug}`}
-                  isDisabled={pending}
-                  onPress={() => mutate(`/api/collections/${id}/series/${row.id}`, "DELETE")}
-                >
-                  Quitar
-                </Button>
-              </li>
-            ))}
-          </ul>
+          <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={reorder}>
+            <SortableContext items={order.map((row) => row.id)} strategy={verticalListSortingStrategy}>
+              <ul className="flex flex-col gap-2">
+                {order.map((row) => (
+                  <SortableRow key={row.id} row={row}>
+                    <span className="relative aspect-2/3 w-10 shrink-0 overflow-hidden rounded-md bg-surface-tertiary">
+                      {row.coverUrl ? (
+                        <img alt="" src={row.coverUrl} loading="lazy" decoding="async" referrerPolicy="no-referrer" className="size-full object-cover" />
+                      ) : null}
+                    </span>
+                    {row.unavailable ? (
+                      <span className="flex-1 text-sm text-muted">Serie no disponible</span>
+                    ) : (
+                      <NextLink
+                        href={`/series/${row.slug}`}
+                        className="flex-1 text-sm font-medium hover:underline hover:underline-offset-2"
+                      >
+                        {row.title}
+                        {row.number !== null ? (
+                          <span className="block text-xs text-muted tabular-nums">Capítulo {row.number}</span>
+                        ) : null}
+                      </NextLink>
+                    )}
+                    <Button
+                      size="sm"
+                      variant="tertiary"
+                      data-testid={`quitar-${row.unavailable ? row.id : row.slug}`}
+                      isDisabled={pending}
+                      onPress={() => mutate(`/api/collections/${id}/series/${row.id}`, "DELETE")}
+                    >
+                      Quitar
+                    </Button>
+                  </SortableRow>
+                ))}
+              </ul>
+            </SortableContext>
+          </DndContext>
         )}
       </section>
 

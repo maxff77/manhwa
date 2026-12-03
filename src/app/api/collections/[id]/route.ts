@@ -4,7 +4,11 @@ import { getSession } from "@/lib/session";
 
 type Params = { params: Promise<{ id: string }> };
 
-/** Renombra una Colección (#45). Ajena o inexistente → 404, nunca revela que existe. */
+/**
+ * Renombra y/o reemplaza la pertenencia ordenada de una Colección (#45, #47).
+ * `seriesIds` reemplaza la pertenencia completa: omitir un id lo quita.
+ * Última escritura gana, sin versión. Ajena o inexistente → 404.
+ */
 export async function PATCH(request: Request, { params }: Params) {
   const session = await getSession();
   if (!session) {
@@ -20,10 +24,24 @@ export async function PATCH(request: Request, { params }: Params) {
   if (typeof body !== "object" || body === null || Array.isArray(body)) {
     return NextResponse.json({ error: "cuerpo inválido" }, { status: 400 });
   }
-  const name = (body as Record<string, unknown>).name;
+  const record = body as Record<string, unknown>;
+  const name = record.name;
+  const seriesIds = record.seriesIds;
+  if (name === undefined && seriesIds === undefined) {
+    return NextResponse.json({ error: "nada que actualizar" }, { status: 400 });
+  }
   // El nombre va tal cual lo escribe el Usuario: no se recorta ni se normaliza.
-  if (typeof name !== "string" || name.trim().length === 0 || name.length > 60) {
+  if (
+    name !== undefined &&
+    (typeof name !== "string" || name.trim().length === 0 || name.length > 60)
+  ) {
     return NextResponse.json({ error: "nombre de 1 a 60 caracteres" }, { status: 400 });
+  }
+  if (
+    seriesIds !== undefined &&
+    (!Array.isArray(seriesIds) || seriesIds.some((item) => typeof item !== "string"))
+  ) {
+    return NextResponse.json({ error: "seriesIds debe ser una lista de ids" }, { status: 400 });
   }
 
   const { id } = await params;
@@ -33,17 +51,52 @@ export async function PATCH(request: Request, { params }: Params) {
     return NextResponse.json({ error: "Colección inexistente" }, { status: 404 });
   }
 
-  const duplicate = await prisma.collection.findUnique({
-    where: { userId_name: { userId, name } },
-    select: { id: true },
-  });
-  if (duplicate && duplicate.id !== id) {
-    return NextResponse.json({ error: "Ya tienes una Colección con ese nombre" }, { status: 409 });
+  if (name !== undefined) {
+    const duplicate = await prisma.collection.findUnique({
+      where: { userId_name: { userId, name: name as string } },
+      select: { id: true },
+    });
+    if (duplicate && duplicate.id !== id) {
+      return NextResponse.json({ error: "Ya tienes una Colección con ese nombre" }, { status: 409 });
+    }
+  }
+
+  if (seriesIds !== undefined) {
+    const ids = seriesIds as string[];
+    if (new Set(ids).size !== ids.length) {
+      return NextResponse.json({ error: "seriesIds repetidos" }, { status: 400 });
+    }
+    // Solo ids que ya pertenecen a esta Colección: el contrato es reordenar,
+    // no añadir por aquí (añadir va por su ruta propia).
+    const current = await prisma.collectionSeries.findMany({
+      where: { collectionId: id },
+      select: { seriesId: true, addedAt: true },
+    });
+    const owned = new Map(current.map((row) => [row.seriesId, row.addedAt]));
+    if (ids.some((seriesId) => !owned.has(seriesId))) {
+      return NextResponse.json({ error: "Serie ajena a la Colección" }, { status: 400 });
+    }
+    await prisma.$transaction(async (tx) => {
+      // ponytail: reemplazo completo en dos pasos; con tope de 100 Series basta.
+      // `addedAt` se conserva: reordenar mueve el puesto, no reinicia la fecha
+      // en que la Serie entró a la Colección.
+      await tx.collectionSeries.deleteMany({ where: { collectionId: id } });
+      if (ids.length > 0) {
+        await tx.collectionSeries.createMany({
+          data: ids.map((seriesId, index) => ({
+            collectionId: id,
+            seriesId,
+            position: index + 1,
+            addedAt: owned.get(seriesId),
+          })),
+        });
+      }
+    });
   }
 
   const collection = await prisma.collection.update({
     where: { id },
-    data: { name },
+    data: name !== undefined ? { name: name as string } : {},
     select: { id: true, name: true },
   });
   return NextResponse.json(collection);

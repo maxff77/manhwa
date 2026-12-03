@@ -551,3 +551,258 @@ test("borrar la Colección pide confirmación con el recuento y vuelve a la Bibl
   // Las Series no se tocan.
   expect(await prisma.series.count({ where: { id: { in: [visible.id, otra.id] } } })).toBe(2);
 });
+
+test("PATCH con seriesIds deja las posiciones 1..N en el orden enviado (#47)", async ({ request }) => {
+  await lectora(request);
+  const series = [];
+  for (const n of [1, 2, 3]) {
+    series.push(
+      await seedSeries({ slug: `serie-${n}`, title: `Serie ${n}`, titleNormalized: `serie ${n}` }),
+    );
+  }
+  const { id } = await (await request.post("/api/collections", { data: { name: "Isekai" } })).json();
+  for (const serie of series) {
+    expect((await request.post(`/api/collections/${id}/series/${serie.id}`)).status()).toBe(204);
+  }
+  const addedAtAntes = new Map(
+    (
+      await prisma.collectionSeries.findMany({
+        where: { collectionId: id },
+        select: { seriesId: true, addedAt: true },
+      })
+    ).map((row) => [row.seriesId, row.addedAt.getTime()]),
+  );
+
+  const order = [series[2].id, series[0].id, series[1].id];
+  const response = await request.patch(`/api/collections/${id}`, { data: { seriesIds: order } });
+  expect(response.status()).toBe(200);
+  expect(await response.json()).toMatchObject({ id, name: "Isekai" });
+  expect(
+    (
+      await prisma.collectionSeries.findMany({
+        where: { collectionId: id },
+        orderBy: { position: "asc" },
+        select: { seriesId: true, position: true },
+      })
+    ).map((row) => [row.seriesId, row.position]),
+  ).toEqual([
+    [order[0], 1],
+    [order[1], 2],
+    [order[2], 3],
+  ]);
+
+  // Reordenar mueve el puesto, no la fecha en que la Serie entró.
+  const addedAtDespues = await prisma.collectionSeries.findMany({
+    where: { collectionId: id },
+    select: { seriesId: true, addedAt: true },
+  });
+  for (const row of addedAtDespues) {
+    expect(row.addedAt.getTime()).toBe(addedAtAntes.get(row.seriesId));
+  }
+
+  // Omitir un id lo quita de la Colección y compacta a 1..N.
+  expect(
+    (await request.patch(`/api/collections/${id}`, { data: { seriesIds: [series[2].id, series[0].id] } })).status(),
+  ).toBe(200);
+  expect(
+    (
+      await prisma.collectionSeries.findMany({
+        where: { collectionId: id },
+        orderBy: { position: "asc" },
+        select: { seriesId: true, position: true },
+      })
+    ).map((row) => [row.seriesId, row.position]),
+  ).toEqual([
+    [series[2].id, 1],
+    [series[0].id, 2],
+  ]);
+
+  // Un id ajeno a la Colección se rechaza sin tocar el orden guardado.
+  const ajena = await seedSeries({ slug: "ajena", title: "Ajena", titleNormalized: "ajena" });
+  const rejected = await request.patch(`/api/collections/${id}`, {
+    data: { seriesIds: [series[0].id, ajena.id] },
+  });
+  expect(rejected.status()).toBe(400);
+  expect((await rejected.json()).error).toBeTruthy();
+  expect(
+    (
+      await prisma.collectionSeries.findMany({
+        where: { collectionId: id },
+        orderBy: { position: "asc" },
+        select: { seriesId: true, position: true },
+      })
+    ).map((row) => [row.seriesId, row.position]),
+  ).toEqual([
+    [series[2].id, 1],
+    [series[0].id, 2],
+  ]);
+});
+
+test("PATCH con seriesIds conserva la Serie retirada en el orden enviado (#47)", async ({ request }) => {
+  const user = await lectora(request);
+  const { collection, visible, retirada, otra } = await coleccionConHueco(user.id);
+
+  // El hueco se arrastra como cualquier fila: su id va en la lista.
+  const order = [retirada.id, otra.id, visible.id];
+  const response = await request.patch(`/api/collections/${collection.id}`, {
+    data: { seriesIds: order },
+  });
+  expect(response.status()).toBe(200);
+  expect(
+    (
+      await prisma.collectionSeries.findMany({
+        where: { collectionId: collection.id },
+        orderBy: { position: "asc" },
+        select: { seriesId: true, position: true },
+      })
+    ).map((row) => [row.seriesId, row.position]),
+  ).toEqual([
+    [retirada.id, 1],
+    [otra.id, 2],
+    [visible.id, 3],
+  ]);
+  // La Serie retirada sigue marcada, no resucita por reordenar.
+  expect(
+    (await prisma.series.findUniqueOrThrow({ where: { id: retirada.id } })).deletedAt,
+  ).not.toBeNull();
+});
+
+/** Orden de las filas tal como se ven en la página. */
+function ordenVisible(page: import("@playwright/test").Page) {
+  return page
+    .locator('[data-testid^="fila-"], [data-testid^="hueco-"]')
+    .evaluateAll((nodes) => nodes.map((node) => node.getAttribute("data-testid")));
+}
+
+test("reordenar con el teclado guarda el orden y sobrevive a recargar (#47)", async ({ page }) => {
+  const user = await lectoraEnNavegador(page, page.request);
+  const { collection, visible, retirada, otra } = await coleccionConHueco(user.id);
+  const url = `/biblioteca/colecciones/${collection.id}`;
+  await page.goto(url);
+
+  // El hueco baja del puesto 2 al 3; las visibles suben una posición.
+  const esperado = [`fila-${visible.slug}`, `fila-${otra.slug}`, `hueco-${retirada.id}`];
+  expect(await ordenVisible(page)).toEqual([
+    `fila-${visible.slug}`,
+    `hueco-${retirada.id}`,
+    `fila-${otra.slug}`,
+  ]);
+
+  // Espacio coge el hueco, flecha abajo lo mueve, Espacio lo suelta.
+  // El KeyboardSensor engancha su listener de keydown en un setTimeout: sin
+  // esa pausa la flecha llega antes y se pierde (medido con una sonda).
+  // La región live es aria-atomic y solo refleja el último anuncio; esperar
+  // texto intermedio es frágil. Se usa waitForTimeout como en la sonda que
+  // validó el comportamiento real del sensor.
+  const asa = page.getByTestId(`asa-${retirada.id}`);
+  await asa.focus();
+  await page.keyboard.press("Space");
+  await page.waitForTimeout(300);
+  await page.keyboard.press("ArrowDown");
+  await page.waitForTimeout(400);
+  await page.keyboard.press("Space");
+
+  await expect.poll(() => ordenVisible(page)).toEqual(esperado);
+  await expect
+    .poll(async () =>
+      (
+        await prisma.collectionSeries.findMany({
+          where: { collectionId: collection.id },
+          orderBy: { position: "asc" },
+          select: { seriesId: true, position: true },
+        })
+      ).map((row) => [row.seriesId, row.position]),
+    )
+    .toEqual([
+      [visible.id, 1],
+      [otra.id, 2],
+      [retirada.id, 3],
+    ]);
+
+  // El orden persiste al recargar y al reabrir la Colección.
+  await page.reload();
+  await expect.poll(() => ordenVisible(page)).toEqual(esperado);
+  await page.goto("/biblioteca");
+  await page.getByTestId(`coleccion-${collection.id}`).click();
+  await expect.poll(() => ordenVisible(page)).toEqual(esperado);
+});
+
+/** Arrastra el asa de una fila hasta el centro de otra con el ratón. */
+async function arrastrar(
+  page: import("@playwright/test").Page,
+  desde: import("@playwright/test").Locator,
+  hasta: import("@playwright/test").Locator,
+) {
+  const origen = await desde.boundingBox();
+  const destino = await hasta.boundingBox();
+  if (!origen || !destino) throw new Error("sin caja para arrastrar");
+  await page.mouse.move(origen.x + origen.width / 2, origen.y + origen.height / 2);
+  await page.mouse.down();
+  // El MouseSensor exige 5px de recorrido antes de activar el arrastre.
+  await page.mouse.move(origen.x + origen.width / 2, origen.y + origen.height / 2 + 10);
+  await page.mouse.move(destino.x + destino.width / 2, destino.y + destino.height / 2, { steps: 10 });
+  await page.mouse.up();
+}
+
+test("reordenar con el ratón guarda el orden y sobrevive a recargar (#47)", async ({ page }) => {
+  const user = await lectoraEnNavegador(page, page.request);
+  const { collection, visible, retirada, otra } = await coleccionConHueco(user.id);
+  await page.goto(`/biblioteca/colecciones/${collection.id}`);
+
+  // La última visible sube al primer puesto arrastrando su asa.
+  await arrastrar(page, page.getByTestId(`asa-${otra.slug}`), page.getByTestId(`fila-${visible.slug}`));
+  const esperado = [`fila-${otra.slug}`, `fila-${visible.slug}`, `hueco-${retirada.id}`];
+  await expect.poll(() => ordenVisible(page)).toEqual(esperado);
+  await expect
+    .poll(async () =>
+      (
+        await prisma.collectionSeries.findMany({
+          where: { collectionId: collection.id },
+          orderBy: { position: "asc" },
+          select: { seriesId: true, position: true },
+        })
+      ).map((row) => [row.seriesId, row.position]),
+    )
+    .toEqual([
+      [otra.id, 1],
+      [visible.id, 2],
+      [retirada.id, 3],
+    ]);
+
+  await page.reload();
+  await expect.poll(() => ordenVisible(page)).toEqual(esperado);
+});
+
+test("un fallo al guardar el orden revierte la lista y muestra el aviso (#47)", async ({ page }) => {
+  const user = await lectoraEnNavegador(page, page.request);
+  const { collection, visible, retirada, otra } = await coleccionConHueco(user.id);
+  await page.goto(`/biblioteca/colecciones/${collection.id}`);
+  const original = [`fila-${visible.slug}`, `hueco-${retirada.id}`, `fila-${otra.slug}`];
+
+  // Solo el PATCH de orden falla; el resto de la página sigue funcionando.
+  await page.route(`**/api/collections/${collection.id}`, (route) =>
+    route.request().method() === "PATCH"
+      ? route.fulfill({ status: 500, contentType: "application/json", body: '{"error":"fallo"}' })
+      : route.continue(),
+  );
+
+  await arrastrar(page, page.getByTestId(`asa-${otra.slug}`), page.getByTestId(`fila-${visible.slug}`));
+
+  // El aviso aparece y la lista vuelve a su orden anterior. Next también
+  // monta un role=alert para anunciar rutas: se ancla por el texto del aviso.
+  await expect(page.getByText("No se pudo guardar el orden")).toBeVisible();
+  await expect.poll(() => ordenVisible(page)).toEqual(original);
+  expect(
+    (
+      await prisma.collectionSeries.findMany({
+        where: { collectionId: collection.id },
+        orderBy: { position: "asc" },
+        select: { seriesId: true, position: true },
+      })
+    ).map((row) => [row.seriesId, row.position]),
+  ).toEqual([
+    [visible.id, 1],
+    [retirada.id, 2],
+    [otra.id, 3],
+  ]);
+});
