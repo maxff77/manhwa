@@ -55,6 +55,18 @@
       "subject": "biblioteca"
     },
     {
+      "id": "inline:turning-on-compartir-con-enlace-creates-a-public-80c61384",
+      "statement": "Turning on Compartir con enlace creates a public link and shows the ful…",
+      "status": "proved",
+      "subject": "biblioteca"
+    },
+    {
+      "id": "inline:when-the-browser-denies-the-clipboard-copiar-sho-e375e2b6",
+      "statement": "When the browser denies the clipboard, Copiar shows a short message tel…",
+      "status": "proved",
+      "subject": "biblioteca"
+    },
+    {
       "id": "flow:biblioteca-coleccion-anadir-quitar-borrar",
       "statement": "Un Usuario crea una Colección desde la Biblioteca, entra en su página p…",
       "status": "proved",

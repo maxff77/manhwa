@@ -250,6 +250,58 @@
         "route": "/biblioteca/colecciones/cmx6f7xx8023sksuib6esggrv"
       },
       "updatedAt": 1796239499335
+    },
+    "inline:turning-on-compartir-con-enlace-creates-a-public-80c61384": {
+      "binding": {
+        "kind": "element",
+        "query": {
+          "testid": "copiar-enlace"
+        }
+      },
+      "declaredAt": 1796377993721,
+      "id": "inline:turning-on-compartir-con-enlace-creates-a-public-80c61384",
+      "provenBy": {
+        "at": 1796377994430,
+        "grade": "presence",
+        "runId": "drive-4cd4fa678aaa8ed9",
+        "verdictId": "reticle_act_and_wait:1796377994430"
+      },
+      "state": "proved",
+      "statement": "Turning on Compartir con enlace creates a public link and shows the full URL in a read-only field with a Copiar button.",
+      "status": "proved",
+      "subject": "biblioteca",
+      "surface": {
+        "files": [
+          "src/components/collection-editor.tsx"
+        ],
+        "route": "/biblioteca/colecciones/cmx81ydho0000yguisvt6vs0x"
+      },
+      "updatedAt": 1796377994444
+    },
+    "inline:when-the-browser-denies-the-clipboard-copiar-sho-e375e2b6": {
+      "binding": {
+        "contains": "No se pudo copiar",
+        "kind": "text"
+      },
+      "declaredAt": 1796379202965,
+      "id": "inline:when-the-browser-denies-the-clipboard-copiar-sho-e375e2b6",
+      "provenBy": {
+        "at": 1796379203523,
+        "grade": "presence",
+        "runId": "drive-4cd4fa678aaa8ed9",
+        "verdictId": "reticle_act_and_wait:1796379203523"
+      },
+      "state": "proved",
+      "statement": "When the browser denies the clipboard, Copiar shows a short message telling the Usuario to select the link and copy it by hand, instead of failing silently.",
+      "status": "proved",
+      "subject": "biblioteca",
+      "surface": {
+        "files": [
+          "src/components/collection-editor.tsx"
+        ],
+        "route": "/biblioteca/colecciones/cmx81ydho0000yguisvt6vs0x"
+      },
+      "updatedAt": 1796379203539
     }
   },
   "subject": "biblioteca",
