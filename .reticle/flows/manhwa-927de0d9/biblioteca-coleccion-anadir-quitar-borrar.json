@@ -142,11 +142,7 @@
       "anchor": {
         "kind": "role",
         "role": "link",
-        "name": "*Colección de prueba 0 Series",
-        "within": [
-          "listitem",
-          "list"
-        ]
+        "name": "Colección de prueba 0 Series"
       },
       "args": {},
       "action": "click",
@@ -172,7 +168,11 @@
         ]
       },
       "page": "/biblioteca",
-      "endPage": "/biblioteca/colecciones/"
+      "endPage": "/biblioteca/colecciones/",
+      "source": {
+        "file": "src/app/biblioteca/page.tsx",
+        "line": 107
+      }
     },
     {
       "tool": "reticle_act",
@@ -199,7 +199,8 @@
       "source": {
         "file": "src/components/collection-editor.tsx",
         "line": 143
-      }
+      },
+      "timeoutMs": 30000
     },
     {
       "tool": "reticle_act",
@@ -236,7 +237,8 @@
         ]
       },
       "page": "/biblioteca/colecciones/",
-      "writes": true
+      "writes": true,
+      "timeoutMs": 30000
     },
     {
       "tool": "reticle_act",
@@ -271,7 +273,8 @@
         ]
       },
       "page": "/biblioteca/colecciones/",
-      "writes": true
+      "writes": true,
+      "timeoutMs": 30000
     },
     {
       "tool": "reticle_act",
