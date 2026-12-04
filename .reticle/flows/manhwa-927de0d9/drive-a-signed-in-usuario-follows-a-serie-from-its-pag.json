@@ -178,7 +178,8 @@
     {
       "kind": "stale-response-applied",
       "step": -1,
-      "state": "open"
+      "state": "open",
+      "cleanRuns": 1
     }
   ]
 }

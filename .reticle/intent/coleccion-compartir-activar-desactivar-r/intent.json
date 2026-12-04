@@ -21,9 +21,9 @@
       "declaredAt": 1796355355722,
       "id": "flow:coleccion-compartir-activar-desactivar-rotar",
       "provenBy": {
-        "at": 1796362914986,
+        "at": 1796390758960,
         "grade": "asserted",
-        "verdictId": "flow_replay:coleccion-compartir-activar-desactivar-rotar:1796362914986"
+        "verdictId": "flow_replay:coleccion-compartir-activar-desactivar-rotar:1796390758960"
       },
       "state": "proved",
       "statement": "A signed-in Usuario turns on Compartir con enlace and the public URL appears in a read-only field. Turning it off removes the field and kills the link. Turning it on again gives a different URL, so a leaked link does not come back.",
@@ -32,7 +32,7 @@
       "surface": {
         "flow": "coleccion-compartir-activar-desactivar-rotar"
       },
-      "updatedAt": 1796362914992
+      "updatedAt": 1796390758964
     }
   },
   "subject": "coleccion-compartir-activar-desactivar-r",

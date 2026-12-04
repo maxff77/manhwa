@@ -7,9 +7,9 @@
       "declaredAt": 1796132038179,
       "id": "flow:drive-a-signed-in-usuario-follows-a-serie-from-its-pag",
       "provenBy": {
-        "at": 1796137006790,
+        "at": 1796390785544,
         "grade": "asserted",
-        "verdictId": "flow_replay:drive-a-signed-in-usuario-follows-a-serie-from-its-pag:1796137006790"
+        "verdictId": "flow_replay:drive-a-signed-in-usuario-follows-a-serie-from-its-pag:1796390785544"
       },
       "state": "proved",
       "statement": "A signed-in Usuario follows a Serie from its page and the button shows Siguiendo.",
@@ -18,7 +18,7 @@
       "surface": {
         "flow": "drive-a-signed-in-usuario-follows-a-serie-from-its-pag"
       },
-      "updatedAt": 1796137006802
+      "updatedAt": 1796390785550
     }
   },
   "subject": "drive-a-signed-in-usuario-follows-a-seri",
