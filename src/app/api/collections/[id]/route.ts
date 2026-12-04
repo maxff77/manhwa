@@ -1,3 +1,4 @@
+import { randomBytes } from "node:crypto";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { getSession } from "@/lib/session";
@@ -5,7 +6,8 @@ import { getSession } from "@/lib/session";
 type Params = { params: Promise<{ id: string }> };
 
 /**
- * Renombra y/o reemplaza la pertenencia ordenada de una Colección (#45, #47).
+ * Renombra, reemplaza la pertenencia ordenada y/o activa el enlace público
+ * de una Colección (#45, #47, #48).
  * `seriesIds` reemplaza la pertenencia completa: omitir un id lo quita.
  * Última escritura gana, sin versión. Ajena o inexistente → 404.
  */
@@ -27,8 +29,12 @@ export async function PATCH(request: Request, { params }: Params) {
   const record = body as Record<string, unknown>;
   const name = record.name;
   const seriesIds = record.seriesIds;
-  if (name === undefined && seriesIds === undefined) {
+  const shared = record.shared;
+  if (name === undefined && seriesIds === undefined && shared === undefined) {
     return NextResponse.json({ error: "nada que actualizar" }, { status: 400 });
+  }
+  if (shared !== undefined && typeof shared !== "boolean") {
+    return NextResponse.json({ error: "shared debe ser booleano" }, { status: 400 });
   }
   // El nombre va tal cual lo escribe el Usuario: no se recorta ni se normaliza.
   if (
@@ -94,10 +100,17 @@ export async function PATCH(request: Request, { params }: Params) {
     });
   }
 
+  // #48: activar genera un identificador opaco nuevo; desactivar lo vacía.
+  // Reactivar nunca devuelve el anterior: el enlace filtrado no resucita.
+  const shareId = shared === undefined ? undefined : shared ? randomBytes(16).toString("base64url") : null;
+
   const collection = await prisma.collection.update({
     where: { id },
-    data: name !== undefined ? { name: name as string } : {},
-    select: { id: true, name: true },
+    data: {
+      ...(name !== undefined ? { name: name as string } : {}),
+      ...(shareId !== undefined ? { shareId } : {}),
+    },
+    select: { id: true, name: true, shareId: true },
   });
   return NextResponse.json(collection);
 }

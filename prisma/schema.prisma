@@ -306,6 +306,9 @@ model Collection {
   id        String   @id @default(cuid())
   userId    String
   name      String
+  /// Identificador opaco del enlace público (#48). Null = privada. Se genera al
+  /// activar y se vacía al desactivar: reactivar da otro, nunca el anterior.
+  shareId   String?  @unique
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 

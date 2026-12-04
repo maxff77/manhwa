@@ -18,7 +18,17 @@ import {
   verticalListSortingStrategy,
 } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
-import { AlertDialog, Button, FieldError, Input, Label, SearchField, TextField } from "@heroui/react";
+import {
+  AlertDialog,
+  Button,
+  FieldError,
+  Input,
+  InputGroup,
+  Label,
+  SearchField,
+  Switch,
+  TextField,
+} from "@heroui/react";
 import NextLink from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, useTransition } from "react";
@@ -73,10 +83,12 @@ export function CollectionEditor({
   id,
   name,
   rows,
+  shareId,
 }: {
   id: string;
   name: string;
   rows: CollectionSeriesRow[];
+  shareId: string | null;
 }) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
@@ -188,8 +200,49 @@ export function CollectionEditor({
       router.push("/biblioteca");
     });
 
+  // Compartir (#48): el servidor manda el shareId tras cada refresh. Copia local
+  // para que el interruptor y la URL respondan al instante.
+  const [share, setShare] = useState(shareId);
+  useEffect(() => setShare(shareId), [shareId]);
+  const [copied, setCopied] = useState(false);
+  // El origen solo existe en el navegador: leerlo durante el render rompe el
+  // SSR de una Colección ya compartida. Se fija al montar; hasta entonces el
+  // campo muestra la ruta relativa.
+  const [origin, setOrigin] = useState("");
+  useEffect(() => setOrigin(window.location.origin), []);
+  const toggleShare = (next: boolean) =>
+    startTransition(async () => {
+      setActionError(null);
+      const response = await fetch(`/api/collections/${id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ shared: next }),
+      });
+      if (!response.ok) {
+        setActionError("No se pudo actualizar el enlace");
+        return;
+      }
+      const body = (await response.json()) as { shareId: string | null };
+      setShare(body.shareId);
+      setCopied(false);
+      router.refresh();
+    });
+  const copyLink = async (url: string) => {
+    try {
+      await navigator.clipboard.writeText(url);
+      setCopied(true);
+    } catch {
+      // El navegador niega el portapapeles sin foco o sin permiso: el enlace
+      // sigue en un campo de solo lectura, así que se puede copiar a mano.
+      setActionError("No se pudo copiar; selecciona el enlace y cópialo a mano");
+    }
+  };
+
   const count = rows.filter((row) => !row.unavailable).length;
   const unavailable = rows.length - count;
+  // La URL completa se arma con el origen del navegador; en el servidor solo
+  // existe la ruta, así que el SSR no lee `window`.
+  const shareUrl = share ? `${origin}/compartida/${share}` : null;
 
   return (
     <div className="flex flex-col gap-8">
@@ -221,6 +274,38 @@ export function CollectionEditor({
         {count === 1 ? "1 Serie" : `${count} Series`}
         {unavailable > 0 ? ` · +${unavailable} no disponible${unavailable === 1 ? "" : "s"}` : ""}
       </p>
+
+      <section aria-labelledby="compartir-title" className="flex flex-col gap-3">
+        <h2 id="compartir-title" className="sr-only">
+          Compartir
+        </h2>
+        <Switch isSelected={Boolean(share)} isDisabled={pending} onChange={toggleShare}>
+          <Switch.Content>
+            <Switch.Control>
+              <Switch.Thumb />
+            </Switch.Control>
+            <span data-testid="interruptor-compartir">Compartir con enlace</span>
+          </Switch.Content>
+        </Switch>
+        {shareUrl ? (
+          <TextField fullWidth value={shareUrl} isReadOnly>
+            <Label className="sr-only">Enlace público de la Colección</Label>
+            <InputGroup fullWidth>
+              <InputGroup.Input data-testid="enlace-compartido" />
+              <InputGroup.Suffix className="pe-0">
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  data-testid="copiar-enlace"
+                  onPress={() => copyLink(shareUrl)}
+                >
+                  {copied ? "Copiado" : "Copiar"}
+                </Button>
+              </InputGroup.Suffix>
+            </InputGroup>
+          </TextField>
+        ) : null}
+      </section>
 
       <section aria-labelledby="buscar-title" className="flex flex-col gap-3">
         <h2 id="buscar-title" className="text-xl font-semibold tracking-tight">

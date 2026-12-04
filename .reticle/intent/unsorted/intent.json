@@ -526,6 +526,24 @@
       "status": "proposed",
       "subject": "unsorted",
       "updatedAt": 1795805636649
+    },
+    "inline:turning-off-compartir-con-enlace-kills-the-publi-f1d42a71": {
+      "binding": {
+        "kind": "not",
+        "predicate": {
+          "kind": "element",
+          "query": {
+            "testid": "enlace-compartido"
+          }
+        }
+      },
+      "declaredAt": 1796345178213,
+      "id": "inline:turning-off-compartir-con-enlace-kills-the-publi-f1d42a71",
+      "state": "bound",
+      "statement": "Turning off Compartir con enlace kills the public link: the URL field disappears and the shareId is cleared.",
+      "status": "proposed",
+      "subject": "unsorted",
+      "updatedAt": 1796345178232
     }
   },
   "subject": "unsorted",

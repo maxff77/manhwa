@@ -806,3 +806,191 @@ test("un fallo al guardar el orden revierte la lista y muestra el aviso (#47)", 
     [otra.id, 3],
   ]);
 });
+
+/** Colección con Progreso del dueño en la primera Serie visible (#48). */
+async function coleccionConProgreso(userId: string) {
+  const base = await coleccionConHueco(userId);
+  const source = await prisma.source.create({ data: { slug: "fake", name: "Fuente falsa" } });
+  const chapter = await prisma.chapter.create({
+    data: { seriesId: base.visible.id, sourceId: source.id, externalId: "capitulo-7", number: 7 },
+  });
+  await prisma.progress.create({
+    data: { userId, seriesId: base.visible.id, chapterId: chapter.id, page: 3 },
+  });
+  return { ...base, chapter };
+}
+
+test("PATCH shared activa el enlace, lo rota al reactivar y lo revoca (#48)", async ({ request }) => {
+  const user = await lectora(request);
+  const collection = await prisma.collection.create({ data: { userId: user.id, name: "Isekai" } });
+  const url = `/api/collections/${collection.id}`;
+
+  // Privada por defecto.
+  expect(collection.shareId).toBeNull();
+
+  const activado = await request.patch(url, { data: { shared: true } });
+  expect(activado.status()).toBe(200);
+  const primero = (await activado.json()).shareId as string;
+  expect(typeof primero).toBe("string");
+  expect(primero.length).toBeGreaterThan(0);
+  // Opaco: no derivado del id interno ni del nombre.
+  expect(primero).not.toContain(collection.id);
+  expect((await prisma.collection.findUniqueOrThrow({ where: { id: collection.id } })).shareId).toBe(primero);
+
+  // Desactivar lo vacía y el enlace muere.
+  const apagado = await request.patch(url, { data: { shared: false } });
+  expect(apagado.status()).toBe(200);
+  expect((await apagado.json()).shareId).toBeNull();
+  expect((await request.get(`/compartida/${primero}`)).status()).toBe(404);
+
+  // Reactivar da otro distinto: el enlace filtrado no resucita.
+  const segundo = (await (await request.patch(url, { data: { shared: true } })).json()).shareId as string;
+  expect(segundo).not.toBe(primero);
+  expect((await request.get(`/compartida/${primero}`)).status()).toBe(404);
+  expect((await request.get(`/compartida/${segundo}`)).status()).toBe(200);
+
+  // `shared` no booleano → 400 sin tocar el enlace.
+  expect((await request.patch(url, { data: { shared: "si" } })).status()).toBe(400);
+  expect((await prisma.collection.findUniqueOrThrow({ where: { id: collection.id } })).shareId).toBe(segundo);
+});
+
+test("activar el enlace de una Colección ajena responde 404 y no la comparte (#48)", async ({ request, browser }) => {
+  await lectora(request);
+  const collection = await prisma.collection.create({
+    data: { userId: (await prisma.user.findUniqueOrThrow({ where: { email: "ana@example.com" } })).id, name: "Isekai" },
+  });
+  const otra = await browser.newContext();
+  try {
+    await verifiedUser(otra.request, {
+      email: "bea@example.com",
+      password: PASSWORD,
+      username: "bea_lectora",
+    });
+    const response = await otra.request.patch(`/api/collections/${collection.id}`, {
+      data: { shared: true },
+    });
+    expect(response.status()).toBe(404);
+    expect((await response.json()).error).toBeTruthy();
+  } finally {
+    await otra.close();
+  }
+  expect((await prisma.collection.findUniqueOrThrow({ where: { id: collection.id } })).shareId).toBeNull();
+});
+
+test("un shareId inexistente responde 404 (#48)", async ({ request }) => {
+  expect((await request.get("/compartida/no-existe-este-enlace")).status()).toBe(404);
+});
+
+test("la vista pública muestra el Capítulo del dueño, oculta el hueco y no ofrece edición (#48)", async ({ page, browser }) => {
+  const user = await lectoraEnNavegador(page, page.request);
+  const { collection, visible, retirada, otra, chapter } = await coleccionConProgreso(user.id);
+  const shareId = "enlace-publico-de-prueba";
+  await prisma.collection.update({ where: { id: collection.id }, data: { shareId } });
+
+  // Sin sesión: contexto limpio, sin cookie.
+  const anon = await browser.newContext();
+  try {
+    const visitante = await anon.newPage();
+    const response = await visitante.goto(`/compartida/${shareId}`);
+    expect(response?.status()).toBe(200);
+
+    await expect(visitante.getByRole("heading", { name: "Isekai", level: 1 })).toBeVisible();
+    // Solo las visibles cuentan y se listan, en el orden curado.
+    await expect(visitante.getByText("2 Series")).toBeVisible();
+    const filas = visitante.locator('[data-testid^="publica-"]');
+    await expect(filas).toHaveCount(2);
+    await expect(filas.nth(0)).toHaveAttribute("data-testid", `publica-${visible.slug}`);
+    await expect(filas.nth(1)).toHaveAttribute("data-testid", `publica-${otra.slug}`);
+    expect(await filas.evaluateAll((nodes) => nodes.map((n) => n.getAttribute("data-testid")))).not.toContain(
+      `publica-${retirada.slug}`,
+    );
+
+    // El «Capítulo N» del Progreso del dueño, sin Página ni porcentaje ni Leído.
+    await expect(filas.nth(0)).toContainText(`Capítulo ${chapter.number}`);
+    await expect(visitante.getByText(/Página/)).toHaveCount(0);
+    await expect(visitante.getByText(/%/)).toHaveCount(0);
+    await expect(visitante.getByText("Leído", { exact: true })).toHaveCount(0);
+
+    // Cada Serie enlaza a su página; ningún control de edición.
+    await expect(filas.nth(0).getByRole("link")).toHaveAttribute("href", `/series/${visible.slug}`);
+    for (const testid of ["quitar-", "borrar-coleccion", "buscador-coleccion", "interruptor-compartir", "asa-"]) {
+      await expect(visitante.locator(`[data-testid^="${testid}"]`)).toHaveCount(0);
+    }
+    await expect(visitante.getByRole("button", { name: "Quitar" })).toHaveCount(0);
+    await expect(visitante.getByRole("button", { name: "Borrar" })).toHaveCount(0);
+
+    // No identifica al dueño: ni @usuario ni nombre visible.
+    await expect(visitante.getByText(`@${user.username ?? ""}`)).toHaveCount(0);
+    await expect(visitante.locator("body")).not.toContainText("ana_lectora");
+
+    // Barra normal de la app para navegar el Catálogo.
+    await expect(visitante.getByRole("link", { name: "Suki" })).toBeVisible();
+    await expect(visitante.getByRole("link", { name: "Biblioteca" })).toBeVisible();
+
+    // El Progreso del dueño cambia mientras lee: sin caché, la siguiente carga lo refleja.
+    const siguiente = await prisma.chapter.create({
+      data: { seriesId: visible.id, sourceId: chapter.sourceId, externalId: "capitulo-8", number: 8 },
+    });
+    await prisma.progress.update({
+      where: { userId_seriesId: { userId: user.id, seriesId: visible.id } },
+      data: { chapterId: siguiente.id, page: 1 },
+    });
+    await visitante.reload();
+    await expect(filas.nth(0)).toContainText("Capítulo 8");
+  } finally {
+    await anon.close();
+  }
+});
+
+test("el interruptor comparte, muestra la URL copiable y al desactivar mata el enlace (#48)", async ({ page, browser }) => {
+  const user = await lectoraEnNavegador(page, page.request);
+  const { collection, visible } = await coleccionConProgreso(user.id);
+  await page.goto(`/biblioteca/colecciones/${collection.id}`);
+
+  const interruptor = page.getByRole("switch", { name: "Compartir con enlace" });
+  // El input real del Switch está recortado (13 px, clip: inset(50%)): Playwright
+  // no lo clica por actionability. La pista visible sí recibe el clic y dispara
+  // onChange, igual que en tests/follow.spec.ts.
+  const pista = page.locator(".switch__control");
+  await expect(interruptor).not.toBeChecked();
+  await expect(page.getByTestId("enlace-compartido")).toHaveCount(0);
+
+  await pista.click();
+  const campo = page.getByTestId("enlace-compartido");
+  await expect(campo).toBeVisible();
+  const url = await campo.inputValue();
+  const shareId = (await prisma.collection.findUniqueOrThrow({ where: { id: collection.id } })).shareId;
+  expect(shareId).toBeTruthy();
+  expect(url).toBe(`http://127.0.0.1:3100/compartida/${shareId}`);
+  // Solo lectura: el Usuario no edita el enlace a mano.
+  await expect(campo).toHaveAttribute("readonly", "");
+
+  // Copiar deja la URL en el portapapeles y confirma en el botón.
+  await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
+  await page.getByTestId("copiar-enlace").click();
+  await expect(page.getByTestId("copiar-enlace")).toHaveText("Copiado");
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(url);
+
+  // El enlace abre sin sesión y muestra la Serie con su Capítulo.
+  const anon = await browser.newContext();
+  try {
+    const visitante = await anon.newPage();
+    expect((await visitante.goto(`/compartida/${shareId}`))?.status()).toBe(200);
+    await expect(visitante.getByTestId(`publica-${visible.slug}`)).toContainText("Capítulo 7");
+  } finally {
+    await anon.close();
+  }
+
+  // Desactivar: el campo desaparece y el enlace responde 404.
+  await pista.click();
+  await expect(page.getByTestId("enlace-compartido")).toHaveCount(0);
+  await expect
+    .poll(async () => (await prisma.collection.findUniqueOrThrow({ where: { id: collection.id } })).shareId)
+    .toBeNull();
+  expect((await page.request.get(`/compartida/${shareId}`)).status()).toBe(404);
+
+  // Reactivar da una URL nueva, nunca la anterior.
+  await pista.click();
+  await expect(page.getByTestId("enlace-compartido")).toBeVisible();
+  expect(await page.getByTestId("enlace-compartido").inputValue()).not.toBe(url);
+});

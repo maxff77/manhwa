@@ -61,7 +61,7 @@ export default async function CollectionPage({ params }: Params) {
   // Solo el dueño la ve: una Colección ajena responde 404, igual que la API.
   const collection = await prisma.collection.findFirst({
     where: { id, userId: session.user.id },
-    select: { id: true, name: true },
+    select: { id: true, name: true, shareId: true },
   });
   if (!collection) notFound();
 
@@ -74,7 +74,12 @@ export default async function CollectionPage({ params }: Params) {
         id="contenido"
         className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-8 px-4 pt-8 pb-16 sm:px-6 sm:pt-10"
       >
-        <CollectionEditor id={collection.id} name={collection.name} rows={rows} />
+        <CollectionEditor
+          id={collection.id}
+          name={collection.name}
+          rows={rows}
+          shareId={collection.shareId}
+        />
       </main>
     </div>
   );

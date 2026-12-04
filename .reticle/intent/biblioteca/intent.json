@@ -250,6 +250,58 @@
         "route": "/biblioteca/colecciones/cmx6f7xx8023sksuib6esggrv"
       },
       "updatedAt": 1796239499335
+    },
+    "inline:the-copiar-button-copies-the-full-public-url-to-32ef11ae": {
+      "binding": {
+        "contains": "Copiado",
+        "kind": "text"
+      },
+      "declaredAt": 1796334241682,
+      "id": "inline:the-copiar-button-copies-the-full-public-url-to-32ef11ae",
+      "provenBy": {
+        "at": 1796334983848,
+        "grade": "presence",
+        "runId": "drive-2689aff9e5e1e64b",
+        "verdictId": "reticle_act_and_wait:1796334983848"
+      },
+      "state": "proved",
+      "statement": "The Copiar button copies the full public URL to the clipboard and confirms it on the button.",
+      "status": "proved",
+      "subject": "biblioteca",
+      "surface": {
+        "files": [
+          "src/components/collection-editor.tsx"
+        ],
+        "route": "/biblioteca/colecciones/cmx81ydho0000yguisvt6vs0x"
+      },
+      "updatedAt": 1796334983877
+    },
+    "inline:turning-on-compartir-con-enlace-creates-a-public-80c61384": {
+      "binding": {
+        "kind": "element",
+        "query": {
+          "testid": "enlace-compartido"
+        }
+      },
+      "declaredAt": 1796334208044,
+      "id": "inline:turning-on-compartir-con-enlace-creates-a-public-80c61384",
+      "provenBy": {
+        "at": 1796334209721,
+        "grade": "presence",
+        "runId": "drive-0f4915d5661a7fdf",
+        "verdictId": "reticle_act_and_wait:1796334209721"
+      },
+      "state": "proved",
+      "statement": "Turning on Compartir con enlace creates a public link and shows the full URL in a read-only field with a Copiar button.",
+      "status": "proved",
+      "subject": "biblioteca",
+      "surface": {
+        "files": [
+          "src/components/collection-editor.tsx"
+        ],
+        "route": "/biblioteca/colecciones/cmx81ydho0000yguisvt6vs0x"
+      },
+      "updatedAt": 1796334209739
     }
   },
   "subject": "biblioteca",
