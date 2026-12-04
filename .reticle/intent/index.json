@@ -55,22 +55,16 @@
       "subject": "biblioteca"
     },
     {
-      "id": "inline:the-copiar-button-copies-the-full-public-url-to-32ef11ae",
-      "statement": "The Copiar button copies the full public URL to the clipboard and confi…",
-      "status": "proved",
-      "subject": "biblioteca"
-    },
-    {
-      "id": "inline:turning-on-compartir-con-enlace-creates-a-public-80c61384",
-      "statement": "Turning on Compartir con enlace creates a public link and shows the ful…",
-      "status": "proved",
-      "subject": "biblioteca"
-    },
-    {
       "id": "flow:biblioteca-coleccion-anadir-quitar-borrar",
       "statement": "Un Usuario crea una Colección desde la Biblioteca, entra en su página p…",
       "status": "proved",
       "subject": "biblioteca-coleccion-anadir-quitar-borra"
+    },
+    {
+      "id": "flow:coleccion-compartir-activar-desactivar-rotar",
+      "statement": "A signed-in Usuario turns on Compartir con enlace and the public URL ap…",
+      "status": "proved",
+      "subject": "coleccion-compartir-activar-desactivar-r"
     },
     {
       "id": "flow:cuenta-borrar-con-contrasena",
@@ -181,22 +175,10 @@
       "subject": "drive-opening-a-chapter-on-the-developme"
     },
     {
-      "id": "flow:drive-the-copiar-button-copies-the-full-public-url-to",
-      "statement": "The Copiar button copies the full public URL to the clipboard and confi…",
-      "status": "proposed",
-      "subject": "drive-the-copiar-button-copies-the-full"
-    },
-    {
       "id": "flow:drive-the-reader-offers-a-chapter-list-opening-it-show",
       "statement": "The reader offers a Chapter list. Opening it shows every Chapter of the…",
       "status": "proposed",
       "subject": "drive-the-reader-offers-a-chapter-list-o"
-    },
-    {
-      "id": "flow:drive-turning-on-compartir-con-enlace-creates-a-public",
-      "statement": "Turning on Compartir con enlace creates a public link and shows the ful…",
-      "status": "proposed",
-      "subject": "drive-turning-on-compartir-con-enlace-cr"
     },
     {
       "id": "flow:drive-un-visitante-entra-con-google-desde-entrar-y-que",
@@ -465,12 +447,6 @@
     {
       "id": "inline:ticket-25-b-squeda-y-filtros-del-cat-logo-el-vis-6e66ba45",
       "statement": "ticket #25 — Búsqueda y filtros del Catálogo: el visitante busca por tí…",
-      "status": "proposed",
-      "subject": "unsorted"
-    },
-    {
-      "id": "inline:turning-off-compartir-con-enlace-kills-the-publi-f1d42a71",
-      "statement": "Turning off Compartir con enlace kills the public link: the URL field d…",
       "status": "proposed",
       "subject": "unsorted"
     }

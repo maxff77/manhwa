@@ -279,12 +279,17 @@ export function CollectionEditor({
         <h2 id="compartir-title" className="sr-only">
           Compartir
         </h2>
-        <Switch isSelected={Boolean(share)} isDisabled={pending} onChange={toggleShare}>
+        <Switch
+          data-testid="interruptor-compartir"
+          isSelected={Boolean(share)}
+          isDisabled={pending}
+          onChange={toggleShare}
+        >
           <Switch.Content>
             <Switch.Control>
               <Switch.Thumb />
             </Switch.Control>
-            <span data-testid="interruptor-compartir">Compartir con enlace</span>
+            Compartir con enlace
           </Switch.Content>
         </Switch>
         {shareUrl ? (

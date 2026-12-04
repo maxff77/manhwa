@@ -1,0 +1,119 @@
+{
+  "version": 2,
+  "name": "coleccion-compartir-activar-desactivar-rotar",
+  "projectId": "manhwa-927de0d9",
+  "createdAt": 1796355355722,
+  "steps": [
+    {
+      "tool": "reticle_navigate",
+      "anchor": {
+        "kind": "role",
+        "role": "switch",
+        "name": "Compartir con enlace"
+      },
+      "navigate": "/biblioteca/colecciones/cmx81ydho0000yguisvt6vs0x",
+      "expect": {
+        "kind": "element",
+        "query": { "role": "switch", "name": "Compartir con enlace" }
+      },
+      "timeoutMs": 120000,
+      "page": "/biblioteca/colecciones/",
+      "source": { "file": "src/components/collection-editor.tsx", "line": 282 }
+    },
+    {
+      "tool": "reticle_act",
+      "anchor": {
+        "kind": "role",
+        "role": "switch",
+        "name": "Compartir con enlace",
+        "within": ["region"]
+      },
+      "args": {},
+      "action": "click",
+      "expect": {
+        "kind": "allOf",
+        "predicates": [
+          {
+            "kind": "net",
+            "method": "PATCH",
+            "urlContains": "/api/collections/",
+            "status": 200
+          },
+          { "kind": "element", "query": { "testid": "enlace-compartido" } },
+          { "kind": "element", "query": { "testid": "copiar-enlace" } }
+        ]
+      },
+      "timeoutMs": 30000,
+      "page": "/biblioteca/colecciones/",
+      "writes": true,
+      "source": { "file": "src/components/collection-editor.tsx", "line": 282 }
+    },
+    {
+      "tool": "reticle_act",
+      "anchor": {
+        "kind": "role",
+        "role": "switch",
+        "name": "Compartir con enlace",
+        "within": ["region"]
+      },
+      "args": {},
+      "action": "click",
+      "expect": {
+        "kind": "allOf",
+        "predicates": [
+          {
+            "kind": "net",
+            "method": "PATCH",
+            "urlContains": "/api/collections/",
+            "status": 200
+          },
+          {
+            "kind": "not",
+            "predicate": { "kind": "element", "query": { "testid": "enlace-compartido" } }
+          }
+        ]
+      },
+      "timeoutMs": 30000,
+      "page": "/biblioteca/colecciones/",
+      "writes": true,
+      "source": { "file": "src/components/collection-editor.tsx", "line": 282 }
+    },
+    {
+      "tool": "reticle_act",
+      "anchor": {
+        "kind": "role",
+        "role": "switch",
+        "name": "Compartir con enlace",
+        "within": ["region"]
+      },
+      "args": {},
+      "action": "click",
+      "expect": {
+        "kind": "allOf",
+        "predicates": [
+          {
+            "kind": "net",
+            "method": "PATCH",
+            "urlContains": "/api/collections/",
+            "status": 200
+          },
+          { "kind": "element", "query": { "testid": "enlace-compartido" } }
+        ]
+      },
+      "timeoutMs": 30000,
+      "page": "/biblioteca/colecciones/",
+      "writes": true,
+      "source": { "file": "src/components/collection-editor.tsx", "line": 282 }
+    }
+  ],
+  "startPath": "/biblioteca/colecciones/cmx81ydho0000yguisvt6vs0x",
+  "intent": "A signed-in Usuario turns on Compartir con enlace and the public URL appears in a read-only field with a Copiar button. Turning it off removes the field, so the link is dead. Turning it on again shows a URL again: the server issues a new identifier each time, so a leaked link does not come back.",
+  "requires": [
+    { "kind": "route", "pathname": "/biblioteca/colecciones/cmx81ydho0000yguisvt6vs0x" }
+  ],
+  "ensures": [
+    { "kind": "element", "query": { "testid": "enlace-compartido" } }
+  ],
+  "author": { "agent": "claude-code" },
+  "intentId": "flow:coleccion-compartir-activar-desactivar-rotar"
+}
