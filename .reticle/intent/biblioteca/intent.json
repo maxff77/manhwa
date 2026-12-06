@@ -251,6 +251,57 @@
       },
       "updatedAt": 1796239499335
     },
+    "inline:the-owner-s-colecci-n-page-shows-the-deck-showca-a82f3780": {
+      "binding": {
+        "kind": "allOf",
+        "predicates": [
+          {
+            "kind": "element",
+            "query": {
+              "name": "reborn",
+              "role": "heading"
+            }
+          },
+          {
+            "kind": "element",
+            "query": {
+              "name": "Ir a 1: El principe perezoso se convierte en un genio",
+              "role": "link"
+            }
+          },
+          {
+            "kind": "element",
+            "query": {
+              "name": "Series de la Colección",
+              "role": "list"
+            }
+          },
+          {
+            "kind": "element",
+            "query": {
+              "name": "Editar",
+              "role": "link"
+            }
+          }
+        ]
+      },
+      "declaredAt": 1796583262279,
+      "id": "inline:the-owner-s-colecci-n-page-shows-the-deck-showca-a82f3780",
+      "provenBy": {
+        "at": 1796583277429,
+        "grade": "presence",
+        "runId": "drive-4bb3ca8906db29b4",
+        "verdictId": "reticle_assert:1796583277429"
+      },
+      "state": "proved",
+      "statement": "The owner's Colección page shows the deck showcase rendered by the server, with the thumbnail index and the owner bar.",
+      "status": "proved",
+      "subject": "biblioteca",
+      "surface": {
+        "route": "/biblioteca/colecciones/cmx6tbmwj02qoksui18c5y7eg"
+      },
+      "updatedAt": 1796583277466
+    },
     "inline:turning-on-compartir-con-enlace-creates-a-public-80c61384": {
       "binding": {
         "kind": "element",

@@ -4,8 +4,10 @@ import type { Metadata } from "next";
 import NextLink from "next/link";
 
 import { CoverCard } from "@/components/cover-card";
+import { MiniDeck } from "@/components/mini-deck";
 import { NewCollection } from "@/components/new-collection";
 import { SiteHeader } from "@/components/site-header";
+import { type CollectionCard, loadCollectionCards } from "@/lib/collections";
 import { prisma } from "@/lib/db";
 import { STATUS_LABEL, chapterNumber } from "@/lib/format";
 import { getSession } from "@/lib/session";
@@ -38,37 +40,10 @@ function loadFollows(userId: string): Promise<FollowRow[]> {
   `;
 }
 
-type CollectionRow = {
-  id: string;
-  name: string;
-  count: number;
-  covers: string[];
-};
-
-/** Colecciones del Usuario con las portadas de sus primeras cuatro Series visibles (#45). */
-async function loadCollections(userId: string): Promise<CollectionRow[]> {
-  const rows = await prisma.$queryRaw<Array<{ id: string; name: string; count: bigint; covers: string[] }>>`
-    SELECT c."id", c."name",
-           (SELECT count(*) FROM "collection_series" cs
-              JOIN "series" s ON s."id" = cs."seriesId"
-             WHERE cs."collectionId" = c."id" AND s."deletedAt" IS NULL) AS "count",
-           COALESCE((SELECT array_agg(s."coverSourceUrl") FROM (
-              SELECT s2."coverSourceUrl" FROM "collection_series" cs2
-                JOIN "series" s2 ON s2."id" = cs2."seriesId"
-               WHERE cs2."collectionId" = c."id" AND s2."deletedAt" IS NULL
-               ORDER BY cs2."position" ASC LIMIT 4
-           ) s), ARRAY[]::text[]) AS "covers"
-    FROM "collections" c
-    WHERE c."userId" = ${userId}
-    ORDER BY c."createdAt" DESC
-  `;
-  return rows.map((row) => ({ ...row, count: Number(row.count) }));
-}
-
 export default async function BibliotecaPage() {
   const session = await getSession();
   const [follows, collections] = session
-    ? await Promise.all([loadFollows(session.user.id), loadCollections(session.user.id)])
+    ? await Promise.all([loadFollows(session.user.id), loadCollectionCards(session.user.id)])
     : [[], []];
 
   return (
@@ -81,28 +56,32 @@ export default async function BibliotecaPage() {
         <h1 className="text-3xl font-semibold tracking-tight">Biblioteca</h1>
         {session ? (
           <section aria-labelledby="colecciones-title" className="flex flex-col gap-4">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <h2 id="colecciones-title" className="text-xl font-semibold tracking-tight">
-                Colecciones
-              </h2>
-              {collections.length > 0 ? <NewCollection /> : null}
-            </div>
+            <h2 id="colecciones-title" className="text-xl font-semibold tracking-tight">
+              Colecciones
+            </h2>
             {collections.length === 0 ? (
-              <Card className="max-w-xl">
-                <Card.Header>
-                  <h3 className="text-sm leading-6 font-medium text-foreground">
-                    Crear tu primera Colección
-                  </h3>
-                  <Card.Description>
-                    Agrupa Series en listas con nombre, sin seguirlas.
-                  </Card.Description>
-                </Card.Header>
-                <Card.Footer>
-                  <NewCollection />
-                </Card.Footer>
+              <Card className="max-w-xl flex-row items-center gap-5">
+                {/* Mazo fantasma: enseña qué se va a crear. */}
+                <MiniDeck covers={[]} ghost className="w-16 shrink-0" />
+                <div className="flex flex-col gap-3">
+                  <Card.Header>
+                    <h3 className="text-sm leading-6 font-medium text-foreground">
+                      Crear tu primera Colección
+                    </h3>
+                    <Card.Description>
+                      Agrupa Series en listas con nombre, sin seguirlas.
+                    </Card.Description>
+                  </Card.Header>
+                  <Card.Footer>
+                    <NewCollection />
+                  </Card.Footer>
+                </div>
               </Card>
             ) : (
               <ul className="grid grid-cols-2 gap-x-3 gap-y-6 sm:grid-cols-3 sm:gap-x-4 md:grid-cols-4 lg:grid-cols-6">
+                <li>
+                  <NewCollection tile />
+                </li>
                 {collections.map((row, index) => (
                   <li key={row.id}>
                     <CollectionItem row={row} eager={index < 4} />
@@ -164,39 +143,19 @@ export default async function BibliotecaPage() {
   );
 }
 
-/** Tarjeta de Colección: mosaico 2×2 con las primeras cuatro portadas visibles (#45). */
-function CollectionItem({ row, eager }: { row: CollectionRow; eager: boolean }) {
+/** Tarjeta de Colección: mini-mazo con sus primeras portadas visibles, como una portada de Seguimientos (#49). */
+function CollectionItem({ row, eager }: { row: CollectionCard; eager: boolean }) {
   return (
     <NextLink
       data-testid={`coleccion-${row.id}`}
       href={`/biblioteca/colecciones/${row.id}`}
       className="group flex flex-col gap-2 rounded-lg text-foreground no-underline outline-none focus-visible:status-focused"
     >
-      <div className="grid aspect-square grid-cols-2 grid-rows-2 gap-0.5 overflow-hidden rounded-lg bg-surface-tertiary">
-        {row.covers.length === 0 ? (
-          <span aria-hidden="true" className="col-span-2 row-span-2 grid place-items-center text-muted">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" className="size-8">
-              <path d="M4 5h7v7H4zM13 5h7v7h-7zM4 14h7v5H4zM13 14h7v5h-7z" strokeLinejoin="round" />
-            </svg>
-          </span>
-        ) : (
-          Array.from({ length: 4 }, (_, i) =>
-            row.covers[i] ? (
-              <img
-                key={i}
-                alt=""
-                src={row.covers[i]}
-                loading={eager ? "eager" : "lazy"}
-                decoding="async"
-                referrerPolicy="no-referrer"
-                className="size-full object-cover"
-              />
-            ) : (
-              <span key={i} aria-hidden="true" className="bg-surface-secondary" />
-            ),
-          )
-        )}
-      </div>
+      <MiniDeck
+        covers={row.covers}
+        eager={eager}
+        className="transition-[scale] duration-160 ease-[cubic-bezier(0.23,1,0.32,1)] group-active:scale-[0.98] motion-reduce:transition-none"
+      />
       <span className="line-clamp-2 min-h-[2lh] text-sm leading-snug font-medium group-hover:underline group-hover:underline-offset-2">
         {row.name}
       </span>

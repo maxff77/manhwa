@@ -55,6 +55,12 @@
       "subject": "biblioteca"
     },
     {
+      "id": "inline:the-owner-s-colecci-n-page-shows-the-deck-showca-a82f3780",
+      "statement": "The owner's Colección page shows the deck showcase rendered by the serv…",
+      "status": "proved",
+      "subject": "biblioteca"
+    },
+    {
       "id": "inline:turning-on-compartir-con-enlace-creates-a-public-80c61384",
       "statement": "Turning on Compartir con enlace creates a public link and shows the ful…",
       "status": "proved",
@@ -68,7 +74,7 @@
     },
     {
       "id": "flow:biblioteca-coleccion-anadir-quitar-borrar",
-      "statement": "Un Usuario crea una Colección desde la Biblioteca, entra en su página p…",
+      "statement": "Un Usuario crea una Colección desde la Biblioteca en un diálogo y entra…",
       "status": "proved",
       "subject": "biblioteca-coleccion-anadir-quitar-borra"
     },
@@ -77,6 +83,12 @@
       "statement": "A signed-in Usuario turns on Compartir con enlace and the public URL ap…",
       "status": "proved",
       "subject": "coleccion-compartir-activar-desactivar-r"
+    },
+    {
+      "id": "inline:anyone-with-the-link-sees-the-colecci-n-as-the-s-6b0d85c2",
+      "statement": "Anyone with the link sees the Colección as the same showcase the owner…",
+      "status": "proved",
+      "subject": "compartida"
     },
     {
       "id": "flow:cuenta-borrar-con-contrasena",
@@ -307,6 +319,12 @@
       "subject": "series"
     },
     {
+      "id": "inline:from-a-serie-page-a-signed-in-usuario-opens-the-beec08ea",
+      "statement": "From a Serie page a signed-in Usuario opens the Colecciones panel: one…",
+      "status": "proved",
+      "subject": "series"
+    },
+    {
       "id": "inline:opening-a-chapter-on-the-development-server-show-8bf6a90b",
       "statement": "Opening a Chapter on the development server shows its Pages in the vert…",
       "status": "proved",
@@ -339,6 +357,12 @@
     {
       "id": "inline:the-chapter-list-in-the-reader-lets-a-reader-jum-b5942459",
       "statement": "The Chapter list in the reader lets a reader jump to another Chapter of…",
+      "status": "proved",
+      "subject": "series"
+    },
+    {
+      "id": "inline:the-colecciones-button-on-a-serie-page-says-in-h-fe061395",
+      "statement": "The Colecciones button on a Serie page says in how many Colecciones the…",
       "status": "proved",
       "subject": "series"
     },

@@ -128,3 +128,18 @@ html.dark {
     transform: translateY(-50%);
   }
 }
+
+/* Colecciones (#49): el modo «Editar» entra con un fundido y 8 px de
+   desplazamiento; con «reducir movimiento» queda solo el fundido. */
+@keyframes edit-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+}

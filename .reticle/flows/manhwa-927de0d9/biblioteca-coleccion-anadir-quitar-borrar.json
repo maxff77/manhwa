@@ -102,7 +102,7 @@
           {
             "kind": "element",
             "query": {
-              "testid": "nombre-coleccion-pagina"
+              "testid": "buscador-coleccion"
             }
           }
         ]
@@ -112,7 +112,7 @@
       "writes": true,
       "source": {
         "file": "src/components/new-collection.tsx",
-        "line": 63
+        "line": 83
       }
     },
     {
@@ -152,6 +152,50 @@
           {
             "kind": "element",
             "query": {
+              "role": "heading",
+              "name": "Colección de prueba"
+            }
+          },
+          {
+            "kind": "element",
+            "query": {
+              "role": "link",
+              "name": "Añadir Series"
+            }
+          },
+          {
+            "kind": "not",
+            "predicate": {
+              "kind": "element",
+              "query": {
+                "testid": "buscador-coleccion"
+              }
+            }
+          }
+        ]
+      },
+      "page": "/biblioteca",
+      "endPage": "/biblioteca/colecciones/",
+      "source": {
+        "file": "src/app/biblioteca/page.tsx",
+        "line": 107
+      }
+    },
+    {
+      "tool": "reticle_act",
+      "anchor": {
+        "kind": "role",
+        "role": "link",
+        "name": "Añadir Series"
+      },
+      "args": {},
+      "action": "click",
+      "expect": {
+        "kind": "allOf",
+        "predicates": [
+          {
+            "kind": "element",
+            "query": {
               "testid": "nombre-coleccion-pagina"
             }
           },
@@ -167,11 +211,10 @@
           }
         ]
       },
-      "page": "/biblioteca",
-      "endPage": "/biblioteca/colecciones/",
+      "page": "/biblioteca/colecciones/",
       "source": {
-        "file": "src/app/biblioteca/page.tsx",
-        "line": 107
+        "file": "src/app/biblioteca/colecciones/[id]/page.tsx",
+        "line": 82
       }
     },
     {
@@ -269,6 +312,13 @@
           {
             "kind": "text",
             "contains": "Añade Series para empezar."
+          },
+          {
+            "kind": "element",
+            "query": {
+              "role": "button",
+              "name": "Deshacer"
+            }
           }
         ]
       },
@@ -358,7 +408,7 @@
     }
   ],
   "startPath": "/biblioteca",
-  "intent": "Un Usuario crea una Colección desde la Biblioteca, entra en su página privada, añade una Serie buscándola en el Catálogo, la quita sin confirmación y borra la Colección con un diálogo que dice cuántas Series se quitan y que siguen en el Catálogo; vuelve a la Biblioteca.",
+  "intent": "Un Usuario crea una Colección desde la Biblioteca en un diálogo y entra en su modo «Editar» con el buscador listo. Vuelve a la Biblioteca y abre la tarjeta: la Colección vacía se ve como vitrina con «Añadir Series», que entra otra vez en «Editar». Añade una Serie buscándola en el Catálogo, la quita sin confirmación y aparece el aviso con «Deshacer». Borra la Colección con un diálogo que dice cuántas Series se quitan y que siguen en el Catálogo; vuelve a la Biblioteca.",
   "requires": [
     {
       "kind": "route",

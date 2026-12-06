@@ -223,13 +223,19 @@ test("la sección Colecciones aparece siempre con su estado vacío aunque no hay
   await expect(page.getByText("Aún no sigues ninguna Serie")).toBeVisible();
 });
 
-test("crear desde la Biblioteca navega a la página de la Colección y la tarjeta cuenta solo Series visibles", async ({ page }) => {
+test("crear desde la Biblioteca abre la Colección en Editar con el buscador listo y la tarjeta cuenta solo Series visibles (#45, #49)", async ({ page }) => {
   const user = await lectoraEnNavegador(page, page.request);
   await page.goto("/biblioteca");
   await page.getByTestId("nueva-coleccion").click();
-  await page.getByTestId("nombre-coleccion").fill("Isekai");
+  // El nombre se pide en un diálogo: teclado real, no `fill` (los overlays se tragaban teclas).
+  const campo = page.getByTestId("nombre-coleccion");
+  await campo.click();
+  await page.keyboard.type("Isekai", { delay: 20 });
+  await expect(campo).toHaveValue("Isekai");
   await page.getByTestId("crear-coleccion").click();
-  await expect(page).toHaveURL(/\/biblioteca\/colecciones\/.+/);
+  await expect(page).toHaveURL(/\/biblioteca\/colecciones\/[^/?]+\?editar$/);
+  // Lo siguiente es añadir Series: el buscador ya tiene el foco.
+  await expect(page.getByTestId("buscador-coleccion")).toBeFocused();
 
   const collection = await prisma.collection.findUniqueOrThrow({
     where: { userId_name: { userId: user.id, name: "Isekai" } },
@@ -258,6 +264,59 @@ test("crear desde la Biblioteca navega a la página de la Colección y la tarjet
   await expect(card).toHaveAttribute("href", `/biblioteca/colecciones/${collection.id}`);
 });
 
+test("cada Colección de la Biblioteca es un mini-mazo de hasta tres portadas, sin huecos grises (#49)", async ({ page }) => {
+  const user = await lectoraEnNavegador(page, page.request);
+  const series = [];
+  for (const n of [1, 2, 3, 4]) {
+    series.push(
+      await seedSeries({
+        slug: `serie-${n}`,
+        title: `Serie ${n}`,
+        titleNormalized: `serie ${n}`,
+        coverSourceUrl: `https://cdn.example/serie-${n}.jpg`,
+      }),
+    );
+  }
+  const retirada = await seedSeries({
+    slug: "retirada",
+    title: "Retirada",
+    titleNormalized: "retirada",
+    coverSourceUrl: "https://cdn.example/retirada.jpg",
+    deletedAt: new Date(),
+  });
+  // Vacía, una, dos (más un hueco que no cuenta) y cuatro Series visibles.
+  const conSeries = async (name: string, ids: string[]) => {
+    const collection = await prisma.collection.create({ data: { userId: user.id, name } });
+    await prisma.collectionSeries.createMany({
+      data: ids.map((seriesId, i) => ({ collectionId: collection.id, seriesId, position: i + 1 })),
+    });
+    return page.getByTestId(`coleccion-${collection.id}`);
+  };
+  const vacia = await conSeries("Vacía", []);
+  const una = await conSeries("Una", [series[0].id]);
+  const dos = await conSeries("Dos", [retirada.id, series[1].id, series[0].id]);
+  const cuatro = await conSeries("Cuatro", series.map((serie) => serie.id));
+
+  await page.goto("/biblioteca");
+  await expect(vacia.locator("img")).toHaveCount(0);
+  await expect(vacia).toContainText("Vacía");
+  await expect(vacia).toContainText("0 Series");
+  await expect(una.locator("img")).toHaveCount(1);
+  await expect(una).toContainText("1 Serie");
+  await expect(dos.locator("img")).toHaveCount(2);
+  await expect(dos).toContainText("2 Series");
+  // Delante va la primera Serie visible en el orden curado.
+  await expect(dos.locator("img").last()).toHaveAttribute("src", "https://cdn.example/serie-2.jpg");
+  await expect(cuatro.locator("img")).toHaveCount(3);
+  await expect(cuatro).toContainText("4 Series");
+  // La tarjeta mide lo mismo que una portada de Seguimientos: proporción 2:3.
+  const caja = await cuatro.getByTestId("mini-mazo").boundingBox();
+  expect(caja && Math.round((caja.height / caja.width) * 100) / 100).toBe(1.5);
+
+  // «Nueva Colección» vive dentro de la propia rejilla.
+  await expect(page.getByRole("list").filter({ has: cuatro }).getByRole("button", { name: "Nueva Colección" })).toBeVisible();
+});
+
 /** Serie con vínculo a la Fuente falsa, como la ingesta la deja. */
 async function serieConVinculo() {
   const serie = await seedSeries();
@@ -268,21 +327,27 @@ async function serieConVinculo() {
   return serie;
 }
 
-test("el Dropdown de la página de Serie crea una Colección y añade la Serie en un solo gesto", async ({ page }) => {
+test("el panel de la página de Serie crea una Colección y añade la Serie en un solo gesto, sin diálogo aparte (#45, #49)", async ({ page }) => {
   const user = await lectoraEnNavegador(page, page.request);
   const serie = await serieConVinculo();
   await page.goto(`/series/${serie.slug}`);
-  await page.getByTestId("colecciones-serie").click();
-  await page.getByTestId("crear-nueva-menu").click();
-  // Teclado real, no `fill`: el bug era que el Menu se tragaba las teclas
-  // (FocusScope + typeahead) y el campo quedaba vacío. `fill` lo saltaba.
-  const campo = page.getByTestId("nombre-coleccion-menu");
+  const boton = page.getByTestId("colecciones-serie");
+  await expect(boton).toHaveText("Colecciones");
+  await boton.click();
+  const panel = page.getByRole("dialog");
+  await expect(panel).toContainText("Aún no tienes Colecciones");
+  // Teclado real, no `fill`: dentro de un Menu el campo perdía las teclas
+  // (FocusScope + typeahead). En el panel, el campo vive en el mismo diálogo.
+  const campo = panel.getByTestId("nombre-coleccion-menu");
   await campo.click();
   await page.keyboard.type("Isekai", { delay: 20 });
   await expect(campo).toHaveValue("Isekai");
-  await page.getByTestId("crear-coleccion-menu").click();
-  // El menú sigue abierto y la Colección nueva aparece marcada.
-  await expect(page.getByRole("menuitemcheckbox", { name: /Isekai/ })).toBeVisible();
+  await panel.getByTestId("crear-coleccion-menu").click();
+
+  // El panel sigue abierto, con la Colección nueva marcada y el campo vacío.
+  await expect(panel.getByRole("checkbox", { name: "Isekai" })).toBeChecked();
+  await expect(campo).toHaveValue("");
+  await expect(boton).toHaveText("En 1 Colección");
   const collection = await prisma.collection.findUniqueOrThrow({
     where: { userId_name: { userId: user.id, name: "Isekai" } },
   });
@@ -293,29 +358,44 @@ test("el Dropdown de la página de Serie crea una Colección y añade la Serie e
     .toBe(1);
   // Añadir no crea Seguimiento: los conceptos siguen separados.
   expect(await prisma.follow.count({ where: { userId: user.id, seriesId: serie.id } })).toBe(0);
+
+  // Los errores se quedan en el panel: un nombre repetido no crea otra.
+  await campo.click();
+  await page.keyboard.type("Isekai", { delay: 20 });
+  await panel.getByTestId("crear-coleccion-menu").click();
+  await expect(panel.getByText("Ya tienes una Colección con ese nombre")).toBeVisible();
+  expect(await prisma.collection.count({ where: { userId: user.id } })).toBe(1);
 });
 
-test("el Dropdown añade a varias Colecciones seguidas sin cerrarse y quita al volver a pulsar", async ({ page }) => {
+test("el panel marca y desmarca varias Colecciones seguidas sin cerrarse y el botón dice en cuántas está (#45, #49)", async ({ page }) => {
   const user = await lectoraEnNavegador(page, page.request);
   const serie = await serieConVinculo();
   const isekai = await prisma.collection.create({ data: { userId: user.id, name: "Isekai" } });
   const viernes = await prisma.collection.create({ data: { userId: user.id, name: "Para un viernes" } });
   await page.goto(`/series/${serie.slug}`);
-  await page.getByTestId("colecciones-serie").click();
+  const boton = page.getByTestId("colecciones-serie");
+  await boton.click();
+  const panel = page.getByRole("dialog");
+  const casilla = (name: string) => panel.getByRole("checkbox", { name });
 
-  const fila = (name: string) => page.getByRole("menuitemcheckbox", { name });
-  await fila("Isekai").click();
-  // El menú sigue abierto: la segunda Colección se pulsa sin reabrirlo.
-  await expect(fila("Ya está en Isekai")).toBeChecked();
-  await fila("Para un viernes").click();
-  await expect(fila("Ya está en Para un viernes")).toBeChecked();
+  // Cada fila enseña su mini-mazo, su nombre y cuántas Series lleva.
+  await expect(panel.getByText("0 Series")).toHaveCount(2);
+  await panel.getByText("Isekai", { exact: true }).click();
+  await expect(casilla("Isekai")).toBeChecked();
+  // El panel sigue abierto: la segunda se marca sin reabrirlo, también con el teclado.
+  await casilla("Para un viernes").focus();
+  await page.keyboard.press("Space");
+  await expect(casilla("Para un viernes")).toBeChecked();
+  await expect(panel.getByText("1 Serie", { exact: true })).toHaveCount(2);
+  await expect(boton).toHaveText("En 2 Colecciones");
   await expect
     .poll(() => prisma.collectionSeries.count({ where: { seriesId: serie.id } }))
     .toBe(2);
 
-  // Volver a pulsar la quita; el menú sigue abierto.
-  await fila("Ya está en Isekai").click();
-  await expect(fila("Isekai")).not.toBeChecked();
+  // Volver a marcarla la quita; el panel sigue abierto.
+  await panel.getByText("Isekai", { exact: true }).click();
+  await expect(casilla("Isekai")).not.toBeChecked();
+  await expect(boton).toHaveText("En 1 Colección");
   await expect
     .poll(() =>
       prisma.collectionSeries.count({ where: { collectionId: isekai.id, seriesId: serie.id } }),
@@ -325,15 +405,18 @@ test("el Dropdown añade a varias Colecciones seguidas sin cerrarse y quita al v
     await prisma.collectionSeries.count({ where: { collectionId: viernes.id, seriesId: serie.id } }),
   ).toBe(1);
 
-  // Escape cierra; al reabrir, el estado viene del servidor.
+  // Escape cierra y devuelve el foco al botón; al reabrir, el estado viene del servidor.
   await page.keyboard.press("Escape");
-  await expect(fila("Para un viernes")).toHaveCount(0);
-  await page.getByTestId("colecciones-serie").click();
-  await expect(fila("Ya está en Para un viernes")).toBeChecked();
-  await expect(fila("Isekai")).not.toBeChecked();
+  await expect(panel).toHaveCount(0);
+  await expect(boton).toBeFocused();
+  await page.reload();
+  await expect(boton).toHaveText("En 1 Colección");
+  await boton.click();
+  await expect(casilla("Para un viernes")).toBeChecked();
+  await expect(casilla("Isekai")).not.toBeChecked();
 });
 
-test("el tope de Colecciones se muestra en el propio campo inline de la Biblioteca", async ({ page }) => {
+test("el tope de Colecciones se muestra en el diálogo de crear de la Biblioteca", async ({ page }) => {
   const user = await lectoraEnNavegador(page, page.request);
   await prisma.collection.createMany({
     data: Array.from({ length: 20 }, (_, i) => ({ userId: user.id, name: `Lista ${i + 1}` })),
@@ -348,7 +431,7 @@ test("el tope de Colecciones se muestra en el propio campo inline de la Bibliote
   expect(await prisma.collection.count({ where: { userId: user.id } })).toBe(20);
 });
 
-test("el nombre repetido se muestra bajo el campo inline sin crear otra Colección", async ({ page }) => {
+test("el nombre repetido se muestra en el diálogo de crear sin crear otra Colección", async ({ page }) => {
   const user = await lectoraEnNavegador(page, page.request);
   await prisma.collection.create({ data: { userId: user.id, name: "Isekai" } });
   await page.goto("/biblioteca");
@@ -371,16 +454,60 @@ test("un visitante no ve el control de Colecciones en la página de Serie ni en 
   await expect(page.getByTestId("colecciones-serie")).toHaveCount(0);
 });
 
-test("la tarjeta de Colección abre su página privada con su nombre y estado vacío (#46)", async ({ page }) => {
+test("la tarjeta de Colección abre su vitrina; vacía, «Añadir Series» entra en Editar con el buscador listo (#46, #49)", async ({ page }) => {
   const user = await lectoraEnNavegador(page, page.request);
   const collection = await prisma.collection.create({ data: { userId: user.id, name: "Isekai" } });
   await page.goto("/biblioteca");
   await page.getByTestId(`coleccion-${collection.id}`).click();
   await expect(page).toHaveURL(`/biblioteca/colecciones/${collection.id}`);
+  await expect(page.getByRole("heading", { name: "Isekai", level: 1 })).toBeVisible();
+  // Vitrina: sin herramientas de edición a la vista.
+  await expect(page.getByTestId("buscador-coleccion")).toHaveCount(0);
+
+  await page.getByRole("link", { name: "Añadir Series" }).click();
+  await expect(page).toHaveURL(`/biblioteca/colecciones/${collection.id}?editar`);
+  await expect(page.getByTestId("buscador-coleccion")).toBeFocused();
   await expect(page.getByTestId("nombre-coleccion-pagina")).toHaveValue("Isekai");
   await expect(page.getByText("Añade Series para empezar.")).toBeVisible();
-  // El buscador está visible siempre, también con la Colección vacía.
+});
+
+test("la página privada abre en vitrina con el hueco en su posición; Editar y Listo cambian el modo y sobreviven a recargar (#49)", async ({ page }) => {
+  const user = await lectoraEnNavegador(page, page.request);
+  const { collection, visible, retirada, otra } = await coleccionConHueco(user.id);
+  const url = `/biblioteca/colecciones/${collection.id}`;
+  await page.goto("/biblioteca");
+  await page.goto(url);
+
+  // La misma vitrina que recibe el enlace, con el hueco gris en su posición y sin enlace.
+  const tarjetas = page.locator('[data-testid^="tarjeta-"]');
+  expect(await tarjetas.evaluateAll((nodes) => nodes.map((n) => n.getAttribute("data-testid")))).toEqual([
+    `tarjeta-${visible.slug}`,
+    `tarjeta-hueco-${retirada.id}`,
+    `tarjeta-${otra.slug}`,
+  ]);
+  const hueco = page.getByTestId(`tarjeta-hueco-${retirada.id}`);
+  await expect(hueco).toContainText("02 / 03");
+  await expect(hueco).toContainText("Serie no disponible");
+  await expect(hueco.getByRole("link")).toHaveCount(0);
+  await expect(page.getByText("2 Series · +1 no disponible")).toBeVisible();
+  await expect(page.getByTestId("buscador-coleccion")).toHaveCount(0);
+  await expect(page.locator('[data-testid^="quitar-"]')).toHaveCount(0);
+
+  // «Editar» vive en la URL: recargar no saca del modo.
+  await page.getByRole("link", { name: "Editar" }).click();
+  await expect(page).toHaveURL(`${url}?editar`);
   await expect(page.getByTestId("buscador-coleccion")).toBeVisible();
+  await expect(page.getByTestId(`asa-${visible.slug}`)).toBeVisible();
+  await page.reload();
+  await expect(page.getByTestId("buscador-coleccion")).toBeVisible();
+
+  // «Listo» vuelve a la vitrina y reemplaza la entrada del historial en vez de apilarla.
+  await page.getByRole("link", { name: "Listo" }).click();
+  await expect(page).toHaveURL(url);
+  await expect(page.getByTestId("buscador-coleccion")).toHaveCount(0);
+  await expect(tarjetas).toHaveCount(3);
+  await page.goBack();
+  await expect(page).toHaveURL(/\/biblioteca$/);
 });
 
 test("una Colección ajena responde 404 y sin sesión invita a Entrar (#46)", async ({ page, browser }) => {
@@ -432,7 +559,7 @@ async function coleccionConHueco(userId: string) {
 test("la página muestra el hueco «Serie no disponible» en su posición y Quitar compacta (#46)", async ({ page }) => {
   const user = await lectoraEnNavegador(page, page.request);
   const { collection, visible, retirada, otra } = await coleccionConHueco(user.id);
-  await page.goto(`/biblioteca/colecciones/${collection.id}`);
+  await page.goto(`/biblioteca/colecciones/${collection.id}?editar`);
 
   // El hueco ocupa la posición 2, entre las dos visibles, y no ofrece título ni enlace.
   const filas = page.locator('[data-testid^="fila-"], [data-testid^="hueco-"]');
@@ -465,6 +592,94 @@ test("la página muestra el hueco «Serie no disponible» en su posición y Quit
   expect(await prisma.series.count({ where: { id: retirada.id } })).toBe(1);
 });
 
+/** Posiciones guardadas de la Colección, en orden. */
+function posiciones(collectionId: string) {
+  return prisma.collectionSeries
+    .findMany({ where: { collectionId }, orderBy: { position: "asc" }, select: { seriesId: true, position: true } })
+    .then((rows) => rows.map((row) => [row.seriesId, row.position]));
+}
+
+test("quitar ofrece Deshacer y la Serie vuelve a su posición exacta, también tras recargar (#49)", async ({ page }) => {
+  const user = await lectoraEnNavegador(page, page.request);
+  const { collection, visible, retirada, otra } = await coleccionConHueco(user.id);
+  await page.goto(`/biblioteca/colecciones/${collection.id}?editar`);
+  const original = [`fila-${visible.slug}`, `hueco-${retirada.id}`, `fila-${otra.slug}`];
+
+  // Quitar la primera: se va al instante y el aviso ofrece Deshacer.
+  await page.getByTestId(`quitar-${visible.slug}`).click();
+  const aviso = page.getByRole("alertdialog").filter({ hasText: `Quitada «${visible.title}»` });
+  await expect(aviso).toBeVisible();
+  await expect.poll(() => ordenVisible(page)).toEqual([`hueco-${retirada.id}`, `fila-${otra.slug}`]);
+  await expect.poll(() => posiciones(collection.id)).toEqual([
+    [retirada.id, 1],
+    [otra.id, 2],
+  ]);
+
+  // Deshacer la devuelve al puesto 1, no al final.
+  await aviso.getByRole("button", { name: "Deshacer" }).click();
+  await expect.poll(() => ordenVisible(page)).toEqual(original);
+  await expect.poll(() => posiciones(collection.id)).toEqual([
+    [visible.id, 1],
+    [retirada.id, 2],
+    [otra.id, 3],
+  ]);
+  await page.reload();
+  await expect.poll(() => ordenVisible(page)).toEqual(original);
+});
+
+test("si Deshacer falla, la página lo dice y la Serie sigue quitada (#49)", async ({ page }) => {
+  const user = await lectoraEnNavegador(page, page.request);
+  const { collection, visible, retirada, otra } = await coleccionConHueco(user.id);
+  await page.goto(`/biblioteca/colecciones/${collection.id}?editar`);
+  // Solo falla volver a añadir; quitar sigue funcionando.
+  await page.route(`**/api/collections/${collection.id}/series/*`, (route) =>
+    route.request().method() === "POST"
+      ? route.fulfill({ status: 500, contentType: "application/json", body: '{"error":"fallo"}' })
+      : route.continue(),
+  );
+
+  await page.getByTestId(`quitar-${visible.slug}`).click();
+  await page
+    .getByRole("alertdialog")
+    .filter({ hasText: `Quitada «${visible.title}»` })
+    .getByRole("button", { name: "Deshacer" })
+    .click();
+  await expect(page.getByText("No se pudo deshacer: la Serie sigue quitada")).toBeVisible();
+  await expect.poll(() => posiciones(collection.id)).toEqual([
+    [retirada.id, 1],
+    [otra.id, 2],
+  ]);
+});
+
+test("dos «Deshacer» seguidos devuelven las dos Series a su sitio aunque el refresh llegue tarde (#49)", async ({ page }) => {
+  const user = await lectoraEnNavegador(page, page.request);
+  const { collection, visible, retirada, otra } = await coleccionConHueco(user.id);
+  await page.goto(`/biblioteca/colecciones/${collection.id}?editar`);
+
+  await page.getByTestId(`quitar-${visible.slug}`).click();
+  await expect(page.getByTestId(`fila-${visible.slug}`)).toHaveCount(0);
+  await expect(page.getByTestId(`quitar-${otra.slug}`)).toBeEnabled();
+  await page.getByTestId(`quitar-${otra.slug}`).click();
+  await expect(page.getByTestId(`fila-${otra.slug}`)).toHaveCount(0);
+  await expect.poll(() => posiciones(collection.id)).toEqual([[retirada.id, 1]]);
+
+  // El refresh tarda: la lista que tiene la página se queda vieja mientras se deshace.
+  // El PATCH de orden reemplaza la lista entera; mandarla vieja borraría la otra Serie.
+  await page.route(/_rsc=/, async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 1500));
+    await route.continue().catch(() => {});
+  });
+  const botones = await page.getByRole("button", { name: "Deshacer" }).elementHandles();
+  expect(botones).toHaveLength(2);
+  for (const boton of botones) await boton.dispatchEvent("click");
+
+  await expect.poll(() => posiciones(collection.id), { timeout: 15_000 }).toEqual([
+    [visible.id, 1],
+    [retirada.id, 2],
+    [otra.id, 3],
+  ]);
+});
+
 test("el buscador del Catálogo añade una Serie al final y no ofrece las que ya están (#46)", async ({ page }) => {
   const user = await lectoraEnNavegador(page, page.request);
   const collection = await prisma.collection.create({ data: { userId: user.id, name: "Isekai" } });
@@ -478,7 +693,7 @@ test("el buscador del Catálogo añade una Serie al final y no ofrece las que ya
     titleNormalized: "academia del viento",
   });
 
-  await page.goto(`/biblioteca/colecciones/${collection.id}`);
+  await page.goto(`/biblioteca/colecciones/${collection.id}?editar`);
   await page.getByTestId("buscador-coleccion").fill("academia");
   const resultadoDentro = page.getByTestId(`resultado-${dentro.slug}`);
   const resultadoFuera = page.getByTestId(`resultado-${fuera.slug}`);
@@ -503,7 +718,7 @@ test("renombrar guarda con Enter, Escape revierte y un nombre repetido vuelve al
   const user = await lectoraEnNavegador(page, page.request);
   const collection = await prisma.collection.create({ data: { userId: user.id, name: "Isekai" } });
   await prisma.collection.create({ data: { userId: user.id, name: "Para un viernes" } });
-  const url = `/biblioteca/colecciones/${collection.id}`;
+  const url = `/biblioteca/colecciones/${collection.id}?editar`;
   await page.goto(url);
   const campo = page.getByTestId("nombre-coleccion-pagina");
 
@@ -531,7 +746,7 @@ test("renombrar guarda con Enter, Escape revierte y un nombre repetido vuelve al
 test("borrar la Colección pide confirmación con el recuento y vuelve a la Biblioteca (#46)", async ({ page }) => {
   const user = await lectoraEnNavegador(page, page.request);
   const { collection, visible, otra } = await coleccionConHueco(user.id);
-  await page.goto(`/biblioteca/colecciones/${collection.id}`);
+  await page.goto(`/biblioteca/colecciones/${collection.id}?editar`);
 
   await page.getByTestId("borrar-coleccion").click();
   const dialogo = page.getByRole("alertdialog");
@@ -677,7 +892,7 @@ function ordenVisible(page: import("@playwright/test").Page) {
 test("reordenar con el teclado guarda el orden y sobrevive a recargar (#47)", async ({ page }) => {
   const user = await lectoraEnNavegador(page, page.request);
   const { collection, visible, retirada, otra } = await coleccionConHueco(user.id);
-  const url = `/biblioteca/colecciones/${collection.id}`;
+  const url = `/biblioteca/colecciones/${collection.id}?editar`;
   await page.goto(url);
 
   // El hueco baja del puesto 2 al 3; las visibles suben una posición.
@@ -722,9 +937,16 @@ test("reordenar con el teclado guarda el orden y sobrevive a recargar (#47)", as
   // El orden persiste al recargar y al reabrir la Colección.
   await page.reload();
   await expect.poll(() => ordenVisible(page)).toEqual(esperado);
+  // Al reabrir, la vitrina enseña el mismo orden.
   await page.goto("/biblioteca");
   await page.getByTestId(`coleccion-${collection.id}`).click();
-  await expect.poll(() => ordenVisible(page)).toEqual(esperado);
+  await expect
+    .poll(() =>
+      page
+        .locator('[data-testid^="tarjeta-"]')
+        .evaluateAll((nodes) => nodes.map((node) => node.getAttribute("data-testid"))),
+    )
+    .toEqual([`tarjeta-${visible.slug}`, `tarjeta-${otra.slug}`, `tarjeta-hueco-${retirada.id}`]);
 });
 
 /** Arrastra el asa de una fila hasta el centro de otra con el ratón. */
@@ -747,7 +969,7 @@ async function arrastrar(
 test("reordenar con el ratón guarda el orden y sobrevive a recargar (#47)", async ({ page }) => {
   const user = await lectoraEnNavegador(page, page.request);
   const { collection, visible, retirada, otra } = await coleccionConHueco(user.id);
-  await page.goto(`/biblioteca/colecciones/${collection.id}`);
+  await page.goto(`/biblioteca/colecciones/${collection.id}?editar`);
 
   // La última visible sube al primer puesto arrastrando su asa.
   await arrastrar(page, page.getByTestId(`asa-${otra.slug}`), page.getByTestId(`fila-${visible.slug}`));
@@ -776,7 +998,7 @@ test("reordenar con el ratón guarda el orden y sobrevive a recargar (#47)", asy
 test("un fallo al guardar el orden revierte la lista y muestra el aviso (#47)", async ({ page }) => {
   const user = await lectoraEnNavegador(page, page.request);
   const { collection, visible, retirada, otra } = await coleccionConHueco(user.id);
-  await page.goto(`/biblioteca/colecciones/${collection.id}`);
+  await page.goto(`/biblioteca/colecciones/${collection.id}?editar`);
   const original = [`fila-${visible.slug}`, `hueco-${retirada.id}`, `fila-${otra.slug}`];
 
   // Solo el PATCH de orden falla; el resto de la página sigue funcionando.
@@ -881,9 +1103,9 @@ test("un shareId inexistente responde 404 (#48)", async ({ request }) => {
   expect((await request.get("/compartida/no-existe-este-enlace")).status()).toBe(404);
 });
 
-test("la vista pública muestra el Capítulo del dueño, oculta el hueco y no ofrece edición (#48)", async ({ page, browser }) => {
+test("la vista pública es una vitrina numerada en el orden curado, con el Capítulo del dueño y sin huecos ni edición (#48, #49)", async ({ page, browser }) => {
   const user = await lectoraEnNavegador(page, page.request);
-  const { collection, visible, retirada, otra, chapter } = await coleccionConProgreso(user.id);
+  const { collection, visible, otra, chapter } = await coleccionConProgreso(user.id);
   const shareId = "enlace-publico-de-prueba";
   await prisma.collection.update({ where: { id: collection.id }, data: { shareId } });
 
@@ -895,37 +1117,49 @@ test("la vista pública muestra el Capítulo del dueño, oculta el hueco y no of
     expect(response?.status()).toBe(200);
 
     await expect(visitante.getByRole("heading", { name: "Isekai", level: 1 })).toBeVisible();
-    // Solo las visibles cuentan y se listan, en el orden curado.
-    await expect(visitante.getByText("2 Series")).toBeVisible();
-    const filas = visitante.locator('[data-testid^="publica-"]');
-    await expect(filas).toHaveCount(2);
-    await expect(filas.nth(0)).toHaveAttribute("data-testid", `publica-${visible.slug}`);
-    await expect(filas.nth(1)).toHaveAttribute("data-testid", `publica-${otra.slug}`);
-    expect(await filas.evaluateAll((nodes) => nodes.map((n) => n.getAttribute("data-testid")))).not.toContain(
-      `publica-${retirada.slug}`,
-    );
+    // Solo las visibles cuentan y se muestran, numeradas en el orden curado.
+    await expect(visitante.getByText("2 Series · en este orden")).toBeVisible();
+    const tarjetas = visitante.locator('[data-testid^="tarjeta-"]');
+    expect(await tarjetas.evaluateAll((nodes) => nodes.map((n) => n.getAttribute("data-testid")))).toEqual([
+      `tarjeta-${visible.slug}`,
+      `tarjeta-${otra.slug}`,
+    ]);
+    await expect(tarjetas.nth(0)).toContainText("01 / 02");
+    await expect(tarjetas.nth(1)).toContainText("02 / 02");
+    await expect(visitante.getByText("Serie no disponible")).toHaveCount(0);
 
     // El «Capítulo N» del Progreso del dueño, sin Página ni porcentaje ni Leído.
-    await expect(filas.nth(0)).toContainText(`Capítulo ${chapter.number}`);
+    await expect(tarjetas.nth(0)).toContainText(`Capítulo ${chapter.number}`);
     await expect(visitante.getByText(/Página/)).toHaveCount(0);
     await expect(visitante.getByText(/%/)).toHaveCount(0);
     await expect(visitante.getByText("Leído", { exact: true })).toHaveCount(0);
 
-    // Cada Serie enlaza a su página; ningún control de edición.
-    await expect(filas.nth(0).getByRole("link")).toHaveAttribute("href", `/series/${visible.slug}`);
+    // Cada tarjeta es un enlace a su Serie que se anuncia con posición, título y Capítulo.
+    await expect(
+      visitante.getByRole("link", { name: `1 de 2: ${visible.title}, Capítulo ${chapter.number}` }),
+    ).toHaveAttribute("href", `/series/${visible.slug}`);
+    await expect(visitante.getByRole("link", { name: `2 de 2: ${otra.title}` })).toHaveAttribute(
+      "href",
+      `/series/${otra.slug}`,
+    );
+
+    // Ningún control de edición.
     for (const testid of ["quitar-", "borrar-coleccion", "buscador-coleccion", "interruptor-compartir", "asa-"]) {
       await expect(visitante.locator(`[data-testid^="${testid}"]`)).toHaveCount(0);
     }
-    await expect(visitante.getByRole("button", { name: "Quitar" })).toHaveCount(0);
-    await expect(visitante.getByRole("button", { name: "Borrar" })).toHaveCount(0);
+    for (const name of ["Quitar", "Borrar", "Editar", "Compartir"]) {
+      await expect(visitante.getByRole("button", { name })).toHaveCount(0);
+    }
 
     // No identifica al dueño: ni @usuario ni nombre visible.
-    await expect(visitante.getByText(`@${user.username ?? ""}`)).toHaveCount(0);
     await expect(visitante.locator("body")).not.toContainText("ana_lectora");
 
-    // Barra normal de la app para navegar el Catálogo.
+    // Barra normal de la app e invitación discreta al pie para quien aún no usa Suki.
     await expect(visitante.getByRole("link", { name: "Suki" })).toBeVisible();
     await expect(visitante.getByRole("link", { name: "Biblioteca" })).toBeVisible();
+    await expect(visitante.getByText("Crea tus propias Colecciones en Suki")).toBeVisible();
+    await expect(visitante.getByRole("link", { name: "Crear cuenta" })).toHaveAttribute("href", "/registro");
+    await expect(visitante.getByRole("link", { name: "Explorar el Catálogo" })).toHaveAttribute("href", "/");
 
     // El Progreso del dueño cambia mientras lee: sin caché, la siguiente carga lo refleja.
     const siguiente = await prisma.chapter.create({
@@ -936,7 +1170,108 @@ test("la vista pública muestra el Capítulo del dueño, oculta el hueco y no of
       data: { chapterId: siguiente.id, page: 1 },
     });
     await visitante.reload();
-    await expect(filas.nth(0)).toContainText("Capítulo 8");
+    await expect(tarjetas.nth(0)).toContainText("Capítulo 8");
+  } finally {
+    await anon.close();
+  }
+
+  // Con sesión, la invitación lleva a crear una Colección, no a registrarse otra vez.
+  await page.goto(`/compartida/${shareId}`);
+  await expect(page.getByRole("link", { name: "Crear una Colección" })).toHaveAttribute("href", "/biblioteca");
+  await expect(page.getByRole("link", { name: "Crear cuenta" })).toHaveCount(0);
+});
+
+test("una Colección compartida vacía lo dice y mantiene la invitación (#49)", async ({ request, browser }) => {
+  const user = await lectora(request);
+  await prisma.collection.create({ data: { userId: user.id, name: "Isekai", shareId: "enlace-vacio" } });
+  const anon = await browser.newContext();
+  try {
+    const visitante = await anon.newPage();
+    expect((await visitante.goto("/compartida/enlace-vacio"))?.status()).toBe(200);
+    await expect(visitante.getByText("Esta Colección aún no tiene Series.")).toBeVisible();
+    await expect(visitante.getByRole("link", { name: "Crear cuenta" })).toBeVisible();
+  } finally {
+    await anon.close();
+  }
+});
+
+test("la tira de miniaturas marca la Serie a la vista y salta a otra en el móvil (#49)", async ({ request, browser }) => {
+  const user = await lectora(request);
+  const { collection, visible, otra } = await coleccionConHueco(user.id);
+  await prisma.collection.update({ where: { id: collection.id }, data: { shareId: "enlace-tira" } });
+
+  const anon = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true });
+  try {
+    const visitante = await anon.newPage();
+    await visitante.goto("/compartida/enlace-tira");
+    const tira = visitante.getByRole("navigation", { name: "Índice de la Colección" });
+    const miniaturas = tira.getByRole("link");
+    // Una miniatura por Serie visible: el hueco tampoco aparece en el índice.
+    await expect(miniaturas).toHaveCount(2);
+    await expect(miniaturas.nth(0)).toHaveAccessibleName(`Ir a 1: ${visible.title}`);
+    // Una Serie por pantalla: solo la primera está a la vista; la segunda asoma.
+    await expect(miniaturas.nth(0)).toHaveAttribute("aria-current", "true");
+    await expect(miniaturas.nth(1)).not.toHaveAttribute("aria-current", "true");
+    // El aviso de deslizar solo en la primera tarjeta, en pantallas táctiles.
+    await expect(visitante.getByTestId(`tarjeta-${visible.slug}`).getByText("Desliza")).toBeVisible();
+
+    await miniaturas.nth(1).click();
+    await expect(miniaturas.nth(1)).toHaveAttribute("aria-current", "true");
+    await expect(miniaturas.nth(0)).not.toHaveAttribute("aria-current", "true");
+    await expect(visitante.getByRole("link", { name: `2 de 2: ${otra.title}` })).toBeInViewport();
+  } finally {
+    await anon.close();
+  }
+});
+
+test("la vista previa del enlace declara la portada de la primera Serie visible y no nombra al dueño (#49)", async ({ request, browser }) => {
+  const user = await lectora(request);
+  const collection = await prisma.collection.create({
+    data: { userId: user.id, name: "Isekai", shareId: "enlace-con-portada" },
+  });
+  const retirada = await seedSeries({
+    slug: "retirada",
+    title: "Retirada",
+    titleNormalized: "retirada",
+    coverSourceUrl: "https://cdn.example/retirada.jpg",
+    deletedAt: new Date(),
+  });
+  const primera = await seedSeries({ coverSourceUrl: "https://cdn.example/primera.jpg" });
+  const segunda = await seedSeries({
+    slug: "otra-serie",
+    title: "Otra Serie",
+    titleNormalized: "otra serie",
+    coverSourceUrl: "https://cdn.example/segunda.jpg",
+  });
+  await prisma.collectionSeries.createMany({
+    data: [
+      { collectionId: collection.id, seriesId: retirada.id, position: 1 },
+      { collectionId: collection.id, seriesId: primera.id, position: 2 },
+      { collectionId: collection.id, seriesId: segunda.id, position: 3 },
+    ],
+  });
+
+  // Como lo pide el rastreador de una app de mensajería: sin sesión.
+  const anon = await browser.newContext();
+  try {
+    const response = await anon.request.get("/compartida/enlace-con-portada", {
+      headers: { "User-Agent": "WhatsApp/2.24.1 A" },
+    });
+    expect(response.status()).toBe(200);
+    const html = await response.text();
+    const meta = (property: string) =>
+      html.match(new RegExp(`<meta property="${property}" content="([^"]*)"`))?.[1];
+    // La portada de la retirada no cuenta: la primera visible es la segunda en el orden.
+    expect(meta("og:image")).toBe("https://cdn.example/primera.jpg");
+    expect(meta("og:title")).toBe("Isekai");
+    expect(meta("og:description")).toBe("2 Series en Suki");
+    expect(html).not.toContain("ana_lectora");
+    expect(html).not.toContain("ana@example.com");
+
+    // Si la primera visible no tiene portada, no hay imagen: no se toma la de la siguiente.
+    await prisma.series.update({ where: { id: primera.id }, data: { coverSourceUrl: null } });
+    const sinPortada = await (await anon.request.get("/compartida/enlace-con-portada")).text();
+    expect(sinPortada).not.toContain('property="og:image"');
   } finally {
     await anon.close();
   }
@@ -946,6 +1281,9 @@ test("el interruptor comparte, muestra la URL copiable y al desactivar mata el e
   const user = await lectoraEnNavegador(page, page.request);
   const { collection, visible } = await coleccionConProgreso(user.id);
   await page.goto(`/biblioteca/colecciones/${collection.id}`);
+  // El interruptor vive en el panel «Compartir» de la barra del dueño (#49).
+  await page.getByRole("button", { name: "Compartir" }).click();
+  await expect(page.getByRole("dialog")).toContainText("Solo tú la ves");
 
   const interruptor = page.getByRole("switch", { name: "Compartir con enlace" });
   // El input real del Switch está recortado (13 px, clip: inset(50%)): Playwright
@@ -968,15 +1306,17 @@ test("el interruptor comparte, muestra la URL copiable y al desactivar mata el e
   // Copiar deja la URL en el portapapeles y confirma en el botón.
   await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
   await page.getByTestId("copiar-enlace").click();
-  await expect(page.getByTestId("copiar-enlace")).toHaveText("Copiado");
+  await expect(page.getByTestId("copiar-enlace")).toHaveAccessibleName("Copiado");
   expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(url);
+  // «Copiado» dura unos segundos y vuelve a «Copiar».
+  await expect(page.getByTestId("copiar-enlace")).toHaveAccessibleName("Copiar");
 
   // El enlace abre sin sesión y muestra la Serie con su Capítulo.
   const anon = await browser.newContext();
   try {
     const visitante = await anon.newPage();
     expect((await visitante.goto(`/compartida/${shareId}`))?.status()).toBe(200);
-    await expect(visitante.getByTestId(`publica-${visible.slug}`)).toContainText("Capítulo 7");
+    await expect(visitante.getByTestId(`tarjeta-${visible.slug}`)).toContainText("Capítulo 7");
   } finally {
     await anon.close();
   }

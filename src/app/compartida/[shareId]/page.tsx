@@ -1,8 +1,14 @@
+import { buttonVariants } from "@heroui/styles";
 import type { Metadata } from "next";
-import { notFound } from "next/navigation";
 import NextLink from "next/link";
+import { notFound } from "next/navigation";
+import { cache } from "react";
+
+import { CollectionShowcase } from "@/components/collection-showcase";
 import { SiteHeader } from "@/components/site-header";
+import { loadCollectionRows } from "@/lib/collections";
 import { prisma } from "@/lib/db";
+import { getSession } from "@/lib/session";
 
 // Por petición, sin caché (#48): el Progreso del dueño cambia mientras lee y
 // una respuesta con datos de un Usuario no debe quedar en caché compartida.
@@ -10,90 +16,81 @@ export const dynamic = "force-dynamic";
 
 type Params = { params: Promise<{ shareId: string }> };
 
-/** La Colección detrás de un enlace activo. Desactivada o inexistente → null. */
-async function loadCollection(shareId: string) {
-  return prisma.collection.findUnique({
+/**
+ * La Colección detrás de un enlace activo con sus Series visibles. Desactivada
+ * o inexistente → null. `cache`: los metadatos y la página leen una sola vez por petición.
+ */
+const loadShared = cache(async (shareId: string) => {
+  const collection = await prisma.collection.findUnique({
     where: { shareId },
     select: { id: true, name: true, userId: true },
   });
-}
+  if (!collection) return null;
+  // Los huecos de Series retiradas no se ofrecen en público (#48).
+  const rows = (await loadCollectionRows(collection.id, collection.userId)).filter((row) => !row.unavailable);
+  return { name: collection.name, rows };
+});
 
 export async function generateMetadata({ params }: Params): Promise<Metadata> {
-  const { shareId } = await params;
-  const collection = await loadCollection(shareId);
-  // Sin nombre visible del dueño: la vista previa solo nombra la Colección.
-  return collection ? { title: collection.name } : {};
+  const shared = await loadShared((await params).shareId);
+  if (!shared) return {};
+  // La vista previa nombra la Colección, nunca al dueño. La imagen es la portada
+  // de la primera Serie visible, por hotlink como las demás (#49): no se genera
+  // ni se republica ninguna imagen propia.
+  const description = `${shared.rows.length === 1 ? "1 Serie" : `${shared.rows.length} Series`} en Suki`;
+  // Si la primera no tiene portada, no hay imagen: no se busca la de otra.
+  const cover = shared.rows[0]?.coverUrl;
+  return {
+    title: shared.name,
+    description,
+    openGraph: { title: shared.name, description, images: cover ? [cover] : undefined },
+  };
 }
 
-type PublicRow = { slug: string; title: string; coverUrl: string | null; number: number | null };
-
-/** Series visibles en el orden curado, con el «Capítulo N» del dueño (#48). */
-async function loadRows(collectionId: string, userId: string): Promise<PublicRow[]> {
-  return prisma.$queryRaw<PublicRow[]>`
-    SELECT s."slug", s."title", s."coverSourceUrl" AS "coverUrl", ch."number"
-    FROM "collection_series" cs
-    JOIN "series" s ON s."id" = cs."seriesId"
-    LEFT JOIN "progress" p ON p."userId" = ${userId} AND p."seriesId" = s."id"
-    LEFT JOIN "chapters" ch ON ch."id" = p."chapterId"
-    WHERE cs."collectionId" = ${collectionId} AND s."deletedAt" IS NULL
-    ORDER BY cs."position" ASC
-  `;
-}
-
-/** Vista pública de una Colección compartida: solo lectura, sin sesión (#48). */
+/** Vista pública de una Colección compartida: la vitrina sin edición, sin sesión (#48, #49). */
 export default async function SharedCollectionPage({ params }: Params) {
-  const { shareId } = await params;
-  const collection = await loadCollection(shareId);
-  if (!collection) notFound();
-
-  const rows = await loadRows(collection.id, collection.userId);
+  const shared = await loadShared((await params).shareId);
+  if (!shared) notFound();
+  const session = await getSession();
 
   return (
     <div className="flex min-h-dvh flex-col">
       <SiteHeader />
-      <main
-        id="contenido"
-        className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-8 px-4 pt-8 pb-16 sm:px-6 sm:pt-10"
-      >
-        <div className="flex flex-col gap-2">
-          <h1 className="text-2xl font-semibold tracking-tight">{collection.name}</h1>
-          <p className="text-sm text-muted tabular-nums">
-            {rows.length === 1 ? "1 Serie" : `${rows.length} Series`}
-          </p>
-        </div>
-        {rows.length === 0 ? (
-          <p className="text-sm text-muted">Esta Colección aún no tiene Series.</p>
-        ) : (
-          <ul className="flex flex-col gap-2">
-            {rows.map((row) => (
-              <li key={row.slug} data-testid={`publica-${row.slug}`}>
-                <NextLink
-                  href={`/series/${row.slug}`}
-                  className="flex items-center gap-3 rounded-lg bg-surface p-2 hover:bg-surface-secondary"
-                >
-                  <span className="relative aspect-2/3 w-10 shrink-0 overflow-hidden rounded-md bg-surface-tertiary">
-                    {row.coverUrl ? (
-                      <img
-                        alt=""
-                        src={row.coverUrl}
-                        loading="lazy"
-                        decoding="async"
-                        referrerPolicy="no-referrer"
-                        className="size-full object-cover"
-                      />
-                    ) : null}
-                  </span>
-                  <span className="flex-1 text-sm font-medium">
-                    {row.title}
-                    {row.number !== null ? (
-                      <span className="block text-xs text-muted tabular-nums">Capítulo {row.number}</span>
-                    ) : null}
-                  </span>
+      <main id="contenido" className="mx-auto flex w-full max-w-6xl flex-1 flex-col gap-12 pt-6 pb-16 sm:pt-10">
+        <CollectionShowcase
+          name={shared.name}
+          rows={shared.rows}
+          empty={<p className="text-sm text-muted">Esta Colección aún no tiene Series.</p>}
+        />
+        {/* Invitación discreta: es la única página que ve quien aún no usa Suki. */}
+        <aside
+          aria-label="Colecciones en Suki"
+          className="mx-4 flex flex-col items-start gap-3 border-t border-separator pt-6 sm:mx-6"
+        >
+          {session ? (
+            <>
+              <p className="text-sm text-muted">Agrupa tus Series en tus propias listas.</p>
+              <NextLink href="/biblioteca" className={buttonVariants({ variant: "secondary" })}>
+                Crear una Colección
+              </NextLink>
+            </>
+          ) : (
+            <>
+              <div className="flex flex-col gap-1">
+                <p className="text-base font-semibold">Crea tus propias Colecciones en Suki</p>
+                <p className="text-sm text-muted">Agrupa Series en listas con nombre y compártelas con un enlace.</p>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                <NextLink href="/registro" className={buttonVariants({ variant: "secondary" })}>
+                  Crear cuenta
                 </NextLink>
-              </li>
-            ))}
-          </ul>
-        )}
+                <NextLink href="/" className={buttonVariants({ variant: "ghost" })}>
+                  Explorar el Catálogo
+                </NextLink>
+              </div>
+            </>
+          )}
+        </aside>
       </main>
     </div>
   );

@@ -23,37 +23,38 @@ import {
   Button,
   FieldError,
   Input,
-  InputGroup,
   Label,
   SearchField,
-  Switch,
   TextField,
+  toast,
 } from "@heroui/react";
 import NextLink from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useState, useTransition } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 
-export type CollectionSeriesRow = {
-  id: string;
-  slug: string | null;
-  title: string | null;
-  coverUrl: string | null;
-  number: number | null;
-  unavailable: boolean;
-};
+import type { CollectionSeriesRow } from "@/lib/collections";
+import { chapterNumber } from "@/lib/format";
 
 type SearchResult = { id: string; slug: string; title: string; coverUrl: string | null };
+
+// Curva de salida fuerte del sistema de movimiento de Colecciones (#49).
+const EASE = "cubic-bezier(0.23, 1, 0.32, 1)";
 
 /** Fila arrastrable: el asa lleva los sensores; el resto de la fila queda clicable. */
 function SortableRow({ row, children }: { row: CollectionSeriesRow; children: React.ReactNode }) {
   const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } =
-    useSortable({ id: row.id });
+    useSortable({ id: row.id, transition: { duration: 200, easing: EASE } });
   return (
     <li
       ref={setNodeRef}
-      style={{ transform: CSS.Transform.toString(transform), transition }}
+      // La fila levantada sube a la sombra de los flotantes y escala 1,02; al
+      // soltar se asienta en 200 ms con la misma curva.
+      style={{
+        transform: CSS.Transform.toString(transform),
+        transition: [transition, `scale 200ms ${EASE}`].filter(Boolean).join(", "),
+      }}
       data-testid={row.unavailable ? `hueco-${row.id}` : `fila-${row.slug}`}
-      className={`flex items-center gap-3 rounded-lg bg-surface p-2 ${isDragging ? "relative z-10 opacity-80 shadow-lg" : ""}`}
+      className={`flex items-center gap-3 rounded-lg bg-surface p-2 ${isDragging ? "relative z-10 scale-[1.02] shadow-overlay" : ""}`}
     >
       <button
         type="button"
@@ -75,23 +76,17 @@ function SortableRow({ row, children }: { row: CollectionSeriesRow; children: Re
   );
 }
 
+const thumb = "relative aspect-2/3 w-10 shrink-0 overflow-hidden rounded-md bg-surface-tertiary";
+
 /**
- * Gestión de una Colección (#46, #47): renombrar inline, añadir por buscador
- * del Catálogo, quitar, borrar con confirmación y reordenar por arrastre.
+ * Modo «Editar» de una Colección (#46, #47, #49): renombrar en el título,
+ * añadir por buscador del Catálogo, quitar con Deshacer, reordenar por
+ * arrastre y borrar con confirmación. Compartir vive en la barra del dueño.
  */
-export function CollectionEditor({
-  id,
-  name,
-  rows,
-  shareId,
-}: {
-  id: string;
-  name: string;
-  rows: CollectionSeriesRow[];
-  shareId: string | null;
-}) {
+export function CollectionEditor({ id, name, rows }: { id: string; name: string; rows: CollectionSeriesRow[] }) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
+  const [actionError, setActionError] = useState<string | null>(null);
 
   // Renombrar: guarda al salir del campo o con Enter; Escape revierte.
   const [draft, setDraft] = useState(name);
@@ -139,17 +134,81 @@ export function CollectionEditor({
     }
   };
 
-  const [actionError, setActionError] = useState<string | null>(null);
-  const mutate = (url: string, method: "POST" | "DELETE") =>
-    startTransition(async () => {
+  // El PATCH de orden reemplaza la lista entera: una lista vieja borraría las
+  // Series que falten. Por eso añadir, quitar, deshacer y arrastrar van de una
+  // en una, y `known` lleva la lista que tiene el servidor tras cada una. Se
+  // relee de `rows` solo en reposo: `pending` dura hasta que llega el refresh.
+  const known = useRef(rows.map((row) => row.id));
+  useEffect(() => {
+    if (!pending) known.current = rows.map((row) => row.id);
+  }, [rows, pending]);
+  const queue = useRef(Promise.resolve());
+  const serial = (task: () => Promise<void>) => {
+    queue.current = queue.current.then(
+      () => new Promise<void>((done) => startTransition(() => task().finally(done))),
+    );
+  };
+
+  const add = (seriesId: string) =>
+    serial(async () => {
       setActionError(null);
-      const response = await fetch(url, { method });
+      const response = await fetch(`/api/collections/${id}/series/${seriesId}`, { method: "POST" });
       if (!response.ok) {
+        // Topes y demás motivos del servidor, donde ocurren.
         const body = (await response.json().catch(() => null)) as { error?: string } | null;
-        setActionError(body?.error ?? "No se pudo actualizar la Colección");
+        setActionError(body?.error ?? "No se pudo añadir la Serie");
         return;
       }
+      known.current = [...known.current, seriesId];
       router.refresh();
+    });
+
+  // Deshacer (#49): volver a añadir (queda al final) y reponer el orden con la
+  // Serie en su puesto. El aviso sale como Toast: «Deshacer» puede pulsarse
+  // después de «Listo», con el editor ya desmontado.
+  const undo = (seriesId: string, index: number) =>
+    serial(async () => {
+      const added = await fetch(`/api/collections/${id}/series/${seriesId}`, { method: "POST" });
+      if (!added.ok) {
+        toast.danger("No se pudo deshacer: la Serie sigue quitada");
+        return;
+      }
+      const ids = known.current.filter((rowId) => rowId !== seriesId);
+      ids.splice(index, 0, seriesId);
+      const ordered = await fetch(`/api/collections/${id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ seriesIds: ids }),
+      });
+      if (ordered.ok) known.current = ids;
+      else {
+        known.current = [...known.current.filter((rowId) => rowId !== seriesId), seriesId];
+        toast.danger("La Serie volvió, pero al final de la lista");
+      }
+      router.refresh();
+    });
+
+  const removeSeries = (row: CollectionSeriesRow, index: number) =>
+    serial(async () => {
+      setActionError(null);
+      const response = await fetch(`/api/collections/${id}/series/${row.id}`, { method: "DELETE" });
+      if (!response.ok) {
+        setActionError("No se pudo quitar la Serie");
+        return;
+      }
+      known.current = known.current.filter((rowId) => rowId !== row.id);
+      router.refresh();
+      const key = toast(`Quitada «${row.title ?? "Serie no disponible"}»`, {
+        timeout: 5000,
+        actionProps: {
+          children: "Deshacer",
+          variant: "secondary",
+          onPress: () => {
+            toast.close(key);
+            undo(row.id, index);
+          },
+        },
+      });
     });
 
   const inCollection = new Set(rows.map((row) => row.id));
@@ -170,14 +229,19 @@ export function CollectionEditor({
     const to = previous.findIndex((row) => row.id === over.id);
     const next = arrayMove(previous, from, to);
     setOrder(next);
-    startTransition(async () => {
+    serial(async () => {
       setActionError(null);
+      // El mismo movimiento sobre la lista del servidor, no sobre la pintada.
+      const [a, b] = [known.current.indexOf(String(active.id)), known.current.indexOf(String(over.id))];
+      if (a < 0 || b < 0) return router.refresh(); // ya no está: manda lo que diga el servidor
+      const ids = arrayMove(known.current, a, b);
       const response = await fetch(`/api/collections/${id}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ seriesIds: next.map((row) => row.id) }),
+        body: JSON.stringify({ seriesIds: ids }),
       });
-      if (!response.ok) {
+      if (response.ok) known.current = ids;
+      else {
         // Optimista con aviso: si guardar falla, la lista vuelve a su sitio.
         setOrder(previous);
         setActionError("No se pudo guardar el orden");
@@ -200,55 +264,15 @@ export function CollectionEditor({
       router.push("/biblioteca");
     });
 
-  // Compartir (#48): el servidor manda el shareId tras cada refresh. Copia local
-  // para que el interruptor y la URL respondan al instante.
-  const [share, setShare] = useState(shareId);
-  useEffect(() => setShare(shareId), [shareId]);
-  const [copied, setCopied] = useState(false);
-  // El origen solo existe en el navegador: leerlo durante el render rompe el
-  // SSR de una Colección ya compartida. Se fija al montar; hasta entonces el
-  // campo muestra la ruta relativa.
-  const [origin, setOrigin] = useState("");
-  useEffect(() => setOrigin(window.location.origin), []);
-  const toggleShare = (next: boolean) =>
-    startTransition(async () => {
-      setActionError(null);
-      const response = await fetch(`/api/collections/${id}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ shared: next }),
-      });
-      if (!response.ok) {
-        setActionError("No se pudo actualizar el enlace");
-        return;
-      }
-      const body = (await response.json()) as { shareId: string | null };
-      setShare(body.shareId);
-      setCopied(false);
-      router.refresh();
-    });
-  const copyLink = async (url: string) => {
-    try {
-      await navigator.clipboard.writeText(url);
-      setCopied(true);
-    } catch {
-      // El navegador niega el portapapeles sin foco o sin permiso: el enlace
-      // sigue en un campo de solo lectura, así que se puede copiar a mano.
-      setActionError("No se pudo copiar; selecciona el enlace y cópialo a mano");
-    }
-  };
-
   const count = rows.filter((row) => !row.unavailable).length;
   const unavailable = rows.length - count;
-  // La URL completa se arma con el origen del navegador; en el servidor solo
-  // existe la ruta, así que el SSR no lee `window`.
-  const shareUrl = share ? `${origin}/compartida/${share}` : null;
 
   return (
     <div className="flex flex-col gap-8">
-      <div className="flex flex-wrap items-end justify-between gap-3">
+      <div className="flex flex-col gap-1">
+        {/* El título visible es el campo del nombre; el lector de pantalla también necesita el h1. */}
+        <h1 className="sr-only">Editar «{name}»</h1>
         <TextField
-          className="max-w-sm flex-1"
           value={draft}
           onChange={setDraft}
           isInvalid={Boolean(nameError)}
@@ -261,56 +285,15 @@ export function CollectionEditor({
             }
           }}
         >
-          <Label className="sr-only">Nombre de la Colección</Label>
-          <Input data-testid="nombre-coleccion-pagina" className="text-2xl font-semibold" />
+          <Label className="text-[0.8125rem] font-normal text-muted">Nombre de la Colección</Label>
+          <Input data-testid="nombre-coleccion-pagina" className="h-auto py-1.5 text-3xl font-semibold tracking-tight" />
           <FieldError>{nameError}</FieldError>
         </TextField>
-        <Button variant="danger-soft" data-testid="borrar-coleccion" onPress={() => setConfirming(true)}>
-          Borrar
-        </Button>
+        <p className="text-sm text-muted tabular-nums">
+          {count === 1 ? "1 Serie" : `${count} Series`}
+          {unavailable > 0 ? ` · +${unavailable} no disponible${unavailable === 1 ? "" : "s"}` : ""}
+        </p>
       </div>
-
-      <p className="text-sm text-muted tabular-nums">
-        {count === 1 ? "1 Serie" : `${count} Series`}
-        {unavailable > 0 ? ` · +${unavailable} no disponible${unavailable === 1 ? "" : "s"}` : ""}
-      </p>
-
-      <section aria-labelledby="compartir-title" className="flex flex-col gap-3">
-        <h2 id="compartir-title" className="sr-only">
-          Compartir
-        </h2>
-        <Switch
-          data-testid="interruptor-compartir"
-          isSelected={Boolean(share)}
-          isDisabled={pending}
-          onChange={toggleShare}
-        >
-          <Switch.Content>
-            <Switch.Control>
-              <Switch.Thumb />
-            </Switch.Control>
-            Compartir con enlace
-          </Switch.Content>
-        </Switch>
-        {shareUrl ? (
-          <TextField fullWidth value={shareUrl} isReadOnly>
-            <Label className="sr-only">Enlace público de la Colección</Label>
-            <InputGroup fullWidth>
-              <InputGroup.Input data-testid="enlace-compartido" />
-              <InputGroup.Suffix className="pe-0">
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  data-testid="copiar-enlace"
-                  onPress={() => copyLink(shareUrl)}
-                >
-                  {copied ? "Copiado" : "Copiar"}
-                </Button>
-              </InputGroup.Suffix>
-            </InputGroup>
-          </TextField>
-        ) : null}
-      </section>
 
       <section aria-labelledby="buscar-title" className="flex flex-col gap-3">
         <h2 id="buscar-title" className="text-xl font-semibold tracking-tight">
@@ -323,6 +306,8 @@ export function CollectionEditor({
           onChange={search}
           onSubmit={search}
           onClear={() => search("")}
+          // Colección vacía (recién creada o «Añadir Series»): lo siguiente es buscar.
+          autoFocus={rows.length === 0}
         >
           <Label className="sr-only">Buscar en el Catálogo</Label>
           <SearchField.Group>
@@ -340,7 +325,7 @@ export function CollectionEditor({
                 data-testid={`resultado-${result.slug}`}
                 className="flex items-center gap-3 rounded-lg bg-surface p-2"
               >
-                <span className="relative aspect-2/3 w-10 shrink-0 overflow-hidden rounded-md bg-surface-tertiary">
+                <span className={thumb}>
                   {result.coverUrl ? (
                     <img alt="" src={result.coverUrl} loading="lazy" decoding="async" referrerPolicy="no-referrer" className="size-full object-cover" />
                   ) : null}
@@ -354,7 +339,7 @@ export function CollectionEditor({
                     variant="secondary"
                     data-testid={`anadir-${result.slug}`}
                     isDisabled={pending}
-                    onPress={() => mutate(`/api/collections/${id}/series/${result.id}`, "POST")}
+                    onPress={() => add(result.id)}
                   >
                     Añadir
                   </Button>
@@ -367,7 +352,7 @@ export function CollectionEditor({
 
       <section aria-labelledby="lista-title" className="flex flex-col gap-3">
         <h2 id="lista-title" className="text-xl font-semibold tracking-tight">
-          Series
+          Orden
         </h2>
         {order.length === 0 ? (
           <p className="text-sm text-muted">Añade Series para empezar.</p>
@@ -375,9 +360,9 @@ export function CollectionEditor({
           <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={reorder}>
             <SortableContext items={order.map((row) => row.id)} strategy={verticalListSortingStrategy}>
               <ul className="flex flex-col gap-2">
-                {order.map((row) => (
+                {order.map((row, index) => (
                   <SortableRow key={row.id} row={row}>
-                    <span className="relative aspect-2/3 w-10 shrink-0 overflow-hidden rounded-md bg-surface-tertiary">
+                    <span className={thumb}>
                       {row.coverUrl ? (
                         <img alt="" src={row.coverUrl} loading="lazy" decoding="async" referrerPolicy="no-referrer" className="size-full object-cover" />
                       ) : null}
@@ -391,7 +376,9 @@ export function CollectionEditor({
                       >
                         {row.title}
                         {row.number !== null ? (
-                          <span className="block text-xs text-muted tabular-nums">Capítulo {row.number}</span>
+                          <span className="block text-xs text-muted tabular-nums">
+                            Capítulo {chapterNumber.format(row.number)}
+                          </span>
                         ) : null}
                       </NextLink>
                     )}
@@ -400,7 +387,7 @@ export function CollectionEditor({
                       variant="tertiary"
                       data-testid={`quitar-${row.unavailable ? row.id : row.slug}`}
                       isDisabled={pending}
-                      onPress={() => mutate(`/api/collections/${id}/series/${row.id}`, "DELETE")}
+                      onPress={() => removeSeries(row, index)}
                     >
                       Quitar
                     </Button>
@@ -417,6 +404,12 @@ export function CollectionEditor({
           {actionError}
         </p>
       ) : null}
+
+      <div className="border-t border-separator pt-6">
+        <Button variant="danger-soft" data-testid="borrar-coleccion" onPress={() => setConfirming(true)}>
+          Borrar Colección
+        </Button>
+      </div>
 
       <AlertDialog.Backdrop isOpen={confirming} onOpenChange={setConfirming}>
         <AlertDialog.Container>

@@ -1,87 +1,96 @@
 "use client";
 
-import { Button, Dropdown, FieldError, Input, Label, Modal, TextField } from "@heroui/react";
+import { Button, Checkbox, Input, Label, Popover, TextField } from "@heroui/react";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, useTransition } from "react";
 
-export type PickerCollection = { id: string; name: string; has: boolean };
+import { MiniDeck } from "@/components/mini-deck";
+import type { CollectionCard } from "@/lib/collections";
 
 /**
- * Añadir la Serie a Colecciones desde su página (#45). Pulsar una Colección la
- * añade o la quita y el menú sigue abierto para añadir a otra. «Crear nueva…»
- * crea y añade en un solo gesto. Solo añade: Seguir es su propio botón.
+ * Guardar la Serie en Colecciones desde su página (#45, #49). Un panel con una
+ * casilla por Colección: marcar añade y desmarcar quita al instante, y el panel
+ * sigue abierto. Crear una nueva y añadir es un solo gesto dentro del panel:
+ * es un diálogo, no un Menu, así que el campo recibe el teclado.
  */
-export function CollectionPicker({
-  seriesId,
-  collections,
-}: {
-  seriesId: string;
-  collections: PickerCollection[];
-}) {
+export function CollectionPicker({ seriesId, collections }: { seriesId: string; collections: CollectionCard[] }) {
   const router = useRouter();
-  const [open, setOpen] = useState(false);
-  const [creating, setCreating] = useState(false);
+  // Copia local: el panel no cierra, así que el refresh no basta para marcar al instante.
+  const [rows, setRows] = useState(collections);
+  // Colecciones con una petición en vuelo: su casilla queda en solo lectura
+  // (marcar y desmarcar no se cruzan) y el refresh no la pisa a medias.
+  const [busy, setBusy] = useState<ReadonlySet<string>>(new Set());
+  // El servidor manda tras cada refresh (mismo criterio que FollowButton), salvo con
+  // peticiones en vuelo: depende solo de `collections`, no de `busy`.
+  useEffect(() => {
+    if (busy.size === 0) setRows(collections);
+  }, [collections]);
   const [name, setName] = useState("");
   const [error, setError] = useState<string | null>(null);
-  // Copia local del estado del servidor: el menú no cierra, así que el refresh
-  // no basta para marcar la fila al instante.
-  const [rows, setRows] = useState(collections);
-  // El servidor manda tras cada refresh (mismo criterio que FollowButton).
-  useEffect(() => setRows(collections), [collections]);
+  // Solo un fallo al crear marca el campo del nombre como inválido.
+  const [nameInvalid, setNameInvalid] = useState(false);
   const [pending, startTransition] = useTransition();
 
-  const toggle = (row: PickerCollection) =>
-    startTransition(async () => {
-      setError(null);
-      const response = await fetch(`/api/collections/${row.id}/series/${seriesId}`, {
-        method: row.has ? "DELETE" : "POST",
+  const failure = async (response: Response, fallback: string) => {
+    const body = (await response.json().catch(() => null)) as { error?: string } | null;
+    setError(body?.error ?? fallback);
+  };
+
+  // Optimista y sin bloquear: marcar varias seguidas no espera a la anterior.
+  // Si el servidor dice que no (tope de 100), la casilla vuelve y el motivo sale en el panel.
+  const toggle = async (row: CollectionCard) => {
+    setError(null);
+    setNameInvalid(false);
+    const set = (has: boolean, count: number) =>
+      setRows((prev) => prev.map((r) => (r.id === row.id ? { ...r, has, count } : r)));
+    const mark = (on: boolean) =>
+      setBusy((prev) => {
+        const next = new Set(prev);
+        if (on) next.add(row.id);
+        else next.delete(row.id);
+        return next;
       });
-      if (!response.ok) {
-        const body = (await response.json().catch(() => null)) as { error?: string } | null;
-        setError(body?.error ?? "No se pudo actualizar la Colección");
-        return;
-      }
-      setRows((prev) => prev.map((r) => (r.id === row.id ? { ...r, has: !r.has } : r)));
-      router.refresh();
-    });
+    set(!row.has, row.count + (row.has ? -1 : 1));
+    mark(true);
+    const response = await fetch(`/api/collections/${row.id}/series/${seriesId}`, {
+      method: row.has ? "DELETE" : "POST",
+    }).finally(() => mark(false));
+    if (!response.ok) {
+      set(row.has, row.count);
+      return failure(response, "No se pudo actualizar la Colección");
+    }
+    router.refresh();
+  };
 
   const createAndAdd = () =>
     startTransition(async () => {
       setError(null);
+      setNameInvalid(false);
       const created = await fetch("/api/collections", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ name }),
       });
       if (!created.ok) {
-        const body = (await created.json().catch(() => null)) as { error?: string } | null;
-        setError(body?.error ?? "No se pudo crear la Colección");
-        return;
+        setNameInvalid(true);
+        return failure(created, "No se pudo crear la Colección");
       }
       const collection = (await created.json()) as { id: string; name: string };
-      const added = await fetch(`/api/collections/${collection.id}/series/${seriesId}`, {
-        method: "POST",
-      });
-      if (!added.ok) {
-        const body = (await added.json().catch(() => null)) as { error?: string } | null;
-        setError(body?.error ?? "No se pudo añadir la Serie");
-        return;
-      }
-      setRows((prev) => [{ ...collection, has: true }, ...prev]);
-      setCreating(false);
+      const added = await fetch(`/api/collections/${collection.id}/series/${seriesId}`, { method: "POST" });
+      if (!added.ok) return failure(added, "No se pudo añadir la Serie");
+      setRows((prev) => [{ ...collection, count: 1, covers: [], has: true }, ...prev]);
       setName("");
       router.refresh();
     });
 
+  const saved = rows.filter((row) => row.has).length;
+
   return (
-    <>
-    <Dropdown
-      isOpen={open}
-      onOpenChange={(next) => {
-        setOpen(next);
-        if (!next && !creating) {
-          setError(null);
-        }
+    <Popover
+      onOpenChange={(open) => {
+        if (open) return;
+        setError(null);
+        setNameInvalid(false);
       }}
     >
       <Button
@@ -90,95 +99,71 @@ export function CollectionPicker({
         size="lg"
         className="text-foreground [--button-bg:color-mix(in_oklab,var(--foreground)_16%,transparent)] [--button-bg-hover:color-mix(in_oklab,var(--foreground)_26%,transparent)] lg:w-auto lg:px-6"
       >
-        Colecciones
+        {saved === 0 ? "Colecciones" : saved === 1 ? "En 1 Colección" : `En ${saved} Colecciones`}
       </Button>
-      <Dropdown.Popover placement="bottom end" className="min-w-[260px]">
-        {/* selectionMode multiple mantiene el menú abierto al pulsar una
-            Colección. «Crear nueva…» vive fuera del menú (como el formulario)
-            para ser un botón normal, no una casilla: un MenuItem siempre es
-            seleccionable y cerraba el popover al activarse. */}
-        <Dropdown.Menu
-          selectionMode="multiple"
-          selectedKeys={rows.filter((r) => r.has).map((r) => r.id)}
-          onSelectionChange={(keys) => {
-            const next = keys === "all" ? new Set(rows.map((r) => r.id)) : new Set(keys);
-            const changed = rows.find((r) => r.has !== next.has(r.id));
-            if (changed) toggle(changed);
-          }}
-        >
-          {rows.map((row) => (
-            <Dropdown.Item key={row.id} id={row.id} textValue={row.name}>
-              <Dropdown.ItemIndicator />
-              <Label>{row.has ? `Ya está en ${row.name}` : row.name}</Label>
-            </Dropdown.Item>
-          ))}
-        </Dropdown.Menu>
-        <div className="px-3 pt-1 pb-2">
-          <Button
-            data-testid="crear-nueva-menu"
-            variant="ghost"
-            size="sm"
-            fullWidth
-            onPress={() => setCreating(true)}
+      <Popover.Content placement="bottom end" className="w-[min(22rem,calc(100vw-2rem))]">
+        <Popover.Dialog className="flex flex-col gap-3">
+          <Popover.Heading className="text-base font-semibold">Guardar en Colecciones</Popover.Heading>
+          {rows.length === 0 ? (
+            <p className="text-sm text-muted">Aún no tienes Colecciones. Crea la primera aquí abajo.</p>
+          ) : (
+            <ul className="-mx-2 flex max-h-72 flex-col overflow-y-auto">
+              {rows.map((row) => (
+                <li key={row.id}>
+                  <Checkbox
+                    aria-label={row.name}
+                    isSelected={row.has}
+                    isReadOnly={busy.has(row.id)}
+                    onChange={() => toggle(row)}
+                    className="w-full"
+                  >
+                    <Checkbox.Content className="flex w-full items-center gap-3 rounded-lg px-2 py-1.5 hover:bg-surface-secondary">
+                      <MiniDeck covers={row.covers} compact className="w-8 shrink-0" />
+                      <span className="flex min-w-0 flex-1 flex-col">
+                        <span className="truncate text-sm font-medium">{row.name}</span>
+                        <span className="text-xs text-muted tabular-nums">
+                          {row.count === 1 ? "1 Serie" : `${row.count} Series`}
+                        </span>
+                      </span>
+                      <Checkbox.Control>
+                        <Checkbox.Indicator />
+                      </Checkbox.Control>
+                    </Checkbox.Content>
+                  </Checkbox>
+                </li>
+              ))}
+            </ul>
+          )}
+          <form
+            className="flex items-end gap-2 border-t border-separator pt-3"
+            onSubmit={(event) => {
+              event.preventDefault();
+              createAndAdd();
+            }}
           >
-            Crear nueva…
-          </Button>
-        </div>
-        {error ? (
-          <p role="alert" className="px-3 pb-2 text-xs text-danger">
-            {error}
-          </p>
-        ) : null}
-      </Dropdown.Popover>
-    </Dropdown>
-    {/* El formulario de crear vive en un Modal propio: el Menu del Dropdown
-        contiene el foco (FocusScope + typeahead) y no deja escribir en un
-        TextField anidado. El Modal tiene su propio scope de foco y sí lo permite. */}
-    <Modal.Backdrop isOpen={creating} onOpenChange={(v) => { if (!v) { setCreating(false); setError(null); } }}>
-      <Modal.Container>
-        <Modal.Dialog className="sm:max-w-sm">
-          <Modal.CloseTrigger />
-          <Modal.Header>
-            <Modal.Heading>Nueva Colección</Modal.Heading>
-          </Modal.Header>
-          <Modal.Body className="p-6">
-            <form
-              id="create-collection-form"
-              className="flex flex-col gap-4"
-              onSubmit={(event) => {
-                event.preventDefault();
-                createAndAdd();
-              }}
+            <TextField
+              value={name}
+              onChange={setName}
+              isInvalid={nameInvalid}
+              // Solo lectura, no deshabilitado, mientras crea: deshabilitar quita
+              // el foco y el panel deja de oír Escape y Tab.
+              isReadOnly={pending}
+              className="flex-1"
             >
-              <TextField
-                value={name}
-                onChange={setName}
-                isInvalid={Boolean(error)}
-                isDisabled={pending}
-                autoFocus
-              >
-                <Label>Nombre de la Colección</Label>
-                <Input data-testid="nombre-coleccion-menu" placeholder="isekai" />
-                <FieldError>{error}</FieldError>
-              </TextField>
-            </form>
-          </Modal.Body>
-          <Modal.Footer>
-            <Button slot="close" variant="tertiary" isDisabled={pending}>
-              Cancelar
-            </Button>
-            <Button
-              form="create-collection-form"
-              type="submit"
-              isPending={pending}
-              data-testid="crear-coleccion-menu"
-            >
+              <Label>Nueva Colección</Label>
+              <Input data-testid="nombre-coleccion-menu" placeholder="isekai" />
+            </TextField>
+            <Button type="submit" isPending={pending} data-testid="crear-coleccion-menu">
               Crear y añadir
             </Button>
-          </Modal.Footer>
-        </Modal.Dialog>
-      </Modal.Container>
-    </Modal.Backdrop>
-    </>
+          </form>
+          {error ? (
+            <p role="alert" className="text-sm text-danger">
+              {error}
+            </p>
+          ) : null}
+        </Popover.Dialog>
+      </Popover.Content>
+    </Popover>
   );
 }

@@ -6,11 +6,12 @@ import { notFound } from "next/navigation";
 import { Fragment } from "react";
 
 import { ChapterMenu } from "@/components/chapter-menu";
-import { CollectionPicker, type PickerCollection } from "@/components/collection-picker";
+import { CollectionPicker } from "@/components/collection-picker";
 import { FollowButton } from "@/components/follow-button";
 import { SiteHeader } from "@/components/site-header";
 import { Synopsis } from "@/components/synopsis";
 import { syncSeries } from "@/ingest/catalog";
+import { loadCollectionCards } from "@/lib/collections";
 import { prisma } from "@/lib/db";
 import { STATUS_LABEL, chapterNumber, genreLabel, timeAgo } from "@/lib/format";
 import { getSession } from "@/lib/session";
@@ -75,7 +76,7 @@ export default async function SeriesPage({
   // Leídos del Usuario (#41). Sin sesión la lista se ve como siempre: sin señal ni menú.
   const session = await getSession();
   // Seguimiento del Usuario (#30): el estado del botón se resuelve aquí, no en el cliente.
-  const [readRows, follow, pickerCollections] = session
+  const [readRows, follow, picker] = session
     ? await Promise.all([
         prisma.chapterRead.findMany({
           where: { userId: session.user.id, chapter: { seriesId: serie.id } },
@@ -85,23 +86,11 @@ export default async function SeriesPage({
           where: { userId_seriesId: { userId: session.user.id, seriesId: serie.id } },
           select: { alerts: true },
         }),
-        // Colecciones del Usuario para el Dropdown (#45), con si ya llevan esta Serie.
-        prisma.collection.findMany({
-          where: { userId: session.user.id },
-          orderBy: { createdAt: "desc" },
-          select: {
-            id: true,
-            name: true,
-            series: { where: { seriesId: serie.id }, select: { seriesId: true } },
-          },
-        }),
+        // Colecciones del Usuario para el panel (#45, #49): mini-mazo, recuento
+        // visible y si ya llevan esta Serie.
+        loadCollectionCards(session.user.id, serie.id),
       ])
     : [[], null, []];
-  const picker: PickerCollection[] = pickerCollections.map((row) => ({
-    id: row.id,
-    name: row.name,
-    has: row.series.length > 0,
-  }));
   const readIds = session ? new Set(readRows.map((row) => row.chapterId)) : null;
   // Anteriores aún no Leídos de cada Capítulo: `chapters` va por número ascendente.
   const unreadBefore = new Map<string, number>();

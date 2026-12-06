@@ -1,0 +1,74 @@
+{
+  "intents": {
+    "inline:anyone-with-the-link-sees-the-colecci-n-as-the-s-6b0d85c2": {
+      "binding": {
+        "kind": "allOf",
+        "predicates": [
+          {
+            "kind": "element",
+            "query": {
+              "name": "Colección de prueba",
+              "role": "heading"
+            }
+          },
+          {
+            "kind": "element",
+            "query": {
+              "testid": "tarjeta-jugador-devorador-de-acero"
+            }
+          },
+          {
+            "kind": "element",
+            "query": {
+              "name": "1 de 1: Jugador devorador de acero",
+              "role": "link"
+            }
+          },
+          {
+            "kind": "element",
+            "query": {
+              "name": "Crear una Colección",
+              "role": "link"
+            }
+          },
+          {
+            "kind": "not",
+            "predicate": {
+              "kind": "element",
+              "query": {
+                "name": "Editar",
+                "role": "button"
+              }
+            }
+          },
+          {
+            "kind": "not",
+            "predicate": {
+              "contains": "@Richard Lobato Tejeda",
+              "kind": "text",
+              "scope": "main"
+            }
+          }
+        ]
+      },
+      "declaredAt": 1796581479352,
+      "id": "inline:anyone-with-the-link-sees-the-colecci-n-as-the-s-6b0d85c2",
+      "provenBy": {
+        "at": 1796581480434,
+        "grade": "presence",
+        "runId": "drive-4bb3ca8906db29b4",
+        "verdictId": "reticle_assert:1796581480434"
+      },
+      "state": "proved",
+      "statement": "Anyone with the link sees the Colección as the same showcase the owner sees: numbered cards linking to each Serie, no edit controls, no owner name, and an invitation at the foot.",
+      "status": "proved",
+      "subject": "compartida",
+      "surface": {
+        "route": "/compartida/V0q61dhccKSUXsnJaIQA2w"
+      },
+      "updatedAt": 1796581480459
+    }
+  },
+  "subject": "compartida",
+  "version": 1
+}
