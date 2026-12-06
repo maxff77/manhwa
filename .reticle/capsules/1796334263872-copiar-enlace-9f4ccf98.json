@@ -1,0 +1,25 @@
+{
+  "version": 1,
+  "origin": "failed-assert",
+  "expected": "text \"Copiado\"",
+  "observed": "no element matched {\"text\":\"Copiado\",\"matchCase\":true} (the present-testid list shows the first 12 of 13 in document order — absence from it proves nothing)",
+  "steps": [
+    {
+      "tool": "reticle_act",
+      "anchor": {
+        "kind": "testid",
+        "value": "copiar-enlace",
+        "source": {
+          "file": "src/components/collection-editor.tsx",
+          "line": 266,
+          "column": 6
+        }
+      },
+      "action": "click"
+    }
+  ],
+  "id": "1796334263872-copiar-enlace-9f4ccf98",
+  "createdAt": 1796334263872,
+  "seen": 1,
+  "lastSeenAt": 1796334263872
+}

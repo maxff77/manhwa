@@ -1,0 +1,14 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "overused-font",
+        "value": "geist",
+        "createdAt": "2026-11-26T00:39:20.648Z",
+        "reason": "PRODUCT.md Brand Commitments y DESIGN.md fijan Geist como tipografía de la app (2026-11-25)"
+      }
+    ]
+  }
+}

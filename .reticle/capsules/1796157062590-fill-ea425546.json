@@ -1,0 +1,25 @@
+{
+  "version": 1,
+  "origin": "failed-assert",
+  "expected": "text \"Ninguna Serie coincide\"",
+  "observed": "no element matched {\"text\":\"Ninguna Serie coincide\",\"matchCase\":true} (the present-testid list shows the first 12 of 59 in document order — absence from it proves nothing)",
+  "steps": [
+    {
+      "tool": "reticle_act",
+      "anchor": {
+        "kind": "testid",
+        "value": "",
+        "source": {
+          "file": "src/components/catalog-search.tsx",
+          "line": 37,
+          "column": 4
+        }
+      },
+      "action": "fill"
+    }
+  ],
+  "id": "1796157062590-fill-ea425546",
+  "createdAt": 1796157062590,
+  "seen": 1,
+  "lastSeenAt": 1796157062590
+}
