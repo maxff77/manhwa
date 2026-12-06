@@ -8,6 +8,51 @@
         "value": "geist",
         "createdAt": "2026-11-26T00:39:20.648Z",
         "reason": "PRODUCT.md Brand Commitments y DESIGN.md fijan Geist como tipografía de la app (2026-11-25)"
+      },
+      {
+        "rule": "radial-halo",
+        "value": "*",
+        "files": [
+          ".impeccable/mocks/decision/coleccion-mazo.html"
+        ],
+        "createdAt": "2026-12-06T17:43:11.069Z",
+        "reason": "agent triage: gradients are placeholder stand-ins for manhwa cover art in throwaway decision sketches; the build renders real covers"
+      },
+      {
+        "rule": "ai-color-palette",
+        "value": "*",
+        "files": [
+          ".impeccable/mocks/decision/coleccion-mazo.html"
+        ],
+        "createdAt": "2026-12-06T17:43:11.087Z",
+        "reason": "agent triage: gradients are placeholder stand-ins for manhwa cover art in throwaway decision sketches; the build renders real covers"
+      },
+      {
+        "rule": "radial-halo",
+        "value": "*",
+        "files": [
+          ".impeccable/mocks/decision/coleccion-pila.html"
+        ],
+        "createdAt": "2026-12-06T17:43:11.108Z",
+        "reason": "agent triage: gradients are placeholder stand-ins for manhwa cover art in throwaway decision sketches; the build renders real covers"
+      },
+      {
+        "rule": "radial-halo",
+        "value": "*",
+        "files": [
+          ".impeccable/mocks/decision/coleccion-muro.html"
+        ],
+        "createdAt": "2026-12-06T17:43:11.130Z",
+        "reason": "agent triage: gradients are placeholder stand-ins for manhwa cover art in throwaway decision sketches; the build renders real covers"
+      },
+      {
+        "rule": "ai-color-palette",
+        "value": "*",
+        "files": [
+          ".impeccable/mocks/decision/coleccion-muro.html"
+        ],
+        "createdAt": "2026-12-06T17:43:11.154Z",
+        "reason": "agent triage: gradients are placeholder stand-ins for manhwa cover art in throwaway decision sketches; the build renders real covers"
       }
     ]
   }
