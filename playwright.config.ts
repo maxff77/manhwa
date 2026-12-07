@@ -34,6 +34,11 @@ export default defineConfig({
   use: {
     baseURL: BASE_URL,
     trace: "retain-on-failure",
+    // El SW de #32 cachea Serie y Biblioteca con stale-while-revalidate: en la
+    // suite eso sirve HTML de un test anterior (medido: «Leído» persistía tras
+    // desmarcar, y Deshacer no devolvía la fila). Los tests de PWA abren su
+    // propio contexto con serviceWorkers: "allow".
+    serviceWorkers: "block",
   },
   projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
   webServer: {

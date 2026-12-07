@@ -125,7 +125,28 @@ function beacon(pageId: string, chapterId: string, url: string) {
   }
 }
 
-export function Reader({ slug, externalId }: { slug: string; externalId: string }) {
+/**
+ * El lector toma slug y externalId de la ruta real, no de props del servidor:
+ * así el mismo shell prerenderizado (/~reader) sirve para cualquier Capítulo
+ * cuando el service worker lo responde sin conexión (#32).
+ *
+ * `useParams` no sirve aquí: al responder /series/<slug>/capitulo/<id> con el
+ * HTML de /~reader, Next conserva los params de la página precacheada (vacíos),
+ * no los de la URL navegada (medido: el enlace «Volver a la Serie» salía a
+ * `/series`). El pathname sí es el real.
+ */
+function useChapterParams() {
+  const [params, setParams] = useState({ slug: "", externalId: "" });
+  useEffect(() => {
+    const match = /^\/series\/([^/]+)\/capitulo\/([^/]+)/.exec(window.location.pathname);
+    if (!match) return;
+    setParams({ slug: decodeURIComponent(match[1]), externalId: decodeURIComponent(match[2]) });
+  }, []);
+  return params;
+}
+
+export function Reader() {
+  const { slug, externalId } = useChapterParams();
   const [manifest, setManifest] = useState<Manifest | null>(null);
   const [failed, setFailed] = useState(false);
   const [current, setCurrent] = useState(0);

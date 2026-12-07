@@ -1,4 +1,5 @@
 import { withReticle } from '@reticlehq/next';
+import { withSerwist } from "@serwist/turbopack";
 import type { NextConfig } from "next";
 
 // `TEST_IMAGE_ORIGIN` solo lo pone el arnés de tests (playwright.config.ts):
@@ -45,4 +46,6 @@ const nextConfig: NextConfig = {
   },
 };
 
-export default withReticle(nextConfig);
+// withSerwist solo añade esbuild/esbuild-wasm a serverExternalPackages: el SW
+// se compila en el Route Handler de src/app/serwist/[path]/route.ts (#32).
+export default withReticle(withSerwist(nextConfig));

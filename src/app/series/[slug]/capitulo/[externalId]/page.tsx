@@ -2,7 +2,9 @@ import type { Metadata } from "next";
 import { Reader } from "@/components/reader";
 
 // Shell cliente prerenderizado (v1.md): la ruta no depende de datos del
-// servidor para arrancar, así el service worker podrá servirla offline (#32).
+// servidor para arrancar. El Reader lee slug y externalId de la URL, así el
+// mismo HTML vale para cualquier Capítulo y el service worker puede servirlo
+// offline desde /~reader (#32).
 export const dynamic = "force-static";
 
 type Params = { params: Promise<{ slug: string; externalId: string }> };
@@ -12,7 +14,6 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
   return { title: `Capítulo ${externalId}` };
 }
 
-export default async function ChapterPage({ params }: Params) {
-  const { slug, externalId } = await params;
-  return <Reader slug={slug} externalId={externalId} />;
+export default function ChapterPage() {
+  return <Reader />;
 }

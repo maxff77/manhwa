@@ -1,10 +1,13 @@
 'use client';
 import { useEffect } from 'react';
 
-/** Dev-only: connect Reticle + install the React adapter, after hydration. */
+/** Connect Reticle + install the React adapter, after hydration.
+ * ponytail: corre también en un build de producción cuando RETICLE_DEV=1 lo
+ * instrumentó (#32 necesita verificar el SW, que solo se registra en prod).
+ * El token lo hornea withReticle; sin él no hay conexión posible. */
 export function ReticleDev() {
   useEffect(() => {
-    if (process.env.NODE_ENV !== 'development') return;
+    if (!process.env.NEXT_PUBLIC_RETICLE_TOKEN) return;
     void import('@reticlehq/react').then(
       ({ reticle, install, registerCapabilities }) => {
         install();
