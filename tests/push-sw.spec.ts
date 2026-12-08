@@ -1,0 +1,167 @@
+import { prisma } from "../src/lib/db";
+import { expect, test } from "./support/db";
+import { seedSeries } from "./support/seed";
+
+/**
+ * Handler push del service worker (#33): Chromium con CDP
+ * (`ServiceWorker.deliverPushMessage`), como fija v1.md §Decisiones de testing.
+ *
+ * Dos límites medidos del arnés, no de la app:
+ * - El binario headless por defecto NIEGA el permiso de notificaciones aunque
+ *   se conceda con grantPermissions; solo el canal `chromium` lo respeta.
+ * - `deliverPushMessage.data` llega como TEXTO PLANO: en base64 el handler no
+ *   puede parsearlo y no muestra nada. Se envía el JSON tal cual.
+ */
+test.use({ serviceWorkers: "allow", permissions: ["notifications"], channel: "chromium" });
+
+async function waitForServiceWorker(page: import("@playwright/test").Page) {
+  await page.goto("/");
+  await page.evaluate(async () => {
+    const reg = await navigator.serviceWorker.ready;
+    if (!navigator.serviceWorker.controller) {
+      await new Promise<void>((resolve) => {
+        navigator.serviceWorker.addEventListener("controllerchange", () => resolve(), {
+          once: true,
+        });
+      });
+    }
+    return reg.scope;
+  });
+}
+
+/**
+ * registrationId del SW activo. `ServiceWorker.enable` no devuelve nada: las
+ * registrations llegan por el evento `workerRegistrationUpdated`.
+ */
+async function registrationId(
+  cdp: import("@playwright/test").CDPSession,
+  origin: string,
+): Promise<string> {
+  let found: string | undefined;
+  cdp.on("ServiceWorker.workerRegistrationUpdated", (event) => {
+    const { registrations } = event as {
+      registrations: Array<{ registrationId: string; scopeURL: string; isDeleted: boolean }>;
+    };
+    const match = registrations.find((r) => r.scopeURL.startsWith(origin) && !r.isDeleted);
+    if (match) found = match.registrationId;
+  });
+  await cdp.send("ServiceWorker.enable");
+  for (let i = 0; i < 40 && !found; i++) {
+    await new Promise((r) => setTimeout(r, 250));
+  }
+  if (!found) throw new Error("El service worker no apareció en ServiceWorker.enable");
+  return found;
+}
+
+async function notifications(page: import("@playwright/test").Page) {
+  return page.evaluate(async () => {
+    const reg = await navigator.serviceWorker.ready;
+    return (await reg.getNotifications()).map((n) => ({
+      title: n.title,
+      body: n.body,
+      tag: n.tag,
+      data: n.data,
+    }));
+  });
+}
+
+test("un push muestra la Alerta con el título de la Serie, su cuerpo y su tag", async ({
+  page,
+  context,
+}) => {
+  const serie = await seedSeries();
+  const source = await prisma.source.create({ data: { slug: "fake", name: "Fuente falsa" } });
+  await prisma.seriesSource.create({
+    data: { seriesId: serie.id, sourceId: source.id, externalId: "academia" },
+  });
+  await prisma.chapter.create({
+    data: { seriesId: serie.id, sourceId: source.id, externalId: "capitulo-221", number: 221 },
+  });
+
+  await waitForServiceWorker(page);
+  const origin = new URL(page.url()).origin;
+  const cdp = await context.newCDPSession(page);
+  const id = await registrationId(cdp, origin);
+
+  // Payload exacto que envía el poller (alerts.md §Notificación).
+  await cdp.send("ServiceWorker.deliverPushMessage", {
+    origin,
+    registrationId: id,
+    data: JSON.stringify({
+      title: "Academia de la Ascensión",
+      body: "Capítulo 221",
+      url: `/series/${serie.slug}/capitulo/capitulo-221`,
+      tag: `series-${serie.id}`,
+      icon: "/icon-192.png",
+    }),
+  });
+
+  // Sin el handler push no hay ninguna fila aquí.
+  await expect.poll(() => notifications(page)).toEqual([
+    {
+      title: "Academia de la Ascensión",
+      body: "Capítulo 221",
+      tag: `series-${serie.id}`,
+      data: { url: `/series/${serie.slug}/capitulo/capitulo-221` },
+    },
+  ]);
+
+  // Tocar la Alerta abre el Capítulo. Chromium no expone un comando CDP para
+  // notificationclick (medido: dispatchNotificationEvent no existe), así que
+  // se dispara el evento dentro del worker con la notificación viva y se
+  // espera la promesa que el handler pasa a waitUntil.
+  const [worker] = context.serviceWorkers();
+  const outcome = await worker.evaluate(async () => {
+    const scope = self as unknown as ServiceWorkerGlobalScope;
+    const [notification] = await scope.registration.getNotifications();
+    if (!notification) return { error: "sin notificación" };
+    const event = new ExtendableEvent("notificationclick");
+    Object.defineProperty(event, "notification", { value: notification });
+    let pending: Promise<unknown> | null = null;
+    const original = event.waitUntil.bind(event);
+    event.waitUntil = (promise: Promise<unknown>) => {
+      pending = promise;
+      return original(promise);
+    };
+    scope.dispatchEvent(event);
+    if (!pending) return { error: "el handler no llamó waitUntil" };
+    try {
+      await pending;
+      return { ok: true };
+    } catch (error) {
+      return { error: (error as Error).message };
+    }
+  });
+  expect(outcome).toEqual({ ok: true });
+  await page.waitForURL(`**/series/${serie.slug}/capitulo/capitulo-221`, { timeout: 15_000 });
+});
+
+test("una segunda Alerta de la misma Serie reemplaza a la anterior por el tag", async ({
+  page,
+  context,
+}) => {
+  const serie = await seedSeries();
+  await waitForServiceWorker(page);
+  const origin = new URL(page.url()).origin;
+  const cdp = await context.newCDPSession(page);
+  const id = await registrationId(cdp, origin);
+
+  for (const body of ["Capítulo 221", "Capítulo 222"]) {
+    await cdp.send("ServiceWorker.deliverPushMessage", {
+      origin,
+      registrationId: id,
+      data: JSON.stringify({
+        title: serie.title,
+        body,
+        url: `/series/${serie.slug}`,
+        tag: `series-${serie.id}`,
+      }),
+    });
+    await expect
+      .poll(async () => (await notifications(page)).map((n) => n.body))
+      .toEqual([body]);
+  }
+
+  // El tag por Serie deja una sola Alerta viva: la nueva reemplazó a la vieja.
+  expect(await notifications(page)).toHaveLength(1);
+});

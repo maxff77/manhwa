@@ -82,3 +82,58 @@ const serwist = new Serwist({
 });
 
 serwist.addEventListeners();
+
+/** Payload de la Alerta que envía el poller (#33, alerts.md §Notificación). */
+interface AlertPayload {
+  title: string;
+  body: string;
+  url: string;
+  tag: string;
+  icon?: string;
+}
+
+self.addEventListener("push", (event) => {
+  let payload: AlertPayload;
+  try {
+    payload = event.data?.json() as AlertPayload;
+  } catch {
+    // Sin payload legible no hay nada que mostrar: el Capítulo sigue en la Serie.
+    return;
+  }
+  if (!payload?.title || !payload?.url) return;
+  event.waitUntil(
+    self.registration.showNotification(payload.title, {
+      body: payload.body,
+      // El tag por Serie reemplaza la alerta anterior en el dispositivo.
+      tag: payload.tag,
+      icon: payload.icon ?? "/icon-192.png",
+      badge: "/icon-192.png",
+      data: { url: payload.url },
+    }),
+  );
+});
+
+self.addEventListener("notificationclick", (event) => {
+  event.notification.close();
+  const url = (event.notification.data as { url?: string } | null)?.url;
+  if (!url) return;
+  const target = new URL(url, self.location.origin).href;
+  event.waitUntil(
+    (async () => {
+      // Una pestaña de la app ya abierta se enfoca y navega; si no, se abre.
+      const clientList = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+      for (const client of clientList) {
+        if (new URL(client.url).origin !== self.location.origin || !("navigate" in client)) continue;
+        // Navegar primero: `focus()` rechaza con «Not allowed to focus a
+        // window» cuando el gesto no viene de una notificación real del SO
+        // (medido con CDP), y ese rechazo abortaba la navegación entera.
+        await client.navigate(target);
+        // ponytail: best-effort; si el navegador no deja enfocar, la pestaña
+        // ya quedó en el Capítulo.
+        await client.focus().catch(() => {});
+        return;
+      }
+      await self.clients.openWindow(target);
+    })(),
+  );
+});

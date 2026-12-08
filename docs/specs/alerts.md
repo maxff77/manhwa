@@ -96,7 +96,10 @@ After=network-online.target
 Type=oneshot
 WorkingDirectory=/srv/manhwa
 ExecStart=/usr/bin/npm run alerts:poll
+Environment=SOURCE_ADAPTER=olympus
 ```
+
+Las claves VAPID (`VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT`) y `DATABASE_URL` llegan por el `.env` del proyecto: el script carga `dotenv/config`. Sin las tres el emisor lanza y la pasada sale 1 con log `fatal`; generarlas una vez con `npx web-push generate-vapid-keys`.
 
 ```ini
 # /etc/systemd/system/manhwa-alerts.timer

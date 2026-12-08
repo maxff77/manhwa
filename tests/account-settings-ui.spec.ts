@@ -63,6 +63,20 @@ test("desde Ajustes se cierra la sesión de este dispositivo y la barra vuelve a
   expect(await request.get("/api/auth/get-session").then((r) => r.json())).not.toBeNull();
 });
 
+test("Ajustes ofrece reintentar las Alertas y explica por qué este navegador no las admite", async ({ page, request }) => {
+  await verifiedUser(request, ANA);
+  await entrar(page);
+
+  await page.goto("/ajustes");
+  const alertas = page.getByRole("region", { name: "Alertas" });
+  await expect(alertas).toBeVisible();
+  // El arnés bloquea los service workers (playwright.config.ts) y no fija
+  // NEXT_PUBLIC_VAPID_PUBLIC_KEY: el reintento responde con un motivo, nunca
+  // con un éxito falso. Lo probado es que el control existe y da feedback.
+  await alertas.getByRole("button", { name: "Activar Alertas en este dispositivo" }).click();
+  await expect(alertas.getByRole("alert")).toBeVisible();
+});
+
 test("desde Ajustes se cierra una sesión concreta y esta sigue viva", async ({ page, request }) => {
   await verifiedUser(request, ANA);
   await entrar(page);

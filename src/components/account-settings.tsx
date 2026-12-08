@@ -7,6 +7,7 @@ import { useState, useTransition } from "react";
 import { closeSession } from "@/app/ajustes/actions";
 import { ErrorAlert, PasswordField } from "@/components/auth-parts";
 import { authClient } from "@/lib/auth-client";
+import { subscribeToPush, unsubscribeFromPush, type PushResult } from "@/lib/push-client";
 
 /** Traduce los códigos de Better Auth a mensajes del producto (#27, #28). */
 function mensaje(code: string | undefined): string {
@@ -40,6 +41,20 @@ function codeOf(error: { code?: string; status: number }): string | undefined {
 const PROVIDER: Record<string, string> = { credential: "Contraseña", google: "Google", discord: "Discord" };
 
 type Notice = { tone: "success" | "danger"; text: string } | null;
+
+/** Por qué este dispositivo no puede recibir Alertas (#33, alerts.md §Permiso). */
+function pushMessage(result: PushResult): string {
+  switch (result.kind) {
+    case "ios-install":
+      return "En iPhone o iPad instala Suki en la pantalla de inicio: Compartir → Añadir a pantalla de inicio. Luego vuelve a intentarlo.";
+    case "denied":
+      return "Este navegador tiene bloqueadas las Alertas. Permítelas en los ajustes del sitio y vuelve a intentarlo.";
+    case "no-key":
+      return "Las Alertas aún no están configuradas en este servidor.";
+    default:
+      return "Este navegador no admite Alertas Web Push.";
+  }
+}
 
 /** Aviso junto a la acción que lo provocó, no arriba del todo. */
 function Feedback({ notice }: { notice: Notice }) {
@@ -130,12 +145,13 @@ export function AccountSettings({
   sessions: SessionRow[];
 }) {
   const router = useRouter();
-  const [pending, setPending] = useState<"username" | "signout" | "others" | "password" | "delete" | null>(null);
+  const [pending, setPending] = useState<"username" | "signout" | "others" | "password" | "delete" | "alertas" | null>(null);
   const [closing, setClosing] = useState<string | null>(null);
   const [, startTransition] = useTransition();
   const [usernameError, setUsernameError] = useState<string | null>(null);
   const [sessionsNotice, setSessionsNotice] = useState<Notice>(null);
   const [passwordNotice, setPasswordNotice] = useState<Notice>(null);
+  const [alertasNotice, setAlertasNotice] = useState<Notice>(null);
   const [deleteError, setDeleteError] = useState<string | null>(null);
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [emailMismatch, setEmailMismatch] = useState(false);
@@ -162,6 +178,14 @@ export function AccountSettings({
 
   async function signOut() {
     setPending("signout");
+    // alerts.md: al cerrar sesión se da de baja la suscripción push del
+    // dispositivo. Antes del signOut: después ya no hay sesión y el DELETE
+    // respondería 401, dejando el endpoint apuntando a esta cuenta.
+    try {
+      await unsubscribeFromPush();
+    } catch {
+      // ponytail: best-effort; el cierre de sesión no se bloquea por esto.
+    }
     await authClient.signOut();
     // Navegación de cliente: una recarga completa desconecta el documento.
     router.push("/");
@@ -190,6 +214,27 @@ export function AccountSettings({
     setSessionsNotice({ tone: "success", text: "Las demás sesiones quedaron cerradas. Este dispositivo sigue con la sesión iniciada." });
     // La lista viene del servidor: refresh la vuelve a leer.
     router.refresh();
+  }
+
+  /**
+   * Reintento del permiso de Alertas desde Ajustes (#33, alerts.md §Permiso):
+   * si el navegador lo denegó al seguir, aquí se vuelve a pedir y el
+   * dispositivo queda registrado sin tocar los Seguimientos.
+   */
+  async function retryAlertas() {
+    setPending("alertas");
+    setAlertasNotice(null);
+    try {
+      const result = await subscribeToPush();
+      setAlertasNotice(
+        result.kind === "subscribed"
+          ? { tone: "success", text: "Este dispositivo ya recibe las Alertas de tus Series." }
+          : { tone: "danger", text: pushMessage(result) },
+      );
+    } catch {
+      setAlertasNotice({ tone: "danger", text: "No se pudo activar. Inténtalo de nuevo." });
+    }
+    setPending(null);
   }
 
   async function sendPasswordLink() {
@@ -319,6 +364,19 @@ export function AccountSettings({
           </div>
         ) : null}
         <Feedback notice={sessionsNotice} />
+      </Section>
+
+      <Section
+        id="alertas"
+        title="Alertas"
+        description="Avisos de Capítulos nuevos de las Series que sigues, en este dispositivo. Si el navegador los bloqueó al seguir, aquí puedes volver a intentarlo."
+      >
+        <div>
+          <Button variant="outline" isPending={pending === "alertas"} onPress={retryAlertas}>
+            Activar Alertas en este dispositivo
+          </Button>
+        </div>
+        <Feedback notice={alertasNotice} />
       </Section>
 
       <Section
