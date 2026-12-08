@@ -3,7 +3,7 @@ title: "El push del service worker se prueba con el canal chromium y el payload 
 author: Richard
 date: 2026-12-08
 branch: design/theme-uber
-cost: { minutes: 136, tokens: 67834453 }
+cost: { minutes: 143, tokens: 68932415 }
 id: l-f3b4f0c6
 scope: repo
 status: active
@@ -31,6 +31,10 @@ touches:
 - El conjunto de Capítulos que se anuncia es POR Seguimiento, no el mayor entre todos: quien empezó a seguir después del primer Capítulo nuevo no debe recibir un cuerpo que nombre Capítulos que ya conocía. Los Seguimientos con el mismo conjunto comparten payload y envío.
 - La query exterior del poller decide si la Serie se sondea (algún Seguimiento con alertas); la interior decide a quién se avisa (`where: { alerts: true }`). Sin el segundo filtro, quien apagó las alertas recibía el aviso igual.
 - El emisor de push se cablea en el composition root pero lee las claves VAPID en el ENVÍO, no al construirse: `instrumentation.ts` llama al root al arrancar la app, y exigir VAPID ahí tumbaría la app entera —y el arnés, que no las configura— por unas claves que solo usa el job.
+- Al verificar #33 conduciendo Seguir/dejar de seguir sobre la app corriendo, Reticle auto-guardó dos flujos. Se borraron antes de cerrar, con sus directorios de intent y su entrada en el índice.
+- El primero repetía un viaje ya commiteado con anclas idénticas y expectativas más débiles: solo «aparece el switch» y «aparece el botón Seguir», sin afirmar el PUT/DELETE 204 ni el paso por la Biblioteca. Guardarlo añadía una segunda copia menos exigente del mismo recorrido.
+- El segundo era un control de investigación sobre el panel Compartir de una Colección concreta de la base de desarrollo: su ruta y su texto esperado llevan ese id y ese título, así que en otra base falla en el primer paso aunque la app esté bien.
+- El veredicto `verified: yes` del drive sigue siendo la prueba de este cambio; lo que no se conserva es el archivo que el daemon escribió de paso.
 
 ## Tried and ruled out
 - Conceder el permiso con `permissions: ["notifications"]` en el contexto, con `baseURL`, antes o después de abrir el documento, tras `reload()`, con contexto nuevo, con el flag `--unsafely-treat-insecure-origin-as-secure`: todo medido «denied». El canal `chromium` fue lo único que dio «granted».
@@ -39,6 +43,9 @@ touches:
 - Entregar el push sin pestaña abierta para probar `openWindow`: el dominio `ServiceWorker` deja de existir en la sesión de navegador.
 - Un solo payload con el conjunto mayor de Capítulos para todos los destinatarios: contradice la línea base por Seguimiento.
 - Recortar a 120 DESPUÉS de invertir el orden: dejaba los 120 más viejos de lo pedido, no los más recientes.
+- Commitear los dos flujos porque el drive dio veredicto real: el veredicto prueba la app en esa sesión, no que el archivo se reproduzca en otra base o dentro de un mes.
+- Dejar el flujo redundante «por si aporta cobertura»: sus expectativas son un subconjunto de las del viaje commiteado, así que solo puede pasar cuando el otro también pasa.
+- Borrar solo los archivos de flujo: quedan registros huérfanos en el índice y en el directorio de intent del sujeto.
 
 ## Watch out
 - Un `notifications: []` tras `deliverPushMessage` no prueba que falte el handler: comprobar primero el permiso y el formato del payload. El bundle servido sí llevaba `addEventListener("push"` y `showNotification` mientras el test fallaba.
@@ -54,3 +61,11 @@ In the code:
 - src/composition.ts: `push: (s, p) => (sender ??= createPushSender())(s, p)`.
 - Sonda descartada: cdp-probe.ts (borrada).
 - Verificado: typecheck limpio, ingesta 56 passed, app 199 passed. Commit 26e9a27.
+- Antes de borrar, comparar (ancla, acción) contra los viajes ya commiteados, no el nombre: los nombres autogenerados no dicen qué cubren.
+- Comprobación barata después: cruzar cada id del índice contra los archivos de flujo y las claves de los intent.json; aquí 84 entradas, 0 sin archivo y 0 sin registro.
+- Un flujo cuyo `intentDerived` es true y no lleva `intentId` propio es señal de auto-guardado sin viaje declarado: revisar su `startPath` antes de commitearlo.
+
+- Borrados: `.reticle/flows/manhwa-927de0d9/drive-the-switch-alertas-de-cap-tulos-nuevos-appears-t-series-lo.json` y `drive-control-sin-cambios-el-panel-compartir-se-abre-a.json`, más `.reticle/intent/drive-control-sin-cambios-el-panel-compa/`.
+- `.reticle/intent/index.json` restaurado con `git checkout HEAD --`.
+- Viaje que ya cubre el recorrido: `drive-a-signed-in-usuario-follows-a-serie-from-its-pag.json` (navigate + PUT 204 + «Siguiendo» + Biblioteca + DELETE 204 + «Seguir»).
+- El script de live de la herramienta de diseño en el layout tampoco entró en ningún commit: comprobado con `git grep` sobre HEAD.
