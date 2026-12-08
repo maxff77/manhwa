@@ -1,7 +1,10 @@
+import { prisma } from "../src/lib/db";
 import { expect, test } from "./support/db";
+import { startImageFixture } from "./support/images";
+import { seedSeries } from "./support/seed";
 
 // La suite bloquea los service workers (playwright.config.ts): el SWR servía
-// HTML de un test anterior. Estos cuatro son los que sí lo necesitan.
+// HTML de un test anterior. Solo este archivo los vuelve a permitir.
 test.use({ serviceWorkers: "allow" });
 
 /** Espera a que el SW esté activo y controle la página (solo se registra en producción). */
@@ -83,17 +86,18 @@ test("sin conexión una ruta no cacheada muestra «Sin conexión» con Descargas
   // La barra del shell también nombra «Biblioteca»: los accesos de la página
   // se buscan dentro de <main>, no en toda la pantalla.
   const contenido = page.locator("#contenido");
-  await expect(contenido.getByRole("link", { name: "Descargas" })).toHaveAttribute(
-    "href",
-    "/biblioteca#descargas",
-  );
-  await expect(contenido.getByRole("link", { name: "Biblioteca" })).toHaveAttribute(
-    "href",
-    "/biblioteca",
-  );
+  // «Descargas» lleva a la Biblioteca hasta que #34 cree la sección: un ancla
+  // a una sección inexistente sería un enlace roto. Ambos accesos se prueban
+  // navegando, no solo leyendo el href.
+  for (const name of ["Descargas", "Biblioteca"]) {
+    await expect(contenido.getByRole("link", { name })).toHaveAttribute(
+      "href",
+      "/biblioteca",
+    );
+  }
 
   // Los accesos funcionan sin red: la Biblioteca ya está en el shell cacheado.
-  await contenido.getByRole("link", { name: "Biblioteca" }).click();
+  await contenido.getByRole("link", { name: "Descargas" }).click();
   await expect(page.getByRole("heading", { level: 1, name: "Biblioteca" })).toBeVisible();
 
   await context.setOffline(false);
@@ -130,4 +134,34 @@ test("el shell del lector se sirve sin conexión para un Capítulo nunca visitad
   );
 
   await context.setOffline(false);
+});
+
+test("el lector carga Páginas de otro origen con el service worker activo", async ({ page }) => {
+  const images = await startImageFixture();
+  try {
+    const serie = await seedSeries();
+    const source = await prisma.source.create({ data: { slug: "fake", name: "Fuente falsa" } });
+    await prisma.seriesSource.create({ data: { seriesId: serie.id, sourceId: source.id, externalId: "academia" } });
+    const chapter = await prisma.chapter.create({
+      data: { seriesId: serie.id, sourceId: source.id, externalId: "capitulo-1", number: 1, publishedAt: new Date("2026-01-01T12:00:00.000Z") },
+    });
+    await prisma.page.createMany({
+      data: [0, 1, 2].map((position) => ({ chapterId: chapter.id, position, sourceUrl: images.url(`/academia/capitulo-1/${position}.png`) })),
+    });
+
+    await waitForServiceWorker(page);
+    await page.goto("/series/academia-de-la-ascension/capitulo/capitulo-1");
+    await expect(page.getByTestId("lector-posicion")).toContainText("Capítulo 1 ");
+    // El fixture sirve en otro puerto: mismo caso que el CDN de Olympus.
+    // Si el SW responde el origen cruzado con fetch(request), el re-fetch
+    // falla y ninguna Página decodifica (medido en #32).
+    await page.waitForFunction(
+      () => Array.from(document.querySelectorAll("figure img")).some((i) => (i as HTMLImageElement).naturalWidth > 0),
+      undefined,
+      { timeout: 8000 },
+    );
+    await expect(page.getByText("No se pudo cargar la Página", { exact: false })).toHaveCount(0);
+  } finally {
+    await images.close();
+  }
 });

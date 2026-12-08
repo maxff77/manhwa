@@ -52,25 +52,24 @@ const serwist = new Serwist({
         isDocument(request, url, sameOrigin),
       handler: new StaleWhileRevalidate({ cacheName: "series-biblioteca" }),
     },
-    // ponytail: el default de Serwist trae dos reglas de origen cruzado (fuentes
-    // de Google y un NetworkFirst «cross-origin» que cachearía las portadas de
-    // Olympus). v1 no cachea imágenes (image-pipeline.md: hotlink directo) y la
-    // tipografía es Geist vía next/font, mismo origen. Se conservan solo las
-    // reglas cuyo matcher rechaza un origen cruzado; el resto, network-only.
+    // El SW NO responde nada de otro origen: ni una regla propia ni las del
+    // default de Serwist. Medido (#32): cuando el worker hace
+    // respondWith(fetch(request)) sobre un <img> no-cors de otro origen, el
+    // re-fetch falla con net::ERR_FAILED y la petición nunca sale — se rompían
+    // las portadas y las Páginas del lector (hotlink directo, image-pipeline.md).
+    // Sin respondWith el navegador hace la petición original y cargan.
+    // Por eso se descartan también las reglas RegExp del default (imágenes,
+    // fuentes de Google, catch-all): matchean por extensión sin mirar el origen.
     ...defaultCache.filter(
       (rule) =>
-        typeof rule.matcher !== "function" ||
+        typeof rule.matcher === "function" &&
         !rule.matcher({
           sameOrigin: false,
-          url: new URL("https://media.imagesolymp.xyz/cover.webp"),
-          request: new Request("https://media.imagesolymp.xyz/cover.webp"),
+          url: new URL("https://example.invalid/probe.webp"),
+          request: new Request("https://example.invalid/probe.webp"),
           event: undefined as never,
         }),
     ),
-    {
-      matcher: ({ sameOrigin }) => !sameOrigin,
-      handler: new NetworkOnly(),
-    },
   ],
   fallbacks: {
     entries: [

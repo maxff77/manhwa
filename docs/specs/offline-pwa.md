@@ -60,6 +60,8 @@ Por eso **las Descargas usan un proxy propio de solo streaming**:
 ## Service worker y metadata
 
 - **Serwist 9.5.x** (línea mantenida a 2026-11-14): `@serwist/next` con webpack, `@serwist/turbopack` si Next 16 usa Turbopack.
+- Las rutas internas del service worker llevan prefijo `~`: `/~offline` (página «Sin conexión») y `/~reader` (shell del lector). El prefijo marca que el SW las precachea y las sirve como fallback; el Usuario no las navega directamente.
+- El service worker **no responde ninguna petición de otro origen**: ni regla propia ni las del `defaultCache` de Serwist. Medido (#32): `respondWith(fetch(request))` sobre un `<img>` no-cors de otro origen falla con `net::ERR_FAILED` y la petición nunca sale, lo que rompía el hotlink de portadas y Páginas (`image-pipeline.md`). Sin `respondWith` el navegador hace la petición original y cargan.
 - Estrategias:
   - app shell: precache;
   - Páginas descargadas: cache-first;

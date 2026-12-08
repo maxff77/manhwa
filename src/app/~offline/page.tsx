@@ -29,12 +29,15 @@ export default function OfflinePage() {
               Esta pantalla necesita red
             </h2>
             <Card.Description>
-              Tus Descargas y tu Biblioteca siguen disponibles sin conexión.
+              Tu Biblioteca sigue disponible sin conexión.
             </Card.Description>
           </Card.Header>
           <Card.Footer>
-            {/* La sección Descargas llega con #34; el ancla ya apunta allí. */}
-            <NextLink href="/biblioteca#descargas" className={buttonVariants({ size: "lg" })}>
+            {/* ponytail: la sección Descargas no existe hasta #34, así que el
+                acceso lleva a la Biblioteca, donde vivirá. Un ancla a una
+                sección inexistente es un enlace roto hoy. Al llegar #34:
+                href="/biblioteca#descargas" y volver a nombrarlo «Descargas». */}
+            <NextLink href="/biblioteca" className={buttonVariants({ size: "lg" })}>
               Descargas
             </NextLink>
             <NextLink
