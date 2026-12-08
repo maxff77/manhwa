@@ -189,6 +189,9 @@ export function Reader() {
     setChrome(true);
     setListOpen(false);
     window.scrollTo(0, 0);
+    // El pathname se lee en un efecto: en el primer render los params aún
+    // están vacíos y pedir /api/series//chapters//pages sería un 404 inútil.
+    if (!slug || !externalId) return;
     fetch(`/api/series/${slug}/chapters/${encodeURIComponent(externalId)}/pages`)
       .then((res) => {
         if (!res.ok) throw new Error(String(res.status));
