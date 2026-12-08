@@ -3,7 +3,7 @@ title: "El push del service worker se prueba con el canal chromium y el payload 
 author: Richard
 date: 2026-12-08
 branch: design/theme-uber
-cost: { minutes: 143, tokens: 68932415 }
+cost: { minutes: 165, tokens: 86130438 }
 id: l-f3b4f0c6
 scope: repo
 status: active
@@ -35,6 +35,9 @@ touches:
 - El primero repetía un viaje ya commiteado con anclas idénticas y expectativas más débiles: solo «aparece el switch» y «aparece el botón Seguir», sin afirmar el PUT/DELETE 204 ni el paso por la Biblioteca. Guardarlo añadía una segunda copia menos exigente del mismo recorrido.
 - El segundo era un control de investigación sobre el panel Compartir de una Colección concreta de la base de desarrollo: su ruta y su texto esperado llevan ese id y ese título, así que en otra base falla en el primer paso aunque la app esté bien.
 - El veredicto `verified: yes` del drive sigue siendo la prueba de este cambio; lo que no se conserva es el archivo que el daemon escribió de paso.
+- `ServiceWorker.deliverPushMessage` es best-effort en Chromium: una de cada varias entregas no dispara el evento `push` y no deja rastro. Medido con sondas dentro del test: permiso «granted», worker «activated», cero `workerErrorReported`, cero versiones nuevas, y la lista de notificaciones vacía.
+- Aparecía solo bajo carga: 1 de 6 con `--repeat-each`, 2 de 199 en la suite completa; nunca aislado ni con dos archivos juntos. Por eso no se puede diagnosticar como fallo de la app.
+- El arreglo es reintentar el ENVÍO hasta que la Alerta aparece (`deliverUntilShown`, 5 intentos con espera de 2 s), más esperar al worker «activated» y no solo a `navigator.serviceWorker.ready`. La afirmación final sigue exigiendo título, cuerpo, tag y URL exactos, y el clic sigue navegando al Capítulo.
 
 ## Tried and ruled out
 - Conceder el permiso con `permissions: ["notifications"]` en el contexto, con `baseURL`, antes o después de abrir el documento, tras `reload()`, con contexto nuevo, con el flag `--unsafely-treat-insecure-origin-as-secure`: todo medido «denied». El canal `chromium` fue lo único que dio «granted».
@@ -46,6 +49,10 @@ touches:
 - Commitear los dos flujos porque el drive dio veredicto real: el veredicto prueba la app en esa sesión, no que el archivo se reproduzca en otra base o dentro de un mes.
 - Dejar el flujo redundante «por si aporta cobertura»: sus expectativas son un subconjunto de las del viaje commiteado, así que solo puede pasar cuando el otro también pasa.
 - Borrar solo los archivos de flujo: quedan registros huérfanos en el índice y en el directorio de intent del sujeto.
+- Esperar solo al estado «activated»: el fallo intermitente seguía igual, así que la causa no es un worker a medio instalar.
+- Culpar al permiso de notificaciones o a una versión vieja del SW: las sondas dieron «granted», «activated» y ninguna actualización de versión en el momento del fallo.
+- Reproducirlo con dos archivos de test juntos (PWA offline + push): 8 passed; el orden de la suite no lo explica.
+- Relajar la comprobación a «hay alguna notificación» o subir el timeout del poll: ninguna de las dos ataca una entrega que nunca ocurrió, y la primera escondería un handler roto.
 
 ## Watch out
 - Un `notifications: []` tras `deliverPushMessage` no prueba que falte el handler: comprobar primero el permiso y el formato del payload. El bundle servido sí llevaba `addEventListener("push"` y `showNotification` mientras el test fallaba.
@@ -69,3 +76,9 @@ In the code:
 - `.reticle/intent/index.json` restaurado con `git checkout HEAD --`.
 - Viaje que ya cubre el recorrido: `drive-a-signed-in-usuario-follows-a-serie-from-its-pag.json` (navigate + PUT 204 + «Siguiendo» + Biblioteca + DELETE 204 + «Seguir»).
 - El script de live de la herramienta de diseño en el layout tampoco entró en ningún commit: comprobado con `git grep` sobre HEAD.
+- Un `getNotifications()` vacío tras `deliverPushMessage` no prueba que falte el handler: comprobar permiso, estado del worker y formato del payload antes de tocar el código del SW.
+- Reintentar el envío es legítimo porque lo que se afirma es el resultado visible, no cuántas entregas hicieron falta. Si el handler estuviera roto, los 5 intentos fallarían igual y el test seguiría rojo.
+
+- tests/push-sw.spec.ts: `deliverUntilShown(cdp, page, origin, registrationId, payload)` con 5 intentos y `expect.poll(..., { timeout: 2_000 })`; espera a `reg.active.state === "activated"`.
+- Verificado tras el cambio: typecheck limpio, push-sw 8 passed con `--repeat-each=4`, suite de la app 199 passed. Commit 442c583.
+- Sonda descartada: probe-push-flake.ts (borrada); 6 navegadores nuevos dieron 6 de 6 entregas correctas, lo que descartó el permiso como causa.
