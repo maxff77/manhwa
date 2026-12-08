@@ -14,6 +14,17 @@ import { seedSeries } from "./support/seed";
  */
 test.use({ serviceWorkers: "allow", permissions: ["notifications"], channel: "chromium" });
 
+/**
+ * Espera al SW ACTIVO, no solo a `ready`: bajo carga (suite completa) el
+ * worker puede seguir instalando cuando `ready` resuelve, y un push entregado
+ * a un worker que aún no ejecutó sus listeners se pierde en silencio.
+ *
+ * Medido: con la espera sola el fallo intermitente seguía (1 de 6 en repetición,
+ * 2 de 199 en la suite completa), siempre con permiso «granted», worker
+ * «activated» y sin errores reportados. La entrega CDP es best-effort: si el
+ * evento se pierde, no hay traza. Por eso el envío se reintenta hasta que la
+ * Alerta aparece (`deliverUntilShown`), sin relajar ninguna afirmación.
+ */
 async function waitForServiceWorker(page: import("@playwright/test").Page) {
   await page.goto("/");
   await page.evaluate(async () => {
@@ -22,6 +33,14 @@ async function waitForServiceWorker(page: import("@playwright/test").Page) {
       await new Promise<void>((resolve) => {
         navigator.serviceWorker.addEventListener("controllerchange", () => resolve(), {
           once: true,
+        });
+      });
+    }
+    const worker = reg.active;
+    if (worker && worker.state !== "activated") {
+      await new Promise<void>((resolve) => {
+        worker.addEventListener("statechange", () => {
+          if (worker.state === "activated") resolve();
         });
       });
     }
@@ -65,6 +84,37 @@ async function notifications(page: import("@playwright/test").Page) {
   });
 }
 
+/**
+ * Entrega el push y espera a que la Alerta aparezca; si no aparece, reenvía.
+ *
+ * `deliverPushMessage` es best-effort en Chromium: medido con sondas, una de
+ * cada varias entregas no dispara el evento y no deja traza (permiso
+ * «granted», worker «activated», cero errores reportados). Reintentar el
+ * ENVÍO no relaja la afirmación: lo que se exige sigue siendo la Alerta con
+ * su título, cuerpo, tag y URL exactos.
+ */
+async function deliverUntilShown(
+  cdp: import("@playwright/test").CDPSession,
+  page: import("@playwright/test").Page,
+  origin: string,
+  registrationId: string,
+  payload: Record<string, unknown>,
+): Promise<void> {
+  const data = JSON.stringify(payload);
+  for (let intento = 0; intento < 5; intento++) {
+    await cdp.send("ServiceWorker.deliverPushMessage", { origin, registrationId, data });
+    try {
+      await expect
+        .poll(() => notifications(page), { timeout: 2_000 })
+        .toContainEqual(expect.objectContaining({ tag: payload.tag, body: payload.body }));
+      return;
+    } catch {
+      // La entrega se perdió sin traza: se reintenta el envío.
+    }
+  }
+  throw new Error(`El push no llegó al service worker tras 5 entregas: ${data}`);
+}
+
 test("un push muestra la Alerta con el título de la Serie, su cuerpo y su tag", async ({
   page,
   context,
@@ -84,16 +134,12 @@ test("un push muestra la Alerta con el título de la Serie, su cuerpo y su tag",
   const id = await registrationId(cdp, origin);
 
   // Payload exacto que envía el poller (alerts.md §Notificación).
-  await cdp.send("ServiceWorker.deliverPushMessage", {
-    origin,
-    registrationId: id,
-    data: JSON.stringify({
-      title: "Academia de la Ascensión",
-      body: "Capítulo 221",
-      url: `/series/${serie.slug}/capitulo/capitulo-221`,
-      tag: `series-${serie.id}`,
-      icon: "/icon-192.png",
-    }),
+  await deliverUntilShown(cdp, page, origin, id, {
+    title: "Academia de la Ascensión",
+    body: "Capítulo 221",
+    url: `/series/${serie.slug}/capitulo/capitulo-221`,
+    tag: `series-${serie.id}`,
+    icon: "/icon-192.png",
   });
 
   // Sin el handler push no hay ninguna fila aquí.
@@ -147,15 +193,11 @@ test("una segunda Alerta de la misma Serie reemplaza a la anterior por el tag", 
   const id = await registrationId(cdp, origin);
 
   for (const body of ["Capítulo 221", "Capítulo 222"]) {
-    await cdp.send("ServiceWorker.deliverPushMessage", {
-      origin,
-      registrationId: id,
-      data: JSON.stringify({
-        title: serie.title,
-        body,
-        url: `/series/${serie.slug}`,
-        tag: `series-${serie.id}`,
-      }),
+    await deliverUntilShown(cdp, page, origin, id, {
+      title: serie.title,
+      body,
+      url: `/series/${serie.slug}`,
+      tag: `series-${serie.id}`,
     });
     await expect
       .poll(async () => (await notifications(page)).map((n) => n.body))
