@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "origin": "failed-assert",
+  "expected": "element \"Sin conexión\"",
+  "observed": "no 'heading' named 'Sin conexión' (query {\"role\":\"heading\",\"name\":\"Sin conexión\"}); saw: Catálogo, El Catálogo está vacío",
+  "steps": [
+    {
+      "tool": "reticle_act",
+      "anchor": {
+        "kind": "testid",
+        "value": ""
+      },
+      "action": "click"
+    }
+  ],
+  "id": "1796677839376-click-c07ac46c",
+  "createdAt": 1796677839376,
+  "seen": 1,
+  "lastSeenAt": 1796677839376
+}

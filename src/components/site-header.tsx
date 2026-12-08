@@ -60,20 +60,23 @@ export async function SiteHeader({
               Suki
             </NextLink>
           )}
-          <div className="flex items-center gap-1">
-            {/* La Biblioteca es un destino real desde #30: la barra ya puede nombrarla. */}
-            <NextLink
-              href="/biblioteca"
-              className={buttonVariants({ variant: "ghost", size: "lg", className: "px-3" })}
-            >
-              Biblioteca
-            </NextLink>
+          <div className="flex min-w-0 items-center gap-1">
+            {/* La Biblioteca es un destino real desde #30: la barra ya puede nombrarla.
+                Si «‹ Biblioteca» ya sube a ella, repetirla solo empuja la barra fuera de 390 px. */}
+            {back?.href === "/biblioteca" ? null : (
+              <NextLink
+                href="/biblioteca"
+                className={buttonVariants({ variant: "ghost", size: "lg", className: "px-3" })}
+              >
+                Biblioteca
+              </NextLink>
+            )}
             {session ? (
               <NextLink
                 href="/ajustes"
-                className={buttonVariants({ variant: "ghost", size: "lg", className: "px-3 text-sm text-muted" })}
+                className={buttonVariants({ variant: "ghost", size: "lg", className: "min-w-0 px-3 text-sm text-muted" })}
               >
-                @{session.user.username ?? session.user.name}
+                <span className="truncate">@{session.user.username ?? session.user.name}</span>
               </NextLink>
             ) : !account ? null : (
               <NextLink

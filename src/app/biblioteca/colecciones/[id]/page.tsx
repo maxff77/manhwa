@@ -54,27 +54,21 @@ export default async function CollectionPage({
   return (
     <div className="flex min-h-dvh flex-col">
       <SiteHeader back={{ href: "/biblioteca", label: "Biblioteca" }} />
-      <main id="contenido" className="mx-auto flex w-full max-w-6xl flex-1 flex-col gap-4 pt-6 pb-16 sm:pt-8">
-        {/* Barra del dueño. Entrar y salir de «Editar» reemplaza la entrada del historial. */}
-        <div className="flex justify-end gap-2 px-4 sm:px-6">
-          {editing ? (
-            <NextLink href={base} replace className={buttonVariants()}>
-              Listo
+      {/* Entrar y salir de «Editar» reemplaza la entrada del historial. El modo
+          trae su propia barra fija con «Listo», en el sitio de «Editar». */}
+      {editing ? (
+        <main id="contenido" className="flex w-full flex-1 flex-col pb-16">
+          <CollectionEditor id={collection.id} name={collection.name} rows={rows} doneHref={base} />
+        </main>
+      ) : (
+        <main id="contenido" className="mx-auto flex w-full max-w-6xl flex-1 flex-col gap-4 pt-6 pb-16 sm:pt-8">
+          {/* Barra del dueño. */}
+          <div className="flex justify-end gap-2 px-4 sm:px-6">
+            <CollectionShare id={collection.id} name={collection.name} shareId={collection.shareId} />
+            <NextLink href={`${base}?editar`} replace className={buttonVariants({ variant: "secondary" })}>
+              Editar
             </NextLink>
-          ) : (
-            <>
-              <CollectionShare id={collection.id} name={collection.name} shareId={collection.shareId} />
-              <NextLink href={`${base}?editar`} replace className={buttonVariants({ variant: "secondary" })}>
-                Editar
-              </NextLink>
-            </>
-          )}
-        </div>
-        {editing ? (
-          <div className="mx-auto w-full max-w-3xl px-4 motion-safe:animate-[edit-in_200ms_cubic-bezier(0.23,1,0.32,1)_both] motion-reduce:animate-[fade-in_200ms_ease-out_both] sm:px-6">
-            <CollectionEditor id={collection.id} name={collection.name} rows={rows} />
           </div>
-        ) : (
           <CollectionShowcase
             name={collection.name}
             rows={rows}
@@ -87,8 +81,8 @@ export default async function CollectionPage({
               </div>
             }
           />
-        )}
-      </main>
+        </main>
+      )}
     </div>
   );
 }

@@ -61,6 +61,18 @@
       "subject": "biblioteca"
     },
     {
+      "id": "inline:ticket-32-la-biblioteca-queda-cacheada-por-el-se-17bd3a17",
+      "statement": "ticket #32: la Biblioteca queda cacheada por el service worker para pod…",
+      "status": "proved",
+      "subject": "biblioteca"
+    },
+    {
+      "id": "inline:ticket-32-the-app-installs-as-a-pwa-and-opens-of-72f2f64f",
+      "statement": "ticket #32: the app installs as a PWA and opens offline. A route with n…",
+      "status": "agreed",
+      "subject": "biblioteca"
+    },
+    {
       "id": "inline:turning-on-compartir-con-enlace-creates-a-public-80c61384",
       "statement": "Turning on Compartir con enlace creates a public link and shows the ful…",
       "status": "proved",
@@ -483,6 +495,12 @@
     {
       "id": "inline:ticket-25-b-squeda-y-filtros-del-cat-logo-el-vis-6e66ba45",
       "statement": "ticket #25 — Búsqueda y filtros del Catálogo: el visitante busca por tí…",
+      "status": "proposed",
+      "subject": "unsorted"
+    },
+    {
+      "id": "inline:ticket-32-sin-red-una-ruta-no-cacheada-muestra-l-2ac06d66",
+      "statement": "ticket #32: sin red, una ruta no cacheada muestra la pagina Sin conexio…",
       "status": "proposed",
       "subject": "unsorted"
     }

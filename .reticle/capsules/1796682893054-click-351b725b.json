@@ -1,0 +1,25 @@
+{
+  "version": 1,
+  "origin": "failed-assert",
+  "expected": "element \"Sin conexión\"",
+  "observed": "no 'heading' named 'Sin conexión' (query {\"role\":\"heading\",\"name\":\"Sin conexión\"}); saw: Catálogo, Últimos capítulos",
+  "steps": [
+    {
+      "tool": "reticle_act",
+      "anchor": {
+        "kind": "testid",
+        "value": "",
+        "source": {
+          "file": "src/components/site-header.tsx",
+          "line": 33,
+          "column": 8
+        }
+      },
+      "action": "click"
+    }
+  ],
+  "id": "1796682893054-click-351b725b",
+  "createdAt": 1796682893054,
+  "seen": 1,
+  "lastSeenAt": 1796682893054
+}

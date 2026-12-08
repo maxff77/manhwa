@@ -143,3 +143,29 @@ html.dark {
     opacity: 0;
   }
 }
+
+/* La barra del modo «Editar» gana su filete solo cuando se queda pegada arriba
+   (la cabecera mide 64 px). Sin animaciones ligadas al scroll, va sin filete. */
+@keyframes edit-bar-stuck {
+  to {
+    border-bottom-color: var(--separator);
+  }
+}
+
+.edit-bar {
+  border-bottom: 1px solid transparent;
+
+  @supports (animation-timeline: scroll()) {
+    animation: edit-bar-stuck linear both;
+    animation-timeline: scroll();
+    animation-range: 64px 96px;
+  }
+}
+
+/* Filas del modo «Editar»: el estilo en línea de dnd-kit lleva las
+   transiciones; con «reducir movimiento» solo queda el fundido. */
+@media (prefers-reduced-motion: reduce) {
+  .edit-row {
+    transition-property: opacity !important;
+  }
+}

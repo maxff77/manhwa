@@ -302,6 +302,59 @@
       },
       "updatedAt": 1796583277466
     },
+    "inline:ticket-32-la-biblioteca-queda-cacheada-por-el-se-17bd3a17": {
+      "binding": {
+        "kind": "element",
+        "query": {
+          "name": "Biblioteca",
+          "role": "heading"
+        }
+      },
+      "declaredAt": 1796677790400,
+      "id": "inline:ticket-32-la-biblioteca-queda-cacheada-por-el-se-17bd3a17",
+      "provenBy": {
+        "at": 1796677790635,
+        "grade": "presence",
+        "runId": "drive-1f177863fd6ecc76",
+        "verdictId": "reticle_act_and_wait:1796677790635"
+      },
+      "state": "proved",
+      "statement": "ticket #32: la Biblioteca queda cacheada por el service worker para poder abrirla sin conexión",
+      "status": "proved",
+      "subject": "biblioteca",
+      "surface": {
+        "route": "/biblioteca"
+      },
+      "updatedAt": 1796677790662
+    },
+    "inline:ticket-32-the-app-installs-as-a-pwa-and-opens-of-72f2f64f": {
+      "binding": {
+        "kind": "element",
+        "query": {
+          "name": "Sin conexión",
+          "role": "heading"
+        }
+      },
+      "declaredAt": 1796682833171,
+      "id": "inline:ticket-32-the-app-installs-as-a-pwa-and-opens-of-72f2f64f",
+      "provenBy": {
+        "at": 1796682833331,
+        "grade": "presence",
+        "runId": "drive-dc303e8c3014a4a9",
+        "verdictId": "reticle_act_and_wait:1796682833331"
+      },
+      "state": "bound",
+      "statement": "ticket #32: the app installs as a PWA and opens offline. A route with no cached copy shows the Sin conexion page with links to Descargas and Biblioteca.",
+      "status": "agreed",
+      "subject": "biblioteca",
+      "surface": {
+        "files": [
+          "src/components/site-header.tsx"
+        ],
+        "route": "/biblioteca"
+      },
+      "updatedAt": 1796682873007
+    },
     "inline:turning-on-compartir-con-enlace-creates-a-public-80c61384": {
       "binding": {
         "kind": "element",

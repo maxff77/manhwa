@@ -526,6 +526,22 @@
       "status": "proposed",
       "subject": "unsorted",
       "updatedAt": 1795805636649
+    },
+    "inline:ticket-32-sin-red-una-ruta-no-cacheada-muestra-l-2ac06d66": {
+      "binding": {
+        "kind": "element",
+        "query": {
+          "name": "Sin conexión",
+          "role": "heading"
+        }
+      },
+      "declaredAt": 1796677819292,
+      "id": "inline:ticket-32-sin-red-una-ruta-no-cacheada-muestra-l-2ac06d66",
+      "state": "bound",
+      "statement": "ticket #32: sin red, una ruta no cacheada muestra la pagina Sin conexion con accesos a Descargas y Biblioteca",
+      "status": "proposed",
+      "subject": "unsorted",
+      "updatedAt": 1796677819315
     }
   },
   "subject": "unsorted",
