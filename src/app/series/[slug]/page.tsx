@@ -181,7 +181,7 @@ export default async function SeriesPage({
               </p>
             </div>
 
-            <div className="col-span-2 grid grid-cols-2 gap-2 lg:col-span-1 lg:col-start-2 lg:flex lg:gap-3">
+            <div className="serie-actions col-span-2 grid grid-cols-2 gap-2 lg:col-span-1 lg:col-start-2 lg:flex lg:gap-3">
               {session ? (
                 <>
                   <FollowButton slug={serie.slug} following={Boolean(follow)} alerts={follow?.alerts ?? true} />
@@ -194,6 +194,7 @@ export default async function SeriesPage({
                   href={`/entrar?next=/series/${serie.slug}`}
                   className={buttonVariants({ variant: "secondary", size: "lg", fullWidth: true, className: "lg:w-auto lg:px-6" })}
                 >
+                  <svg aria-hidden="true" fill="none" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.75" viewBox="0 0 24 24"><path d="M6 4h12v16l-6-4-6 4z" /></svg>
                   Seguir
                 </NextLink>
               )}
@@ -207,6 +208,7 @@ export default async function SeriesPage({
                     className: `lg:w-auto lg:px-6 ${first === last ? "col-span-2" : ""}`,
                   })}
                 >
+                  <svg aria-hidden="true" fill="currentColor" viewBox="0 0 24 24"><path d="M8 5.5v13l11-6.5z" /></svg>
                   Empezar a leer
                 </NextLink>
                 {first !== last ? (
@@ -221,6 +223,7 @@ export default async function SeriesPage({
                         "text-foreground tabular-nums [--button-bg:color-mix(in_oklab,var(--foreground)_16%,transparent)] [--button-bg-hover:color-mix(in_oklab,var(--foreground)_26%,transparent)] lg:w-auto lg:px-6",
                     })}
                   >
+                    <svg aria-hidden="true" fill="none" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.75" viewBox="0 0 24 24"><path d="M5 6l7 6-7 6M13 6l7 6-7 6" /></svg>
                     {/* Un solo nodo: el botón es flex con gap y separaría cada trozo. */}
                     <span>
                       Último: <span aria-hidden="true">Cap.</span>

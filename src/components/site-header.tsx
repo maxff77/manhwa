@@ -1,4 +1,3 @@
-import { buttonVariants } from "@heroui/styles";
 import NextLink from "next/link";
 
 import { ThemeToggle } from "@/components/theme-toggle";
@@ -29,61 +28,57 @@ export async function SiteHeader({
         Saltar al contenido
       </a>
 
-      <header className="border-b border-separator">
-        <div
-          className={`mx-auto flex h-16 w-full items-center justify-between gap-4 px-4 sm:px-6 ${wide ? "lg:px-10 xl:px-14" : "max-w-6xl"}`}
-        >
+      <header className="nh-bar">
+        <div className={`nh-inner ${wide ? "nh-wide" : "max-w-6xl"}`}>
           {back ? (
-            <NextLink
-              href={back.href}
-              // -ml-3: la flecha queda alineada con el borde del contenido, no el fondo del botón.
-              className={buttonVariants({ variant: "ghost", size: "lg", className: "-ml-3 gap-1 px-3" })}
-            >
-              <svg
-                aria-hidden="true"
-                fill="none"
-                stroke="currentColor"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                strokeWidth="1.75"
-                viewBox="0 0 24 24"
-              >
+            <NextLink href={back.href} className="nh-back">
+              <svg aria-hidden="true" fill="none" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.75" viewBox="0 0 24 24">
                 <path d="m15 18-6-6 6-6" />
               </svg>
               {back.label}
             </NextLink>
           ) : (
-            <NextLink
-              href="/"
-              className="rounded-sm text-lg font-semibold tracking-tight text-foreground outline-none focus-visible:status-focused"
-            >
-              Suki
+            <NextLink href="/" className="nh-brand">
+              <span className="nh-wordmark">Suki</span>
             </NextLink>
           )}
-          <div className="flex min-w-0 items-center gap-1">
-            {/* La Biblioteca es un destino real desde #30: la barra ya puede nombrarla.
-                Si «‹ Biblioteca» ya sube a ella, repetirla solo empuja la barra fuera de 390 px. */}
+          <nav className="nh-center" aria-label="Navegación principal">
+            <NextLink
+              href="/"
+              className="nh-pill"
+              data-active={back ? "false" : "true"}
+              aria-current={back ? undefined : "page"}
+            >
+              <svg aria-hidden="true" fill="none" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.75" viewBox="0 0 24 24">
+                <rect x="3.5" y="3.5" width="7" height="7" rx="1.5" />
+                <rect x="13.5" y="3.5" width="7" height="7" rx="1.5" />
+                <rect x="3.5" y="13.5" width="7" height="7" rx="1.5" />
+                <rect x="13.5" y="13.5" width="7" height="7" rx="1.5" />
+              </svg>
+              <span className="nh-pill-label">Catálogo</span>
+            </NextLink>
             {back?.href === "/biblioteca" ? null : (
-              <NextLink
-                href="/biblioteca"
-                className={buttonVariants({ variant: "ghost", size: "lg", className: "px-3" })}
-              >
-                Biblioteca
+              <NextLink href="/biblioteca" className="nh-pill" data-active="false">
+                <svg aria-hidden="true" fill="none" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.75" viewBox="0 0 24 24">
+                  <path d="M4 5.5A1.5 1.5 0 0 1 5.5 4H9v16H5.5A1.5 1.5 0 0 1 4 18.5Z" />
+                  <path d="M9 4h4.5A1.5 1.5 0 0 1 15 5.5v13a1.5 1.5 0 0 1-1.5 1.5H9" />
+                  <path d="m17.4 5.6 2.2 12.6" />
+                </svg>
+                <span className="nh-pill-label" data-keep-mobile>Biblioteca</span>
               </NextLink>
             )}
+          </nav>
+          <div className="nh-right">
             {session ? (
-              <NextLink
-                href="/ajustes"
-                className={buttonVariants({ variant: "ghost", size: "lg", className: "min-w-0 px-3 text-sm text-muted" })}
-              >
-                <span className="truncate">@{session.user.username ?? session.user.name}</span>
+              <NextLink href="/ajustes" className="nh-icon-link" aria-label={`Ajustes de ${session.user.username ?? session.user.name}`}>
+                <span className="nh-initial" aria-hidden="true">{(session.user.username ?? session.user.name ?? "?").slice(0, 1)}</span>
               </NextLink>
             ) : !account ? null : (
-              <NextLink
-                href="/entrar"
-                className={buttonVariants({ variant: "ghost", size: "lg", className: "px-3" })}
-              >
-                Entrar
+              <NextLink href="/entrar" className="nh-icon-link" aria-label="Entrar">
+                <svg aria-hidden="true" fill="none" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.75" viewBox="0 0 24 24">
+                  <path d="M15 3h3.5A1.5 1.5 0 0 1 20 4.5v15a1.5 1.5 0 0 1-1.5 1.5H15" />
+                  <path d="M10 8l4 4-4 4M14 12H4" />
+                </svg>
               </NextLink>
             )}
             <ThemeToggle />
