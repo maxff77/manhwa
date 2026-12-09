@@ -74,10 +74,11 @@ test("Ajustes ofrece reintentar las Alertas y explica por qué este navegador no
   await page.goto("/ajustes");
   const alertas = page.getByRole("region", { name: "Alertas" });
   await expect(alertas).toBeVisible();
-  // El arnés sí sirve la clave pública VAPID, pero bloquea los service workers
-  // (playwright.config.ts): sin SW registrado `navigator.serviceWorker.ready`
-  // nunca resuelve y el reintento acaba en aviso, nunca en un éxito falso.
-  // Lo probado es que el control existe y da feedback.
+  // El arnés sirve la clave pública VAPID, así que el cliente llega hasta
+  // `pushManager.subscribe()`. Ahí Chromium headless rechaza: no hay servicio
+  // push real (FCM/APNs) aunque el permiso sea «granted». El reintento acaba
+  // en aviso, nunca en un éxito falso. Lo probado es que el control existe,
+  // recorre el camino real y da feedback.
   await alertas.getByRole("button", { name: "Activar Alertas en este dispositivo" }).click();
   await expect(alertas.getByRole("alert")).toBeVisible();
 });
