@@ -3,7 +3,7 @@ title: "El push del service worker se prueba con el canal chromium y el payload 
 author: Richard
 date: 2026-12-08
 branch: design/theme-uber
-cost: { minutes: 236, tokens: 147039111 }
+cost: { minutes: 257, tokens: 151062532 }
 id: l-f3b4f0c6
 scope: repo
 status: active
@@ -48,6 +48,9 @@ touches:
 - La clave pública VAPID se sirve en tiempo de ejecución (`GET /api/push/vapid` desde `VAPID_PUBLIC_KEY`, la misma que firma los envíos). Un `NEXT_PUBLIC_*` se hornea al construir: un build sin la clave dejaba al navegador con «no-key» para siempre aunque el servidor la tuviera, y ningún test lo detectaba porque el arnés tampoco la configuraba.
 - El arnés inyecta claves VAPID de prueba en `webServer.env` para que el endpoint sirva 200 y la ruta real de suscripción quede ejercitada.
 - La barra densa ya no pinta «@nombre» como texto (solo la inicial): la señal de sesión iniciada en los tests es el nombre accesible del enlace a Ajustes, «Ajustes de <username>». Anclar el texto visible dejaba 16 tests rojos tras el rediseño de la cabecera, sin ningún fallo de la app.
+- El camino real de suscripción del cliente NO se puede probar de punta a punta en el arnés headless: `pushManager.subscribe()` rechaza con «Registration failed - permission denied» aunque `Notification.permission` sea «granted», `navigator.permissions.query` diga «granted» y `showNotification` funcione. La causa es la ausencia de servicio push real (FCM/APNs) en ese navegador, no un fallo de permiso ni del código.
+- Por eso el test del reintento de Ajustes afirma que el control existe, recorre el camino real y produce un aviso visible; no afirma una suscripción creada. Es el límite honesto del arnés, no una comprobación relajada.
+- El comentario de ese test describía la causa vieja (los service workers bloqueados dejaban `ready` sin resolver). Ya no aplica: el cliente registra el SW él mismo y el arnés sirve la clave pública, así que el camino llega hasta `subscribe()`. Un comentario que explica un mecanismo que ya no existe manda a la siguiente sesión a investigar lo incorrecto.
 
 ## Tried and ruled out
 - Conceder el permiso con `permissions: ["notifications"]` en el contexto, con `baseURL`, antes o después de abrir el documento, tras `reload()`, con contexto nuevo, con el flag `--unsafely-treat-insecure-origin-as-secure`: todo medido «denied». El canal `chromium` fue lo único que dio «granted».
@@ -68,6 +71,9 @@ touches:
 - Esperar solo a `navigator.serviceWorker.ready`: no resuelve sin registro y el aviso de Ajustes nunca aparecía.
 - Registrar y suscribir de inmediato: medido «no active Service Worker»; hace falta la espera al estado «activated».
 - Dejar los tests anclando «@ana_lectora» / «Lectora OAuth» como texto de la barra: el rediseño los borró; el nombre accesible del enlace sobrevive y sigue identificando la sesión.
+- Diagnosticar el rechazo como permiso denegado: medido con sondas, permiso «granted», worker «activated» y `showNotification` mostrando una notificación real en el mismo contexto donde `subscribe()` rechazaba.
+- Esperar solo a `navigator.serviceWorker.ready`: no resuelve sin registro previo y el aviso nunca aparecía.
+- Registrar y suscribir de inmediato: rechaza con «no active Service Worker» mientras el worker instala.
 
 ## Watch out
 - Un `notifications: []` tras `deliverPushMessage` no prueba que falte el handler: comprobar primero el permiso y el formato del payload. El bundle servido sí llevaba `addEventListener("push"` y `showNotification` mientras el test fallaba.
@@ -111,3 +117,9 @@ In the code:
 - playwright.config.ts: `VAPID_PUBLIC_KEY`/`VAPID_PRIVATE_KEY`/`VAPID_SUBJECT` de prueba en `webServer.env`.
 - tests/{account-settings-ui,auth-ui,account-ui,oauth-ui}.spec.ts: `sesionIniciada(page)` = banner link `{ name: "Ajustes de <username>" }`.
 - Verificado: typecheck limpio, ingesta 56 passed, app 200 passed. Commit a89cdf9.
+- Antes de tocar el código de suscripción por un rechazo de `subscribe()`, comprobar las tres cosas por separado: permiso, estado del worker y si el navegador tiene servicio push. Las dos primeras pueden estar bien y la tercera ser la causa.
+- Un comentario de test que nombra un mecanismo concreto envejece con el código: revisarlo cuando el camino cambia, no solo cuando el assert cambia.
+
+- tests/account-settings-ui.spec.ts («Ajustes ofrece reintentar las Alertas…»): el comentario ahora describe el rechazo de Chromium sin servicio push.
+- src/lib/push-client.ts: `getRegistration() ?? register("/serwist/sw.js")` + `waitActive(registration)` antes de `pushManager.subscribe()`.
+- Verificado: typecheck limpio; account-settings-ui 12 passed. Commit f547fc0.
