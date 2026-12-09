@@ -3,7 +3,7 @@ title: "El push del service worker se prueba con el canal chromium y el payload 
 author: Richard
 date: 2026-12-08
 branch: design/theme-uber
-cost: { minutes: 199, tokens: 111406106 }
+cost: { minutes: 236, tokens: 147039111 }
 id: l-f3b4f0c6
 scope: repo
 status: active
@@ -43,6 +43,11 @@ touches:
 - Sin fallback a otra variable: servir una clave distinta de la que firma dejaría la suscripción inservible (el navegador se suscribe a un par que el emisor no usa).
 - Sin clave configurada el endpoint responde 503 explícito, no una clave vacía que el cliente tomaría por válida.
 - El spec dejó de decir que el poller sale 1 sin claves: el emisor las lee en el envío, así que registra `push-failed` y la pasada sigue; los Capítulos quedan detectados.
+- `pushManager.subscribe()` rechaza con «no active Service Worker» mientras el worker sigue instalando: `register()` resuelve al empezar la instalación, no al activar. El cliente ahora espera a que el registro tenga un worker ACTIVO (`waitActive`) antes de suscribirse; sin esa espera el primer clic en Seguir de un dispositivo nuevo perdía la suscripción.
+- `navigator.serviceWorker.ready` NO resuelve si no hay SW registrado: con los service workers bloqueados el reintento de Ajustes se colgaba sin aviso. Se pide el registro con `getRegistration()` y, si no existe, se registra el mismo `/serwist/sw.js` que usa la app.
+- La clave pública VAPID se sirve en tiempo de ejecución (`GET /api/push/vapid` desde `VAPID_PUBLIC_KEY`, la misma que firma los envíos). Un `NEXT_PUBLIC_*` se hornea al construir: un build sin la clave dejaba al navegador con «no-key» para siempre aunque el servidor la tuviera, y ningún test lo detectaba porque el arnés tampoco la configuraba.
+- El arnés inyecta claves VAPID de prueba en `webServer.env` para que el endpoint sirva 200 y la ruta real de suscripción quede ejercitada.
+- La barra densa ya no pinta «@nombre» como texto (solo la inicial): la señal de sesión iniciada en los tests es el nombre accesible del enlace a Ajustes, «Ajustes de <username>». Anclar el texto visible dejaba 16 tests rojos tras el rediseño de la cabecera, sin ningún fallo de la app.
 
 ## Tried and ruled out
 - Conceder el permiso con `permissions: ["notifications"]` en el contexto, con `baseURL`, antes o después de abrir el documento, tras `reload()`, con contexto nuevo, con el flag `--unsafely-treat-insecure-origin-as-secure`: todo medido «denied». El canal `chromium` fue lo único que dio «granted».
@@ -60,6 +65,9 @@ touches:
 - Relajar la comprobación a «hay alguna notificación» o subir el timeout del poll: ninguna de las dos ataca una entrega que nunca ocurrió, y la primera escondería un handler roto.
 - Dejar `NEXT_PUBLIC_VAPID_PUBLIC_KEY` como única vía: funciona solo si quien construye tiene la clave, y el fallo es silencioso («no-key») en vez de un error visible.
 - Fallback `VAPID_PUBLIC_KEY ?? NEXT_PUBLIC_VAPID_PUBLIC_KEY` en el endpoint: permite servir una clave que no es la que firma.
+- Esperar solo a `navigator.serviceWorker.ready`: no resuelve sin registro y el aviso de Ajustes nunca aparecía.
+- Registrar y suscribir de inmediato: medido «no active Service Worker»; hace falta la espera al estado «activated».
+- Dejar los tests anclando «@ana_lectora» / «Lectora OAuth» como texto de la barra: el rediseño los borró; el nombre accesible del enlace sobrevive y sigue identificando la sesión.
 
 ## Watch out
 - Un `notifications: []` tras `deliverPushMessage` no prueba que falte el handler: comprobar primero el permiso y el formato del payload. El bundle servido sí llevaba `addEventListener("push"` y `showNotification` mientras el test fallaba.
@@ -96,3 +104,10 @@ In the code:
 - src/lib/push-client.ts: `fetch("/api/push/vapid")` antes de pedir el permiso.
 - tests/push-subscriptions.spec.ts: el endpoint nuevo se prueba sin sesión (503 en el arnés).
 - Verificado: typecheck limpio, push-subscriptions 7 passed, ingesta 56 passed, app 200 passed. Commit c0c0539.
+- `pushManager.subscribe` puede rechazar con «Registration failed - permission denied» aunque `Notification.permission` sea «granted» y `showNotification` funcione: es el navegador sin servicio push real (FCM/APNs) en headless, no un fallo de permiso ni del código. Medido con sondas: permiso granted, worker activated, showNotification OK, subscribe rechazado.
+- Los fallos de Ajustes/auth/oauth tras el rediseño de la cabecera eran de anclaje, no de la app: comprobado stashando solo `site-header.tsx`, reconstruyendo y repitiendo (12 passed).
+
+- src/lib/push-client.ts: `waitActive(registration)` espera `state === "activated"` (rechaza en «redundant»); `getRegistration() ?? register("/serwist/sw.js")`; fetch a `/api/push/vapid` antes de pedir el permiso.
+- playwright.config.ts: `VAPID_PUBLIC_KEY`/`VAPID_PRIVATE_KEY`/`VAPID_SUBJECT` de prueba en `webServer.env`.
+- tests/{account-settings-ui,auth-ui,account-ui,oauth-ui}.spec.ts: `sesionIniciada(page)` = banner link `{ name: "Ajustes de <username>" }`.
+- Verificado: typecheck limpio, ingesta 56 passed, app 200 passed. Commit a89cdf9.
