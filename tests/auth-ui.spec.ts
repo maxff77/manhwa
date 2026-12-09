@@ -26,7 +26,11 @@ test("abrir el enlace de verificación deja la sesión iniciada en el navegador"
   const url = linkFrom(await lastEmailTo(request, "ana@example.com"));
   await page.goto(url);
 
-  await expect(page.getByText("@ana_lectora")).toBeVisible();
+  // La barra densa ya no pinta «@nombre» como texto: el enlace a Ajustes
+  // lleva el Usuario en su nombre accesible.
+  await expect(
+    page.getByRole("banner").getByRole("link", { name: "Ajustes de ana_lectora" }),
+  ).toBeVisible();
 });
 
 test("entrar con un email sin verificar muestra el mensaje de verificación", async ({ page, request }) => {
@@ -59,5 +63,7 @@ test("entrar con credenciales correctas vuelve al Catálogo con sesión", async 
   await page.getByRole("button", { name: "Entrar" }).click();
 
   await expect(page).toHaveURL(/\/$/);
-  await expect(page.getByText("@ana_lectora")).toBeVisible();
+  await expect(
+    page.getByRole("banner").getByRole("link", { name: "Ajustes de ana_lectora" }),
+  ).toBeVisible();
 });

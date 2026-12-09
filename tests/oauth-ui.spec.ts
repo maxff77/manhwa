@@ -10,23 +10,31 @@ test("entrar con Google desde el formulario deja la sesión iniciada", async ({ 
   await page.goto("/entrar");
   await page.getByRole("button", { name: "Continuar con Google" }).click();
 
-  // Sin username, la barra muestra el nombre del proveedor.
+  // Sin username, la barra nombra el enlace a Ajustes con el nombre del
+  // proveedor: ya no lo pinta como texto visible (solo la inicial).
   await expect(page).toHaveURL(/\/$/);
-  await expect(page.getByText("Lectora OAuth")).toBeVisible();
+  await expect(
+    page.getByRole("banner").getByRole("link", { name: "Ajustes de Lectora OAuth" }),
+  ).toBeVisible();
 });
 
 test("un Usuario de OAuth sin username lo elige una vez desde Ajustes", async ({ page }) => {
   await page.goto("/entrar");
   await page.getByRole("button", { name: "Continuar con Discord" }).click();
-  await expect(page.getByText("Lectora OAuth")).toBeVisible();
+  await expect(
+    page.getByRole("banner").getByRole("link", { name: "Ajustes de Lectora OAuth" }),
+  ).toBeVisible();
 
   await page.goto("/ajustes");
   await page.getByLabel("Nombre de usuario").fill("ana_oauth");
   await page.getByRole("button", { name: "Guardar nombre de usuario" }).click();
 
-  // El formulario desaparece (ya tiene nombre de usuario) y la barra lo muestra.
+  // El formulario desaparece (ya tiene nombre de usuario) y la barra nombra el
+  // enlace a Ajustes con él: la barra densa solo pinta la inicial como texto.
   await expect(page.getByRole("button", { name: "Guardar nombre de usuario" })).toHaveCount(0);
-  await expect(page.getByRole("banner").getByText("@ana_oauth")).toBeVisible();
+  await expect(
+    page.getByRole("banner").getByRole("link", { name: "Ajustes de ana_oauth" }),
+  ).toBeVisible();
 });
 
 test("Discord sin email vuelve a Entrar con el mensaje del producto", async ({ page, request }) => {

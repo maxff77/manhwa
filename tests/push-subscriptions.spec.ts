@@ -98,10 +98,15 @@ test("la clave pública VAPID se sirve en tiempo de ejecución, sin sesión y si
   const anon = await browser.newContext();
   try {
     const response = await anon.request.get("/api/push/vapid");
-    // El arnés no configura VAPID: el endpoint responde 503 explícito, no una
-    // clave vacía que el cliente tomaría por válida.
-    expect(response.status()).toBe(503);
-    expect((await response.json()).error).toBeTruthy();
+    expect(response.status()).toBe(200);
+    const body = (await response.json()) as Record<string, unknown>;
+    // La pública del arnés (playwright.config.ts), no una vacía.
+    expect(body.publicKey).toBe(
+      "BFuv9bHD-ZhHGE0YHZLu9ONXXi1bbykinQDSn5eiUIXxRQ8F9bYWTppFXVt_yaGgq1Cgcc23WNggPNoz7fC3mPQ",
+    );
+    // Solo la pública: la privada nunca sale del servidor.
+    expect(Object.keys(body)).toEqual(["publicKey"]);
+    expect(JSON.stringify(body)).not.toContain("DBVZam_TT6cAjFXe76xaBlTfPmTyKjO9pVUNcsxn5ns");
   } finally {
     await anon.close();
   }

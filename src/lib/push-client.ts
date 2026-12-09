@@ -23,6 +23,33 @@ function urlBase64ToUint8Array(base64: string): Uint8Array<ArrayBuffer> {
   return bytes;
 }
 
+/**
+ * Espera a que el registro tenga un worker ACTIVO.
+ *
+ * `register()` resuelve en cuanto el worker empieza a instalarse, y
+ * `pushManager.subscribe()` rechaza con «no active Service Worker» hasta que
+ * activa (medido con una sonda contra el build). Sin esta espera el primer
+ * clic en Seguir de un dispositivo nuevo perdía la suscripción.
+ */
+async function waitActive(registration: ServiceWorkerRegistration): Promise<void> {
+  if (registration.active) return;
+  const worker = registration.installing ?? registration.waiting;
+  if (!worker) throw new Error("El service worker no arrancó");
+  await new Promise<void>((resolve, reject) => {
+    const check = () => {
+      if (worker.state === "activated") {
+        worker.removeEventListener("statechange", check);
+        resolve();
+      } else if (worker.state === "redundant") {
+        worker.removeEventListener("statechange", check);
+        reject(new Error("El service worker quedó redundante"));
+      }
+    };
+    worker.addEventListener("statechange", check);
+    check();
+  });
+}
+
 /** iOS/iPadOS: Web Push exige la app en la pantalla de inicio (16.4+). */
 function iosWithoutInstall(): boolean {
   const ua = navigator.userAgent;
@@ -64,7 +91,16 @@ export async function subscribeToPush(): Promise<PushResult> {
     return { kind: "denied" };
   }
 
-  const registration = await navigator.serviceWorker.ready;
+  // `ready` no resuelve si no hay SW registrado (medido: con los service
+  // workers bloqueados el reintento de Ajustes se colgaba sin aviso). Se pide
+  // el registro y, si no existe, se registra el mismo que usa la app.
+  const registration =
+    (await navigator.serviceWorker.getRegistration()) ??
+    (await navigator.serviceWorker.register("/serwist/sw.js", { scope: "/", type: "module" }));
+  // Registrar no basta: `subscribe()` rechaza con «no active Service Worker»
+  // mientras el worker sigue instalando (medido con una sonda). Se espera a
+  // que haya uno activo antes de suscribirse.
+  await waitActive(registration);
   const existing = await registration.pushManager.getSubscription();
   const subscription =
     existing ??

@@ -36,7 +36,11 @@ test("el enlace del email lleva a elegir contraseña nueva y entrar con ella", a
   await page.getByLabel("Email").fill(input.email);
   await page.getByLabel("Contraseña", { exact: true }).fill(NUEVA);
   await page.getByRole("button", { name: "Entrar" }).click();
-  await expect(page.getByText("@ana_lectora")).toBeVisible();
+  // La barra densa ya no pinta «@nombre» como texto: el enlace a Ajustes
+  // lleva el Usuario en su nombre accesible.
+  await expect(
+    page.getByRole("banner").getByRole("link", { name: "Ajustes de ana_lectora" }),
+  ).toBeVisible();
 });
 
 test("un enlace de reset caducado muestra el error y ofrece pedir otro", async ({ page }) => {

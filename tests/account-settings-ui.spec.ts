@@ -13,12 +13,16 @@ async function entrar(page: Page) {
   await page.getByLabel("Email").fill(ANA.email);
   await page.getByLabel("Contraseña", { exact: true }).fill(PASSWORD);
   await page.getByRole("button", { name: "Entrar" }).click();
-  await expect(page.getByText("@ana_lectora")).toBeVisible();
+  await expect(sesionIniciada(page)).toBeVisible();
 }
 
-/** Ajustes también muestra el @nombre en su cabecera: se ancla el de la barra. */
-function barra(page: Page) {
-  return page.getByRole("banner");
+/**
+ * Señal de sesión iniciada en la barra: el enlace a Ajustes nombrado con el
+ * Usuario. La barra densa ya no pinta «@nombre» como texto (solo la inicial),
+ * así que el nombre accesible del enlace es lo que identifica la sesión.
+ */
+function sesionIniciada(page: Page) {
+  return page.getByRole("banner").getByRole("link", { name: `Ajustes de ${ANA.username}` });
 }
 
 /** Abre el diálogo de borrado: el email y la contraseña se piden dentro. */
@@ -70,9 +74,10 @@ test("Ajustes ofrece reintentar las Alertas y explica por qué este navegador no
   await page.goto("/ajustes");
   const alertas = page.getByRole("region", { name: "Alertas" });
   await expect(alertas).toBeVisible();
-  // El arnés bloquea los service workers (playwright.config.ts) y no configura
-  // VAPID: /api/push/vapid responde 503 y el reintento da un motivo, nunca un
-  // éxito falso. Lo probado es que el control existe y da feedback.
+  // El arnés sí sirve la clave pública VAPID, pero bloquea los service workers
+  // (playwright.config.ts): sin SW registrado `navigator.serviceWorker.ready`
+  // nunca resuelve y el reintento acaba en aviso, nunca en un éxito falso.
+  // Lo probado es que el control existe y da feedback.
   await alertas.getByRole("button", { name: "Activar Alertas en este dispositivo" }).click();
   await expect(alertas.getByRole("alert")).toBeVisible();
 });
@@ -87,7 +92,7 @@ test("desde Ajustes se cierra una sesión concreta y esta sigue viva", async ({ 
   await expect(page.getByText(/^Sesión cerrada en /)).toBeVisible();
   await expect(sesiones.getByRole("listitem")).toHaveCount(1);
   expect(await request.get("/api/auth/get-session").then((r) => r.json())).toBeNull();
-  await expect(barra(page).getByText("@ana_lectora")).toBeVisible();
+  await expect(sesionIniciada(page)).toBeVisible();
 });
 
 test("desde Ajustes se cierran las demás sesiones y esta sigue viva", async ({ page, request }) => {
@@ -99,7 +104,7 @@ test("desde Ajustes se cierran las demás sesiones y esta sigue viva", async ({ 
   await expect(page.getByText("Las demás sesiones quedaron cerradas")).toBeVisible();
   // La sesión del navegador sobrevive; la del contexto `request` cayó.
   expect(await request.get("/api/auth/get-session").then((r) => r.json())).toBeNull();
-  await expect(barra(page).getByText("@ana_lectora")).toBeVisible();
+  await expect(sesionIniciada(page)).toBeVisible();
 });
 
 test("borrar la cuenta pide email y contraseña en un diálogo antes de borrar", async ({ page, request }) => {
@@ -128,7 +133,7 @@ test("cancelar el diálogo de borrado no borra la cuenta", async ({ page, reques
 
   await expect(dialog).toHaveCount(0);
   await expect(page.getByRole("heading", { name: "Ajustes" })).toBeVisible();
-  await expect(barra(page).getByText("@ana_lectora")).toBeVisible();
+  await expect(sesionIniciada(page)).toBeVisible();
 });
 
 test("borrar con un email que no es el de la cuenta no llega al servidor", async ({ page, request }) => {

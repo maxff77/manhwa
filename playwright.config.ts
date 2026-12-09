@@ -58,6 +58,12 @@ export default defineConfig({
       // Proveedor OAuth falso (#27): los callbacks recorren el camino real
       // de Better Auth contra un proveedor local servido por la propia app.
       OAUTH_PROVIDER: "fake",
+      // VAPID para que /api/push/vapid sirva la clave pública y el cliente
+      // pueda suscribirse en los tests de push (push-subscriptions, push-sw).
+      // Se generan una vez con `npx web-push generate-vapid-keys`.
+      VAPID_PUBLIC_KEY: process.env.VAPID_PUBLIC_KEY ?? "BFuv9bHD-ZhHGE0YHZLu9ONXXi1bbykinQDSn5eiUIXxRQ8F9bYWTppFXVt_yaGgq1Cgcc23WNggPNoz7fC3mPQ",
+      VAPID_PRIVATE_KEY: process.env.VAPID_PRIVATE_KEY ?? "DBVZam_TT6cAjFXe76xaBlTfPmTyKjO9pVUNcsxn5ns",
+      VAPID_SUBJECT: process.env.VAPID_SUBJECT ?? "mailto:test@example.com",
     },
   },
 });
