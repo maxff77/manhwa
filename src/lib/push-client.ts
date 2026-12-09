@@ -49,7 +49,12 @@ export async function subscribeToPush(): Promise<PushResult> {
   ) {
     return { kind: "unsupported" };
   }
-  const key = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY;
+  // La clave pública se pide al servidor en tiempo de ejecución. Un
+  // `NEXT_PUBLIC_*` se hornea al construir: un build sin la clave dejaba al
+  // cliente con «no-key» para siempre aunque el `.env` la tuviera.
+  const keyResponse = await fetch("/api/push/vapid");
+  if (!keyResponse.ok) return { kind: "no-key" };
+  const { publicKey: key } = (await keyResponse.json()) as { publicKey?: string };
   if (!key) return { kind: "no-key" };
 
   if (Notification.permission === "default") {

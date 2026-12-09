@@ -92,6 +92,21 @@ test("sin sesión POST y DELETE responden 401 JSON", async ({ browser }) => {
   }
 });
 
+test("la clave pública VAPID se sirve en tiempo de ejecución, sin sesión y sin la privada", async ({ browser }) => {
+  // El cliente la pide al servidor: un `NEXT_PUBLIC_*` se hornea al construir
+  // y un build sin la clave dejaba al navegador con «no-key» para siempre.
+  const anon = await browser.newContext();
+  try {
+    const response = await anon.request.get("/api/push/vapid");
+    // El arnés no configura VAPID: el endpoint responde 503 explícito, no una
+    // clave vacía que el cliente tomaría por válida.
+    expect(response.status()).toBe(503);
+    expect((await response.json()).error).toBeTruthy();
+  } finally {
+    await anon.close();
+  }
+});
+
 test("una suscripción sin endpoint https o sin claves responde 400 y no guarda nada", async ({ request }) => {
   await usuaria(request);
   for (const data of [

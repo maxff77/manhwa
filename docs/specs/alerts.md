@@ -99,7 +99,11 @@ ExecStart=/usr/bin/npm run alerts:poll
 Environment=SOURCE_ADAPTER=olympus
 ```
 
-Las claves VAPID (`VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT`) y `DATABASE_URL` llegan por el `.env` del proyecto: el script carga `dotenv/config`. Sin las tres el emisor lanza y la pasada sale 1 con log `fatal`; generarlas una vez con `npx web-push generate-vapid-keys`.
+Las claves VAPID (`VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT`) y `DATABASE_URL` llegan por el `.env` del proyecto: el script carga `dotenv/config`. Generarlas una vez con `npx web-push generate-vapid-keys`.
+
+El emisor lee las claves en el envío, no al arrancar: sin ellas cada envío falla, se registra como `push-failed` y la pasada sigue (los Capítulos quedan detectados). La app no envía Alertas, así que su arranque no depende de estas claves.
+
+La clave pública la sirve la app en `GET /api/push/vapid` en tiempo de ejecución; el cliente la pide ahí para suscribirse. No se duplica en una variable `NEXT_PUBLIC_*`: esas se hornean al construir y un build sin la clave dejaría al navegador sin poder suscribirse aunque el servidor la tuviera.
 
 ```ini
 # /etc/systemd/system/manhwa-alerts.timer
