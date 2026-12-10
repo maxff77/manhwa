@@ -7,6 +7,7 @@ import { useState, useTransition } from "react";
 import { closeSession } from "@/app/ajustes/actions";
 import { ErrorAlert, PasswordField } from "@/components/auth-parts";
 import { authClient } from "@/lib/auth-client";
+import { purgeDownloads } from "@/lib/downloads";
 import { subscribeToPush, unsubscribeFromPush, type PushResult } from "@/lib/push-client";
 
 /** Traduce los códigos de Better Auth a mensajes del producto (#27, #28). */
@@ -185,6 +186,14 @@ export function AccountSettings({
       await unsubscribeFromPush();
     } catch {
       // ponytail: best-effort; el cierre de sesión no se bloquea por esto.
+    }
+    // offline-pwa.md: cerrar sesión explícitamente purga las Descargas y su
+    // manifiesto. Best-effort: un fallo del almacenamiento local no bloquea el
+    // cierre de sesión.
+    try {
+      await purgeDownloads();
+    } catch {
+      // ponytail: best-effort, igual que la baja push.
     }
     await authClient.signOut();
     // Navegación de cliente: una recarga completa desconecta el documento.

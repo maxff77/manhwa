@@ -5,6 +5,15 @@ import { buttonVariants } from "@heroui/styles";
 import NextLink from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ThemeToggle } from "@/components/theme-toggle";
+import {
+  type DownloadRecord,
+  deleteDownload,
+  downloadChapter,
+  getDownload,
+  listDownloads,
+  newDownload,
+  pageKey,
+} from "@/lib/downloads";
 import { chapterNumber } from "@/lib/format";
 
 interface ManifestPage {
@@ -30,6 +39,7 @@ const FORWARD = "m9 18 6-6-6-6";
 const GRID = "M4 4h6v6H4zm10 0h6v6h-6zM4 14h6v6H4zm10 0h6v6h-6z";
 const HOME =
   "M3 10a2 2 0 0 1 .7-1.53l7-6a2 2 0 0 1 2.6 0l7 6A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2zM9 21v-8a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v8";
+const DOWNLOAD = "M12 3v12m0 0 4-4m-4 4-4-4M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2";
 
 function Icon({ d }: { d: string }) {
   return (
@@ -163,8 +173,12 @@ export function Reader() {
   const restoring = useRef(true);
   /** Progreso del servidor para esta Serie (#29): Página guardada en cualquier dispositivo. */
   const serverPos = useRef<{ externalId: string; page: number } | null>(null);
-  /** Hay sesión: sin ella el lector no escribe Progreso (v1.md) ni marca Leído (#42). */
-  const loggedIn = useRef(false);
+  /** Hay sesión: sin ella el lector no escribe Progreso (v1.md) ni marca Leído (#42).
+   * Es estado, no solo ref: el botón de Descarga (#34) se pinta con él y un ref
+   * que cambia dentro de un efecto no vuelve a renderizar (medido: el botón
+   * nunca aparecía con sesión iniciada). El ref sigue para los handlers. */
+  const [loggedIn, setLoggedIn] = useState(false);
+  const loggedInRef = useRef(false);
   /** Capítulos Leídos de la Serie (#42), por `externalId`: la lista los marca. */
   const [read, setRead] = useState<ReadonlySet<string>>(() => new Set());
   /** Copia para el efecto de guardado, que no se re-ejecuta al marcar. */
@@ -173,6 +187,11 @@ export function Reader() {
   const [chrome, setChrome] = useState(true);
   const [listOpen, setListOpen] = useState(false);
   const lastY = useRef(0);
+  /** Descarga de este Capítulo (#34): null hasta que el manifiesto llega. */
+  const [download, setDownload] = useState<DownloadRecord | null>(null);
+  const [downloading, setDownloading] = useState(false);
+  /** URL de origen por Página: al borrar la Descarga se vuelve al hotlink. */
+  const sourceUrls = useRef<Record<string, string>>({});
 
   useEffect(() => {
     let alive = true;
@@ -188,16 +207,44 @@ export function Reader() {
     setAttempts({});
     setChrome(true);
     setListOpen(false);
+    setDownload(null);
     window.scrollTo(0, 0);
     // El pathname se lee en un efecto: en el primer render los params aún
     // están vacíos y pedir /api/series//chapters//pages sería un 404 inútil.
     if (!slug || !externalId) return;
-    fetch(`/api/series/${slug}/chapters/${encodeURIComponent(externalId)}/pages`)
-      .then((res) => {
-        if (!res.ok) throw new Error(String(res.status));
-        return res.json() as Promise<Manifest>;
-      })
-      .then(async (data) => {
+    // Un Capítulo descargado se lee cache-first incluso online (#34): el
+    // manifiesto guardado en IndexedDB manda y sus Páginas salen de Cache
+    // Storage por pageId. Sin copia local, el manifiesto viene de la API.
+    const loadManifest = async (): Promise<{ data: Manifest; local: DownloadRecord | null }> => {
+      const res = await fetch(
+        `/api/series/${slug}/chapters/${encodeURIComponent(externalId)}/pages`,
+      ).catch(() => null);
+      if (res?.ok) {
+        const data = (await res.json()) as Manifest;
+        const local = (await getDownload(data.chapter.id)) ?? null;
+        return { data, local: local?.state === "listo" ? local : null };
+      }
+      // Sin red: se busca la Descarga por slug + externalId, que es lo que
+      // trae la URL. Sin ella no hay nada que leer.
+      const rows = await listDownloads().catch(() => [] as DownloadRecord[]);
+      const local = rows.find(
+        (r) => r.slug === slug && r.externalId === externalId && r.state === "listo",
+      );
+      if (!local) throw new Error("sin manifiesto");
+      return {
+        local,
+        data: {
+          series: { id: "", slug, title: local.seriesTitle },
+          chapter: { id: local.chapterId, number: local.number, title: null, publishedAt: null },
+          pages: local.pages.map((p) => ({ ...p, url: pageKey(p.id) })),
+          prevChapter: null,
+          nextChapter: null,
+          chapters: [{ externalId, number: local.number }],
+        },
+      };
+    };
+    void loadManifest()
+      .then(async ({ data, local }) => {
         if (!alive) return;
         readerDb.current = await openReaderDb();
         const saved = await readDims(readerDb.current, data.pages.map((p) => p.id));
@@ -206,7 +253,8 @@ export function Reader() {
         try {
           const res = await fetch(`/api/series/${slug}/progress`);
           if (res.ok) {
-            loggedIn.current = true;
+            loggedInRef.current = true;
+            setLoggedIn(true);
             const body = (await res.json()) as {
               progress: { externalId: string; page: number } | null;
               read: string[];
@@ -218,9 +266,19 @@ export function Reader() {
           // Sin red: el offset local cubre este dispositivo.
         }
         if (!alive) return;
+        // Las URL de origen se guardan antes de sustituirlas: al borrar la
+        // Descarga el lector vuelve al hotlink sin volver a pedir el manifiesto.
+        sourceUrls.current = Object.fromEntries(data.pages.map((p) => [p.id, p.url]));
+        // Con Descarga lista las Páginas se sirven de Cache Storage por pageId,
+        // incluso online (offline-pwa.md). El manifiesto de la API sigue dando
+        // vecinos y lista de Capítulos cuando hay red.
+        const shown: Manifest = local
+          ? { ...data, pages: data.pages.map((p) => ({ ...p, url: pageKey(p.id) })) }
+          : data;
+        setDownload(local ?? newDownload(slug, externalId, data));
         setRatios(saved);
         setRead(readRef.current);
-        setManifest(data);
+        setManifest(shown);
       })
       .catch(() => alive && setFailed(true));
     return () => {
@@ -268,7 +326,7 @@ export function Reader() {
     let atEnd = true;
     // ponytail: sin reintento si falla el PUT; la marca se corrige al recargar y la cola offline es #32.
     const markRead = () => {
-      if (!loggedIn.current || readRef.current.has(externalId)) return;
+      if (!loggedInRef.current || readRef.current.has(externalId)) return;
       readRef.current = new Set(readRef.current).add(externalId);
       setRead(readRef.current);
       void fetch(`/api/series/${slug}/chapters/${encodeURIComponent(externalId)}/read`, {
@@ -310,7 +368,7 @@ export function Reader() {
     // se anota en cada scroll y el flush usa esa, no el DOM.
     let live: { page: number; off: number } | null = null;
     const push = (page: number) => {
-      if (!loggedIn.current || page === sentPage) return;
+      if (!loggedInRef.current || page === sentPage) return;
       sentPage = page;
       lastSent = Date.now();
       serverPos.current = { externalId, page };
@@ -325,7 +383,7 @@ export function Reader() {
       });
     };
     const sendProgress = (page: number, now = false) => {
-      if (!loggedIn.current || page === sentPage) return;
+      if (!loggedInRef.current || page === sentPage) return;
       // Solo cuenta como lectura bajar de verdad (#40): hasta que la Página
       // viva supera la de inicio de esta visita (la primera o la restaurada)
       // no se escribe nada. Abrir, rozar, ocultar la pestaña o el salto de
@@ -429,6 +487,39 @@ export function Reader() {
   }
 
   const chapterHref = (ref: ChapterRef) => `/series/${slug}/capitulo/${ref.externalId}`;
+
+  const startDownload = async () => {
+    if (!download || downloading) return;
+    setDownloading(true);
+    try {
+      setDownload(await downloadChapter(download, setDownload));
+    } catch {
+      setDownload({ ...download, state: "error" });
+    }
+    setDownloading(false);
+  };
+
+  const removeDownload = async () => {
+    if (!download) return;
+    await deleteDownload(download.chapterId);
+    setDownload({ ...download, state: "pendiente", done: 0, bytes: 0 });
+    // Sin copia local las Páginas vuelven al hotlink de origen: la clave del
+    // proxy ya no está en Cache Storage y sin red daría placeholder.
+    setManifest((prev) =>
+      prev ? { ...prev, pages: prev.pages.map((p) => ({ ...p, url: sourceUrls.current[p.id] ?? p.url })) } : prev,
+    );
+  };
+
+  const downloadLabel = !download
+    ? "Descargar"
+    : download.state === "listo"
+      ? "Descargado · Borrar"
+      : download.state === "descargando"
+        ? `Descargando ${download.done}/${download.pages.length}`
+        : download.state === "error"
+          ? "Error · Reintentar"
+          : "Descargar";
+
   const onError = (p: ManifestPage) => {
     beacon(p.id, manifest.chapter.id, p.url);
     setAttempts((prev) => ({ ...prev, [p.id]: { tries: (prev[p.id]?.tries ?? 0) + 1, bust: prev[p.id]?.bust ?? 0 } }));
@@ -466,6 +557,21 @@ export function Reader() {
               </span>
             </span>
           </NextLink>
+          {/* Descarga (#34): solo con sesión, que es lo que exige el proxy. */}
+          {loggedIn ? (
+            <Button
+              variant="ghost"
+              size="lg"
+              isPending={downloading}
+              onPress={() => void (download?.state === "listo" ? removeDownload() : startDownload())}
+              data-testid="lector-descarga"
+              aria-label={`${downloadLabel}: Capítulo ${number}`}
+              className="max-sm:w-12 max-sm:px-0"
+            >
+              <Icon d={DOWNLOAD} />
+              <span className="max-sm:sr-only">{downloadLabel}</span>
+            </Button>
+          ) : null}
           <NextLink
             href="/"
             aria-label="Inicio"
@@ -494,9 +600,12 @@ export function Reader() {
           const { tries, bust } = attempts[p.id] ?? { tries: 0, bust: 0 };
           const broken = tries >= 2;
           // El cache-buster cambia en cada intento manual: con la misma URL el
-          // navegador reutiliza el 404 cacheado y no vuelve a pedirla.
+          // navegador reutiliza el 404 cacheado y no vuelve a pedirla. Solo al
+          // hotlink: una Descarga se sirve por pageId exacto, y añadirle query
+          // haría fallar el match del SW y volver a pedir la Página al proxy.
+          const local = p.url.startsWith("/api/offline/pages/");
           const src =
-            tries === 1
+            tries === 1 && !local
               ? `${p.url}${p.url.includes("?") ? "&" : "?"}retry=${bust + 1}`
               : p.url;
           return (

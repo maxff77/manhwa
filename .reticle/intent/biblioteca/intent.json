@@ -116,6 +116,31 @@
       },
       "updatedAt": 1796239526494
     },
+    "inline:borrar-una-descarga-desde-la-biblioteca-elimina-4dedd161": {
+      "binding": {
+        "contains": "No has descargado ningún Capítulo",
+        "kind": "text"
+      },
+      "declaredAt": 1796917523833,
+      "id": "inline:borrar-una-descarga-desde-la-biblioteca-elimina-4dedd161",
+      "provenBy": {
+        "at": 1796917524813,
+        "grade": "presence",
+        "runId": "drive-d2d3fd85b1a1ada8",
+        "verdictId": "reticle_act_and_wait:1796917524813"
+      },
+      "state": "proved",
+      "statement": "Borrar una Descarga desde la Biblioteca elimina su fila y deja la sección vacía (#34)",
+      "status": "proved",
+      "subject": "biblioteca",
+      "surface": {
+        "files": [
+          "src/components/downloads-section.tsx"
+        ],
+        "route": "/biblioteca"
+      },
+      "updatedAt": 1796917524872
+    },
     "inline:confirmar-el-borrado-elimina-la-colecci-n-y-vuel-bde60a74": {
       "binding": {
         "kind": "allOf",

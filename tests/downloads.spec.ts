@@ -1,0 +1,228 @@
+import { prisma } from "../src/lib/db";
+import { expect, test } from "./support/db";
+import { lastEmailTo, linkFrom, signUp } from "./support/auth";
+import { startImageFixture, type ImageFixture } from "./support/images";
+import { seedSeries } from "./support/seed";
+
+// Las Descargas viven en el service worker (Cache Storage) y solo se registra
+// en producción: este archivo los permite, como pwa-offline.spec.ts.
+test.use({ serviceWorkers: "allow" });
+
+const PASSWORD = "contrasena-larga-123";
+
+/** Serie con un Capítulo de 6 Páginas servidas por el fixture local. */
+async function serieConCapitulo(images: ImageFixture) {
+  const serie = await seedSeries();
+  const source = await prisma.source.create({ data: { slug: "fake", name: "Fuente falsa" } });
+  await prisma.seriesSource.create({
+    data: { seriesId: serie.id, sourceId: source.id, externalId: "academia" },
+  });
+  const chapter = await prisma.chapter.create({
+    data: {
+      seriesId: serie.id,
+      sourceId: source.id,
+      externalId: "capitulo-1",
+      number: 1,
+      publishedAt: new Date("2026-01-01T12:00:00.000Z"),
+    },
+  });
+  const pages = await Promise.all(
+    Array.from({ length: 6 }, (_, position) =>
+      prisma.page.create({
+        data: {
+          chapterId: chapter.id,
+          position,
+          sourceUrl: images.url(`/academia/capitulo-1/${position}.png`),
+        },
+      }),
+    ),
+  );
+  return { serie, chapter, pages };
+}
+
+/**
+ * La sesión tiene que vivir en el NAVEGADOR, no solo en el `request` de la
+ * suite: son contextos distintos y el lector pide /progress con las cookies
+ * de la página. El enlace de verificación se abre en la propia pestaña, que
+ * es como entra un Usuario real (mismo patrón que progress.spec.ts).
+ */
+async function entrar(page: import("@playwright/test").Page) {
+  const input = { email: "ana@example.com", password: PASSWORD, username: "ana_lectora" };
+  expect((await signUp(page.request, input)).status()).toBe(200);
+  const url = linkFrom(await lastEmailTo(page.request, input.email));
+  expect((await page.goto(url))?.status()).toBe(200);
+}
+
+/** Espera a que el SW controle la página. */
+async function waitForServiceWorker(page: import("@playwright/test").Page) {
+  await page.evaluate(async () => {
+    await navigator.serviceWorker.ready;
+    if (!navigator.serviceWorker.controller) {
+      await new Promise<void>((resolve) => {
+        navigator.serviceWorker.addEventListener("controllerchange", () => resolve(), {
+          once: true,
+        });
+      });
+    }
+  });
+}
+
+/** Claves guardadas en Cache Storage bajo el proxy de Descargas. */
+function cachedPages(page: import("@playwright/test").Page) {
+  return page.evaluate(async () => {
+    const cache = await caches.open("offline-pages");
+    return (await cache.keys()).map((r) => new URL(r.url).pathname);
+  });
+}
+
+test("descargar un Capítulo guarda sus Páginas en Cache Storage y su manifiesto en IndexedDB", async ({
+  page,
+}) => {
+  const images = await startImageFixture();
+  try {
+    const { pages } = await serieConCapitulo(images);
+    await entrar(page);
+    await page.goto("/");
+    await waitForServiceWorker(page);
+    await page.goto("/series/academia-de-la-ascension/capitulo/capitulo-1");
+
+    const boton = page.getByTestId("lector-descarga");
+    await expect(boton).toBeVisible();
+    await boton.click();
+    // Estado final: listo. El botón pasa a ofrecer el borrado.
+    await expect(boton).toContainText("Descargado", { timeout: 15_000 });
+
+    const keys = await cachedPages(page);
+    for (const p of pages) {
+      expect(keys).toContain(`/api/offline/pages/${p.id}`);
+    }
+
+    // El manifiesto vive en IndexedDB con tamaño real medido del cuerpo.
+    const record = await page.evaluate(async () => {
+      const db = await new Promise<IDBDatabase>((resolve, reject) => {
+        const req = indexedDB.open("manhwa-downloads", 1);
+        req.onsuccess = () => resolve(req.result);
+        req.onerror = () => reject(req.error);
+      });
+      const rows = await new Promise<unknown[]>((resolve, reject) => {
+        const req = db.transaction("chapters").objectStore("chapters").getAll();
+        req.onsuccess = () => resolve(req.result as unknown[]);
+        req.onerror = () => reject(req.error);
+      });
+      db.close();
+      return rows[0] as { state: string; done: number; bytes: number; origin: string };
+    });
+    expect(record.state).toBe("listo");
+    expect(record.done).toBe(6);
+    expect(record.origin).toBe("manual");
+    // 6 × 70 B del PNG 1×1 del fixture: tamaño real, sin padding de cuota.
+    expect(record.bytes).toBe(420);
+  } finally {
+    await images.close();
+  }
+});
+
+test("un Capítulo descargado se lee sin conexión desde el shell", async ({ page, context }) => {
+  const images = await startImageFixture();
+  try {
+    await serieConCapitulo(images);
+    await entrar(page);
+    await page.goto("/");
+    await waitForServiceWorker(page);
+    await page.goto("/series/academia-de-la-ascension/capitulo/capitulo-1");
+    await page.getByTestId("lector-descarga").click();
+    await expect(page.getByTestId("lector-descarga")).toContainText("Descargado", {
+      timeout: 15_000,
+    });
+
+    // Sin red y con el fixture de imágenes apagado: lo único que puede servir
+    // las Páginas es Cache Storage.
+    await images.close();
+    await context.setOffline(true);
+    await page.goto("/series/academia-de-la-ascension/capitulo/capitulo-1");
+    await expect(page.getByTestId("lector-posicion")).toContainText("Capítulo 1 · 1/6");
+    await page.waitForFunction(
+      () =>
+        Array.from(document.querySelectorAll("figure img")).some(
+          (i) => (i as HTMLImageElement).naturalWidth > 0,
+        ),
+      undefined,
+      { timeout: 8000 },
+    );
+    await expect(page.getByText("No se pudo cargar la Página", { exact: false })).toHaveCount(0);
+    await context.setOffline(false);
+  } finally {
+    await images.close().catch(() => {});
+  }
+});
+
+test("la sección Descargas de la Biblioteca muestra uso y borra la Descarga", async ({
+  page,
+}) => {
+  const images = await startImageFixture();
+  try {
+    await serieConCapitulo(images);
+    await entrar(page);
+    await page.goto("/");
+    await waitForServiceWorker(page);
+    await page.goto("/series/academia-de-la-ascension/capitulo/capitulo-1");
+    await page.getByTestId("lector-descarga").click();
+    await expect(page.getByTestId("lector-descarga")).toContainText("Descargado", {
+      timeout: 15_000,
+    });
+
+    await page.goto("/biblioteca#descargas");
+    await expect(page.getByRole("heading", { level: 2, name: "Descargas" })).toBeVisible();
+    const fila = page.getByTestId("descarga-capitulo-1");
+    await expect(fila).toContainText("Academia de la Ascensión · Capítulo 1");
+    await expect(fila).toContainText("Listo");
+    await expect(fila).toContainText("Manual");
+    await expect(page.getByTestId("descargas-uso")).toContainText("1 Capítulo · 420 B");
+
+    await fila.getByRole("button", { name: /^Borrar la Descarga/ }).click();
+    await expect(fila).toHaveCount(0);
+    await expect(page.getByText("No has descargado ningún Capítulo")).toBeVisible();
+    expect(await cachedPages(page)).toEqual([]);
+  } finally {
+    await images.close();
+  }
+});
+
+test("cerrar sesión purga las Descargas y el manifiesto", async ({ page }) => {
+  const images = await startImageFixture();
+  try {
+    await serieConCapitulo(images);
+    await entrar(page);
+    await page.goto("/");
+    await waitForServiceWorker(page);
+    await page.goto("/series/academia-de-la-ascension/capitulo/capitulo-1");
+    await page.getByTestId("lector-descarga").click();
+    await expect(page.getByTestId("lector-descarga")).toContainText("Descargado", {
+      timeout: 15_000,
+    });
+    expect((await cachedPages(page)).length).toBe(6);
+
+    await page.goto("/ajustes");
+    await page.getByRole("button", { name: "Cerrar sesión", exact: true }).click();
+    await expect(page).toHaveURL(/\/$/, { timeout: 15_000 });
+
+    expect(await cachedPages(page)).toEqual([]);
+    const rows = await page.evaluate(async () => {
+      const db = await new Promise<IDBDatabase>((resolve, reject) => {
+        const req = indexedDB.open("manhwa-downloads", 1);
+        req.onsuccess = () => resolve(req.result);
+        req.onerror = () => reject(req.error);
+      });
+      const all = await new Promise<unknown[]>((resolve, reject) => {
+        const req = db.transaction("chapters").objectStore("chapters").getAll();
+        req.onsuccess = () => resolve(req.result as unknown[]);
+        req.onerror = () => reject(req.error);
+      });
+      db.close();
+      return all;
+    });
+    expect(rows).toEqual([]);
+  } finally {
+    await images.close();
+  }
+});

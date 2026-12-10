@@ -1,6 +1,18 @@
 {
   "entries": [
     {
+      "id": "inline:el-avatar-de-la-barra-nueva-lleva-a-ajustes-con-3f4a4e45",
+      "statement": "El avatar de la barra nueva lleva a Ajustes con un clic.",
+      "status": "proved",
+      "subject": "ajustes"
+    },
+    {
+      "id": "inline:el-avatar-de-la-barra-restaurada-lleva-a-ajustes-ba0c29c2",
+      "statement": "El avatar de la barra restaurada lleva a Ajustes con un clic.",
+      "status": "proved",
+      "subject": "ajustes"
+    },
+    {
       "id": "flow:ajustes-borrar-pide-confirmacion-en-dialogo",
       "statement": "The user opens the delete dialog from Ajustes. The dialog asks for the…",
       "status": "proposed",
@@ -27,6 +39,12 @@
     {
       "id": "inline:borrar-la-colecci-n-abre-un-di-logo-de-confirmac-995ca148",
       "statement": "Borrar la Colección abre un diálogo de confirmación que dice cuántas Se…",
+      "status": "proved",
+      "subject": "biblioteca"
+    },
+    {
+      "id": "inline:borrar-una-descarga-desde-la-biblioteca-elimina-4dedd161",
+      "statement": "Borrar una Descarga desde la Biblioteca elimina su fila y deja la secci…",
       "status": "proved",
       "subject": "biblioteca"
     },
@@ -197,6 +215,12 @@
       "statement": "En la página de Serie, «Antiguos primero» invierte el calendario de Cap…",
       "status": "proposed",
       "subject": "drive-en-la-p-gina-de-serie-antiguos-pri"
+    },
+    {
+      "id": "flow:drive-la-barra-nueva-lleva-a-la-biblioteca-desde-el-ca",
+      "statement": "La barra nueva lleva a la Biblioteca desde el Catálogo con un clic en s…",
+      "status": "proposed",
+      "subject": "drive-la-barra-nueva-lleva-a-la-bibliote"
     },
     {
       "id": "flow:drive-opening-a-chapter-on-the-development-server-show",

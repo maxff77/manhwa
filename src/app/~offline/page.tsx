@@ -33,11 +33,11 @@ export default function OfflinePage() {
             </Card.Description>
           </Card.Header>
           <Card.Footer>
-            {/* ponytail: la sección Descargas no existe hasta #34, así que el
-                acceso lleva a la Biblioteca, donde vivirá. Un ancla a una
-                sección inexistente es un enlace roto hoy. Al llegar #34:
-                href="/biblioteca#descargas" y volver a nombrarlo «Descargas». */}
-            <NextLink href="/biblioteca" className={buttonVariants({ size: "lg" })}>
+            {/* La sección Descargas vive en la Biblioteca (#34). */}
+            <NextLink
+              href="/biblioteca#descargas"
+              className={buttonVariants({ size: "lg" })}
+            >
               Descargas
             </NextLink>
             <NextLink

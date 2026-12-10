@@ -4,6 +4,7 @@ import type { Metadata } from "next";
 import NextLink from "next/link";
 
 import { CoverCard } from "@/components/cover-card";
+import { DownloadsSection } from "@/components/downloads-section";
 import { MiniDeck } from "@/components/mini-deck";
 import { NewCollection } from "@/components/new-collection";
 import { SiteHeader } from "@/components/site-header";
@@ -91,6 +92,10 @@ export default async function BibliotecaPage() {
             )}
           </section>
         ) : null}
+        {/* Descargas (#34): estado local del dispositivo, se lee en el cliente.
+            Va antes de Seguimientos para que el ancla #descargas de la página
+            «Sin conexión» caiga en una sección que existe. */}
+        {session ? <DownloadsSection /> : null}
         {session ? (
           <h2 className="text-xl font-semibold tracking-tight">Seguimientos</h2>
         ) : null}

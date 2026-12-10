@@ -86,15 +86,16 @@ test("sin conexión una ruta no cacheada muestra «Sin conexión» con Descargas
   // La barra del shell también nombra «Biblioteca»: los accesos de la página
   // se buscan dentro de <main>, no en toda la pantalla.
   const contenido = page.locator("#contenido");
-  // «Descargas» lleva a la Biblioteca hasta que #34 cree la sección: un ancla
-  // a una sección inexistente sería un enlace roto. Ambos accesos se prueban
-  // navegando, no solo leyendo el href.
-  for (const name of ["Descargas", "Biblioteca"]) {
-    await expect(contenido.getByRole("link", { name })).toHaveAttribute(
-      "href",
-      "/biblioteca",
-    );
-  }
+  // «Descargas» apunta al ancla de la sección que creó #34; «Biblioteca» a la
+  // página. Ambos accesos se prueban navegando, no solo leyendo el href.
+  await expect(contenido.getByRole("link", { name: "Descargas" })).toHaveAttribute(
+    "href",
+    "/biblioteca#descargas",
+  );
+  await expect(contenido.getByRole("link", { name: "Biblioteca" })).toHaveAttribute(
+    "href",
+    "/biblioteca",
+  );
 
   // Los accesos funcionan sin red: la Biblioteca ya está en el shell cacheado.
   await contenido.getByRole("link", { name: "Descargas" }).click();

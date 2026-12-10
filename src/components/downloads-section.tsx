@@ -1,0 +1,113 @@
+"use client";
+
+import { Button, Card } from "@heroui/react";
+import NextLink from "next/link";
+import { useEffect, useState } from "react";
+
+import {
+  type DownloadRecord,
+  deleteDownload,
+  formatBytes,
+  listDownloads,
+} from "@/lib/downloads";
+import { chapterNumber } from "@/lib/format";
+
+const STATE_LABEL: Record<DownloadRecord["state"], string> = {
+  pendiente: "Pendiente",
+  descargando: "Descargando",
+  listo: "Listo",
+  error: "Error",
+};
+
+/**
+ * Sección Descargas de la Biblioteca (#34, offline-pwa.md): estado por Capítulo,
+ * tamaño, uso total y borrar. El estado es local del dispositivo, así que se lee
+ * en el cliente desde IndexedDB; el servidor no sabe qué hay descargado.
+ */
+export function DownloadsSection() {
+  const [rows, setRows] = useState<DownloadRecord[] | null>(null);
+  const [removing, setRemoving] = useState<string | null>(null);
+
+  useEffect(() => {
+    let alive = true;
+    void listDownloads()
+      .then((all) => alive && setRows(all))
+      .catch(() => alive && setRows([]));
+    return () => {
+      alive = false;
+    };
+  }, []);
+
+  const remove = async (row: DownloadRecord) => {
+    setRemoving(row.chapterId);
+    await deleteDownload(row.chapterId).catch(() => {});
+    setRows((prev) => prev?.filter((r) => r.chapterId !== row.chapterId) ?? prev);
+    setRemoving(null);
+  };
+
+  const total = rows?.reduce((sum, r) => sum + r.bytes, 0) ?? 0;
+
+  return (
+    <section id="descargas" aria-labelledby="descargas-title" className="flex flex-col gap-4">
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <h2 id="descargas-title" className="text-xl font-semibold tracking-tight">
+          Descargas
+        </h2>
+        {rows && rows.length > 0 ? (
+          <p className="text-sm text-muted tabular-nums" data-testid="descargas-uso">
+            {rows.length === 1 ? "1 Capítulo" : `${rows.length} Capítulos`} · {formatBytes(total)}
+          </p>
+        ) : null}
+      </div>
+      {!rows ? null : rows.length === 0 ? (
+        <Card className="max-w-xl">
+          <Card.Header>
+            <h3 className="text-sm leading-6 font-medium text-foreground">
+              No has descargado ningún Capítulo
+            </h3>
+            <Card.Description>
+              Descarga un Capítulo desde su menú o desde el lector para leerlo sin conexión.
+            </Card.Description>
+          </Card.Header>
+        </Card>
+      ) : (
+        <ul className="divide-y divide-separator overflow-hidden rounded-2xl bg-surface shadow-surface">
+          {rows.map((row) => (
+            <li
+              key={row.chapterId}
+              data-testid={`descarga-${row.externalId}`}
+              className="flex min-h-16 flex-wrap items-center gap-x-4 gap-y-2 px-5 py-3"
+            >
+              <div className="min-w-0 flex-1">
+                <NextLink
+                  href={`/series/${row.slug}/capitulo/${row.externalId}`}
+                  className="font-medium text-foreground underline-offset-4 hover:underline"
+                >
+                  {row.seriesTitle} · Capítulo {chapterNumber.format(row.number)}
+                </NextLink>
+                <p className="text-sm text-muted tabular-nums">
+                  {row.state === "descargando"
+                    ? `Descargando ${row.done}/${row.pages.length}`
+                    : STATE_LABEL[row.state]}
+                  {" · "}
+                  {formatBytes(row.bytes)}
+                  {" · "}
+                  {row.origin === "auto" ? "Automática" : "Manual"}
+                </p>
+              </div>
+              <Button
+                size="sm"
+                variant="ghost"
+                isPending={removing === row.chapterId}
+                onPress={() => void remove(row)}
+                aria-label={`Borrar la Descarga de ${row.seriesTitle}, Capítulo ${chapterNumber.format(row.number)}`}
+              >
+                Borrar
+              </Button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}

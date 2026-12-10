@@ -4,10 +4,23 @@ import { AlertDialog, Button, Dropdown, Label } from "@heroui/react";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 
+import {
+  type DownloadRecord,
+  deleteDownload,
+  downloadChapter,
+  getDownload,
+  newDownload,
+} from "@/lib/downloads";
+
 /**
  * Menú «⋯» de una casilla de Capítulo en la página de la Serie (#41): marcar o
- * desmarcar como Leído y marcar los anteriores, con confirmación. Tras cada
- * cambio la página se vuelve a pintar desde el servidor.
+ * desmarcar como Leído, marcar los anteriores (con confirmación) y Descargar
+ * (#34). Tras cada cambio de Leído la página se vuelve a pintar del servidor.
+ *
+ * La Descarga es un ítem de acción normal, no un botón dentro del ítem: un
+ * <button> anidado en un menuitem roba el teclado y el clic al menú de React
+ * Aria. El estado vive aquí porque el menú cierra al activar el ítem y el
+ * progreso tiene que sobrevivir a ese cierre.
  */
 export function ChapterMenu({
   slug,
@@ -28,6 +41,50 @@ export function ChapterMenu({
   const [confirming, setConfirming] = useState(false);
   const [pending, startTransition] = useTransition();
   const url = `/api/series/${slug}/chapters/${externalId}/read`;
+  const [download, setDownload] = useState<DownloadRecord | null>(null);
+  const [downloading, setDownloading] = useState(false);
+
+  // El manifiesto se pide al ABRIR el menú, no al montar la casilla: una Serie
+  // con 200 Capítulos dispararía 200 sincronizaciones contra la Fuente solo por
+  // pintarse. Trae el id interno del Capítulo y sus Páginas, que es lo que la
+  // Descarga guarda.
+  const openMenu = async (open: boolean) => {
+    if (!open || download) return;
+    const res = await fetch(
+      `/api/series/${slug}/chapters/${encodeURIComponent(externalId)}/pages`,
+    ).catch(() => null);
+    if (!res?.ok) return;
+    const manifest = await res.json();
+    const saved = await getDownload(manifest.chapter.id);
+    setDownload(saved ?? newDownload(slug, externalId, manifest));
+  };
+
+  const startDownload = async () => {
+    if (!download || downloading) return;
+    setDownloading(true);
+    try {
+      setDownload(await downloadChapter(download, setDownload));
+    } catch {
+      setDownload({ ...download, state: "error" });
+    }
+    setDownloading(false);
+  };
+
+  const removeDownload = async () => {
+    if (!download) return;
+    await deleteDownload(download.chapterId);
+    setDownload({ ...download, state: "pendiente", done: 0, bytes: 0 });
+  };
+
+  const downloadLabel = !download
+    ? ""
+    : download.state === "listo"
+      ? "Borrar la Descarga"
+      : download.state === "descargando"
+        ? `Descargando ${download.done}/${download.pages.length}`
+        : download.state === "error"
+          ? "Error · Reintentar Descarga"
+          : "Descargar";
 
   // ponytail: sin aviso de error; un fallo (p. ej. sesión caducada) deja la casilla como estaba tras refrescar.
   const send = (method: "PUT" | "DELETE", query = "") =>
@@ -41,7 +98,7 @@ export function ChapterMenu({
 
   return (
     <>
-      <Dropdown>
+      <Dropdown onOpenChange={(open) => void openMenu(open)}>
         <Button
           isIconOnly
           size="sm"
@@ -59,11 +116,23 @@ export function ChapterMenu({
         </Button>
         <Dropdown.Popover placement="bottom end">
           <Dropdown.Menu
-            onAction={(key) => (key === "previous" ? setConfirming(true) : send(read ? "DELETE" : "PUT"))}
+            onAction={(key) => {
+              if (key === "previous") setConfirming(true);
+              else if (key === "toggle") send(read ? "DELETE" : "PUT");
+              else if (key === "download")
+                void (download?.state === "listo" ? removeDownload() : startDownload());
+            }}
+            disabledKeys={downloading ? ["download"] : []}
           >
             <Dropdown.Item id="toggle" textValue={read ? "Desmarcar como leído" : "Marcar como leído"}>
               <Label>{read ? "Desmarcar como leído" : "Marcar como leído"}</Label>
             </Dropdown.Item>
+            {/* La Descarga vive en el menú: la casilla de 76 px no admite otro botón. */}
+            {download ? (
+              <Dropdown.Item id="download" textValue={`${downloadLabel} el ${label}`}>
+                <Label>{downloadLabel}</Label>
+              </Dropdown.Item>
+            ) : null}
             {unreadBefore > 0 ? (
               <Dropdown.Item id="previous" textValue="Marcar anteriores como leídos">
                 <Label>Marcar anteriores como leídos</Label>
