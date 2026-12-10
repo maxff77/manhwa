@@ -3,7 +3,7 @@ title: "El push del service worker se prueba con el canal chromium y el payload 
 author: Richard
 date: 2026-12-08
 branch: design/theme-uber
-cost: { minutes: 257, tokens: 151062532 }
+cost: { minutes: 297, tokens: 190656188 }
 id: l-f3b4f0c6
 scope: repo
 status: active
@@ -51,6 +51,10 @@ touches:
 - El camino real de suscripción del cliente NO se puede probar de punta a punta en el arnés headless: `pushManager.subscribe()` rechaza con «Registration failed - permission denied» aunque `Notification.permission` sea «granted», `navigator.permissions.query` diga «granted» y `showNotification` funcione. La causa es la ausencia de servicio push real (FCM/APNs) en ese navegador, no un fallo de permiso ni del código.
 - Por eso el test del reintento de Ajustes afirma que el control existe, recorre el camino real y produce un aviso visible; no afirma una suscripción creada. Es el límite honesto del arnés, no una comprobación relajada.
 - El comentario de ese test describía la causa vieja (los service workers bloqueados dejaban `ready` sin resolver). Ya no aplica: el cliente registra el SW él mismo y el arnés sirve la clave pública, así que el camino llega hasta `subscribe()`. Un comentario que explica un mecanismo que ya no existe manda a la siguiente sesión a investigar lo incorrecto.
+- Un replay de Reticle escribe sobre los archivos de flujo e intent que YA están commiteados: marcas de `learned` (`cleanRuns`, `read-server-fault`) y timestamps de `provenBy`. Eso es resultado de una corrida, no trabajo del cambio. Se revierte con `git checkout HEAD --` antes de cerrar.
+- Medido en el replay del viaje de Seguimiento: el daemon bajó `cleanRuns` de 1 a 0, añadió `read-server-fault` por un `GET /api/push/vapid → 503`, y reescribió `provenBy.at`/`verdictId`/`updatedAt` del intent. Ninguno de esos datos describe la app; describen esa sesión.
+- El 503 era real pero del entorno: el `.env` de desarrollo no tenía claves VAPID. Se generó un par local y se añadió al `.env` (ignorado por git); el endpoint pasó a 200 sin reiniciar el dev server. La contradicción desapareció al re-conducir.
+- Lo que sí se conserva de un drive es el veredicto, no el archivo: el viaje volvió a dar `verified: yes` (2 de 2 pasos) en un contexto scriptable.
 
 ## Tried and ruled out
 - Conceder el permiso con `permissions: ["notifications"]` en el contexto, con `baseURL`, antes o después de abrir el documento, tras `reload()`, con contexto nuevo, con el flag `--unsafely-treat-insecure-origin-as-secure`: todo medido «denied». El canal `chromium` fue lo único que dio «granted».
@@ -74,6 +78,9 @@ touches:
 - Diagnosticar el rechazo como permiso denegado: medido con sondas, permiso «granted», worker «activated» y `showNotification` mostrando una notificación real en el mismo contexto donde `subscribe()` rechazaba.
 - Esperar solo a `navigator.serviceWorker.ready`: no resuelve sin registro previo y el aviso nunca aparecía.
 - Registrar y suscribir de inmediato: rechaza con «no active Service Worker» mientras el worker instala.
+- Commitear el flujo tal como lo dejó el replay: metería en el repo el estado de una corrida local (un 503 de un `.env` incompleto) como si fuera una propiedad del flujo.
+- Conducir sobre la pestaña del usuario en segundo plano: `throttled: true` y el veredicto sale `unknown` («this tab is throttled and has not rendered»). No prueba nada; hace falta `npx @reticlehq/server open <url>`.
+- Afirmar el `net` PUT/DELETE 204 en el primer clic tras abrir el contexto: la ventana de observación arranca donde el SDK se engancha, así que una petición previa nunca se captura y el `no` es del arnés, no de la app. Afirmar el estado resultante (switch presente / botón «Seguir») sí da veredicto.
 
 ## Watch out
 - Un `notifications: []` tras `deliverPushMessage` no prueba que falte el handler: comprobar primero el permiso y el formato del payload. El bundle servido sí llevaba `addEventListener("push"` y `showNotification` mientras el test fallaba.
@@ -123,3 +130,9 @@ In the code:
 - tests/account-settings-ui.spec.ts («Ajustes ofrece reintentar las Alertas…»): el comentario ahora describe el rechazo de Chromium sin servicio push.
 - src/lib/push-client.ts: `getRegistration() ?? register("/serwist/sw.js")` + `waitActive(registration)` antes de `pushManager.subscribe()`.
 - Verificado: typecheck limpio; account-settings-ui 12 passed. Commit f547fc0.
+- Antes de revertir, comprobar de quién es el residuo: los intents restantes nombraban `src/components/site-header.tsx` y otro `runId`, o sea de otra sesión concurrente. Revertir solo lo propio.
+- Un `request-never-settled` en un paso que sí sostuvo su expectativa no es un fallo: el `router.refresh()` puede seguir en vuelo cuando la UI ya cambió.
+
+- Revertidos: `.reticle/flows/manhwa-927de0d9/drive-a-signed-in-usuario-follows-a-serie-from-its-pag.json` y `.reticle/intent/drive-a-signed-in-usuario-follows-a-seri/intent.json` con `git checkout HEAD --`.
+- `.env` (ignorado, `.gitignore:22`): `VAPID_PUBLIC_KEY`/`VAPID_PRIVATE_KEY`/`VAPID_SUBJECT` locales; `curl http://localhost:3001/api/push/vapid` pasó de 503 a 200.
+- Verificado tras todo: typecheck limpio, ingesta 56 passed, app 201 passed en `dd3a474`.
