@@ -43,6 +43,8 @@ export function ChapterMenu({
   const url = `/api/series/${slug}/chapters/${externalId}/read`;
   const [download, setDownload] = useState<DownloadRecord | null>(null);
   const [downloading, setDownloading] = useState(false);
+  /** Una Descarga manual nunca se borra sin confirmación (offline-pwa.md). */
+  const [confirmDelete, setConfirmDelete] = useState(false);
 
   // El manifiesto se pide al ABRIR el menú, no al montar la casilla: una Serie
   // con 200 Capítulos dispararía 200 sincronizaciones contra la Fuente solo por
@@ -119,8 +121,10 @@ export function ChapterMenu({
             onAction={(key) => {
               if (key === "previous") setConfirming(true);
               else if (key === "toggle") send(read ? "DELETE" : "PUT");
-              else if (key === "download")
-                void (download?.state === "listo" ? removeDownload() : startDownload());
+              else if (key === "download") {
+                if (download?.state === "listo") setConfirmDelete(true);
+                else void startDownload();
+              }
             }}
             disabledKeys={downloading ? ["download"] : []}
           >
@@ -157,6 +161,33 @@ export function ChapterMenu({
               </Button>
               <Button isPending={pending} onPress={() => send("PUT", "?previous=1")}>
                 Marcar
+              </Button>
+            </AlertDialog.Footer>
+          </AlertDialog.Dialog>
+        </AlertDialog.Container>
+      </AlertDialog.Backdrop>
+
+      <AlertDialog.Backdrop isOpen={confirmDelete} onOpenChange={setConfirmDelete}>
+        <AlertDialog.Container>
+          <AlertDialog.Dialog className="sm:max-w-[400px]">
+            <AlertDialog.Header>
+              <AlertDialog.Heading>¿Borrar esta Descarga?</AlertDialog.Heading>
+            </AlertDialog.Header>
+            <AlertDialog.Body>
+              <p>{label}. Sin ella necesitas conexión para leerlo.</p>
+            </AlertDialog.Body>
+            <AlertDialog.Footer>
+              <Button slot="close" variant="tertiary">
+                Cancelar
+              </Button>
+              <Button
+                variant="danger"
+                onPress={() => {
+                  setConfirmDelete(false);
+                  void removeDownload();
+                }}
+              >
+                Borrar
               </Button>
             </AlertDialog.Footer>
           </AlertDialog.Dialog>

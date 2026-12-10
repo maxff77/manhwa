@@ -179,7 +179,17 @@ test("la sección Descargas de la Biblioteca muestra uso y borra la Descarga", a
     await expect(fila).toContainText("Manual");
     await expect(page.getByTestId("descargas-uso")).toContainText("1 Capítulo · 420 B");
 
+    // Una Descarga manual nunca se borra sin confirmación (offline-pwa.md):
+    // el botón abre el diálogo y Cancelar deja la copia intacta.
     await fila.getByRole("button", { name: /^Borrar la Descarga/ }).click();
+    const dialogo = page.getByRole("alertdialog");
+    await expect(dialogo.getByRole("heading", { name: "¿Borrar esta Descarga?" })).toBeVisible();
+    await dialogo.getByRole("button", { name: "Cancelar" }).click();
+    await expect(fila).toHaveCount(1);
+    expect((await cachedPages(page)).length).toBe(6);
+
+    await fila.getByRole("button", { name: /^Borrar la Descarga/ }).click();
+    await dialogo.getByRole("button", { name: "Borrar", exact: true }).click();
     await expect(fila).toHaveCount(0);
     await expect(page.getByText("No has descargado ningún Capítulo")).toBeVisible();
     expect(await cachedPages(page)).toEqual([]);

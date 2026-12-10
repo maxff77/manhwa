@@ -1,6 +1,6 @@
 "use client";
 
-import { Button, Card } from "@heroui/react";
+import { AlertDialog, Button, Card } from "@heroui/react";
 import NextLink from "next/link";
 import { useEffect, useState } from "react";
 
@@ -27,6 +27,8 @@ const STATE_LABEL: Record<DownloadRecord["state"], string> = {
 export function DownloadsSection() {
   const [rows, setRows] = useState<DownloadRecord[] | null>(null);
   const [removing, setRemoving] = useState<string | null>(null);
+  /** Descarga pendiente de confirmar: una manual nunca se borra sin confirmación (offline-pwa.md). */
+  const [confirming, setConfirming] = useState<DownloadRecord | null>(null);
 
   useEffect(() => {
     let alive = true;
@@ -99,7 +101,7 @@ export function DownloadsSection() {
                 size="sm"
                 variant="ghost"
                 isPending={removing === row.chapterId}
-                onPress={() => void remove(row)}
+                onPress={() => setConfirming(row)}
                 aria-label={`Borrar la Descarga de ${row.seriesTitle}, Capítulo ${chapterNumber.format(row.number)}`}
               >
                 Borrar
@@ -108,6 +110,39 @@ export function DownloadsSection() {
           ))}
         </ul>
       )}
+
+      <AlertDialog.Backdrop isOpen={confirming !== null} onOpenChange={(open) => !open && setConfirming(null)}>
+        <AlertDialog.Container>
+          <AlertDialog.Dialog className="sm:max-w-[400px]">
+            <AlertDialog.Header>
+              <AlertDialog.Heading>¿Borrar esta Descarga?</AlertDialog.Heading>
+            </AlertDialog.Header>
+            <AlertDialog.Body>
+              <p>
+                {confirming
+                  ? `${confirming.seriesTitle}, Capítulo ${chapterNumber.format(confirming.number)}. Sin ella necesitas conexión para leerlo.`
+                  : ""}
+              </p>
+            </AlertDialog.Body>
+            <AlertDialog.Footer>
+              <Button slot="close" variant="tertiary">
+                Cancelar
+              </Button>
+              <Button
+                variant="danger"
+                isPending={removing === confirming?.chapterId}
+                onPress={() => {
+                  const row = confirming;
+                  setConfirming(null);
+                  if (row) void remove(row);
+                }}
+              >
+                Borrar
+              </Button>
+            </AlertDialog.Footer>
+          </AlertDialog.Dialog>
+        </AlertDialog.Container>
+      </AlertDialog.Backdrop>
     </section>
   );
 }

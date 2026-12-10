@@ -1,6 +1,6 @@
 "use client";
 
-import { Button, Drawer, Spinner } from "@heroui/react";
+import { AlertDialog, Button, Drawer, Spinner } from "@heroui/react";
 import { buttonVariants } from "@heroui/styles";
 import NextLink from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -190,6 +190,8 @@ export function Reader() {
   /** Descarga de este Capítulo (#34): null hasta que el manifiesto llega. */
   const [download, setDownload] = useState<DownloadRecord | null>(null);
   const [downloading, setDownloading] = useState(false);
+  /** Una Descarga manual nunca se borra sin confirmación (offline-pwa.md). */
+  const [confirmDelete, setConfirmDelete] = useState(false);
   /** URL de origen por Página: al borrar la Descarga se vuelve al hotlink. */
   const sourceUrls = useRef<Record<string, string>>({});
 
@@ -563,7 +565,9 @@ export function Reader() {
               variant="ghost"
               size="lg"
               isPending={downloading}
-              onPress={() => void (download?.state === "listo" ? removeDownload() : startDownload())}
+              onPress={() =>
+                void (download?.state === "listo" ? setConfirmDelete(true) : startDownload())
+              }
               data-testid="lector-descarga"
               aria-label={`${downloadLabel}: Capítulo ${number}`}
               className="max-sm:w-12 max-sm:px-0"
@@ -797,6 +801,35 @@ export function Reader() {
           </Drawer.Dialog>
         </Drawer.Content>
       </Drawer.Backdrop>
+
+      <AlertDialog.Backdrop isOpen={confirmDelete} onOpenChange={setConfirmDelete}>
+        <AlertDialog.Container>
+          <AlertDialog.Dialog className="sm:max-w-[400px]">
+            <AlertDialog.Header>
+              <AlertDialog.Heading>¿Borrar esta Descarga?</AlertDialog.Heading>
+            </AlertDialog.Header>
+            <AlertDialog.Body>
+              <p>
+                {manifest.series.title}, Capítulo {number}. Sin ella necesitas conexión para leerlo.
+              </p>
+            </AlertDialog.Body>
+            <AlertDialog.Footer>
+              <Button slot="close" variant="tertiary">
+                Cancelar
+              </Button>
+              <Button
+                variant="danger"
+                onPress={() => {
+                  setConfirmDelete(false);
+                  void removeDownload();
+                }}
+              >
+                Borrar
+              </Button>
+            </AlertDialog.Footer>
+          </AlertDialog.Dialog>
+        </AlertDialog.Container>
+      </AlertDialog.Backdrop>
     </div>
   );
 }

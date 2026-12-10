@@ -1,0 +1,18 @@
+{
+  "intents": {
+    "flow:drive-con-sesi-n-el-usuario-descarga-un-cap-tulo-desde": {
+      "declaredAt": 1796919892180,
+      "id": "flow:drive-con-sesi-n-el-usuario-descarga-un-cap-tulo-desde",
+      "state": "declared",
+      "statement": "Con sesión, el Usuario descarga un Capítulo desde el lector y el botón pasa a ofrecer el borrado (#34)",
+      "status": "proposed",
+      "subject": "drive-con-sesi-n-el-usuario-descarga-un",
+      "surface": {
+        "flow": "drive-con-sesi-n-el-usuario-descarga-un-cap-tulo-desde"
+      },
+      "updatedAt": 1796919892183
+    }
+  },
+  "subject": "drive-con-sesi-n-el-usuario-descarga-un",
+  "version": 1
+}

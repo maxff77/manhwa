@@ -1,0 +1,18 @@
+{
+  "intents": {
+    "flow:drive-borrar-una-descarga-desde-la-biblioteca-elimina": {
+      "declaredAt": 1796919549116,
+      "id": "flow:drive-borrar-una-descarga-desde-la-biblioteca-elimina",
+      "state": "declared",
+      "statement": "Borrar una Descarga desde la Biblioteca elimina su fila y deja la sección vacía (#34)",
+      "status": "proposed",
+      "subject": "drive-borrar-una-descarga-desde-la-bibli",
+      "surface": {
+        "flow": "drive-borrar-una-descarga-desde-la-biblioteca-elimina"
+      },
+      "updatedAt": 1796919549120
+    }
+  },
+  "subject": "drive-borrar-una-descarga-desde-la-bibli",
+  "version": 1
+}
