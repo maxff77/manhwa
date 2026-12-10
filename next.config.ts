@@ -8,6 +8,7 @@ import type { NextConfig } from "next";
 const imageOrigins = [
   "'self'",
   "https://media.imagesolymp.xyz",
+  "https://img.imolbl1.site",
   ...(process.env.TEST_IMAGE_ORIGIN ? [process.env.TEST_IMAGE_ORIGIN] : []),
 ].join(" ");
 
