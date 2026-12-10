@@ -1,0 +1,73 @@
+{
+  "version": 2,
+  "name": "drive-a-signed-in-usuario-deletes-a-download-from-the",
+  "projectId": "manhwa-927de0d9",
+  "createdAt": 1796922079323,
+  "steps": [
+    {
+      "tool": "reticle_act",
+      "anchor": {
+        "kind": "role",
+        "role": "button",
+        "name": "Borrar la Descarga de Los gemelos Baek, Capítulo 1",
+        "within": [
+          "listitem",
+          "list"
+        ]
+      },
+      "args": {},
+      "action": "click",
+      "source": {
+        "file": "src/components/downloads-section.tsx",
+        "line": 78
+      },
+      "expect": {
+        "kind": "text",
+        "contains": "¿Borrar esta Descarga?"
+      },
+      "timeoutMs": 20000,
+      "page": "/biblioteca#descargas"
+    },
+    {
+      "tool": "reticle_act",
+      "anchor": {
+        "kind": "role",
+        "role": "button",
+        "name": "Borrar",
+        "within": [
+          "alertdialog"
+        ]
+      },
+      "args": {},
+      "action": "click",
+      "source": {
+        "file": "src/app/layout.tsx",
+        "line": 38
+      },
+      "expect": {
+        "kind": "text",
+        "contains": "No has descargado ningún Capítulo"
+      },
+      "timeoutMs": 20000,
+      "page": "/biblioteca#descargas"
+    }
+  ],
+  "startPath": "/biblioteca#descargas",
+  "intent": "A signed-in Usuario deletes a Download from the Biblioteca. The row button opens a confirmation dialog that names the Chapter; confirming removes the row and leaves the section empty. A manual Download is never deleted without confirmation (offline-pwa.md).",
+  "requires": [
+    {
+      "kind": "route",
+      "pathname": "/biblioteca#descargas"
+    }
+  ],
+  "ensures": [
+    {
+      "kind": "route",
+      "pathname": "/biblioteca#descargas"
+    }
+  ],
+  "author": {
+    "agent": "claude-code"
+  },
+  "intentId": "flow:drive-a-signed-in-usuario-deletes-a-download-from-the"
+}

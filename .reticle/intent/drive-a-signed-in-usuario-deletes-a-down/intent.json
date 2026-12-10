@@ -1,0 +1,18 @@
+{
+  "intents": {
+    "flow:drive-a-signed-in-usuario-deletes-a-download-from-the": {
+      "declaredAt": 1796922079862,
+      "id": "flow:drive-a-signed-in-usuario-deletes-a-download-from-the",
+      "state": "declared",
+      "statement": "A signed-in Usuario deletes a Download from the Biblioteca. The row button opens a confirmation dialog that names the Chapter; confirming removes the row and leaves the section empty. A manual Download is never deleted without confirmation (offline-pwa.md).",
+      "status": "proposed",
+      "subject": "drive-a-signed-in-usuario-deletes-a-down",
+      "surface": {
+        "flow": "drive-a-signed-in-usuario-deletes-a-download-from-the"
+      },
+      "updatedAt": 1796922079865
+    }
+  },
+  "subject": "drive-a-signed-in-usuario-deletes-a-down",
+  "version": 1
+}
