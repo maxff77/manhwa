@@ -32,3 +32,15 @@ test("sobre http la cookie no lleva Secure ni el prefijo __Secure-", () => {
   expect(sessionToken.attributes.httpOnly).toBe(true);
   expect(sessionToken.attributes.sameSite).toBe("lax");
 });
+
+test("trustedOrigins acepta login desde cualquier puerto localhost", async () => {
+  // El build de producción se prueba en un puerto distinto al dev server.
+  // Sin trustedOrigins, Better Auth responde 403 INVALID_ORIGIN y el proxy
+  // de Descargas devuelve 401: la lectura offline nunca arranca.
+  const { auth } = await import("../src/lib/auth");
+  const origins = (auth as unknown as { options: { trustedOrigins?: string[] | ((req?: Request) => Promise<string[]>) } }).options.trustedOrigins;
+  expect(origins).toBeDefined();
+  const list = typeof origins === "function" ? await origins() : origins ?? [];
+  expect(list.some((o: string) => o.includes("localhost"))).toBe(true);
+  expect(list.some((o: string) => o.includes("127.0.0.1"))).toBe(true);
+});

@@ -76,6 +76,11 @@ export const auth = betterAuth({
     }),
   },
   baseURL: process.env.BETTER_AUTH_URL,
+  // El build de producción se prueba en otro puerto que el dev server (el SW
+  // solo se registra en producción). Sin esto Better Auth rechaza el login con
+  // 403 INVALID_ORIGIN y, sin sesión, el proxy de Descargas responde 401.
+  // ponytail: solo localhost; un origen público extra va en BETTER_AUTH_URL.
+  trustedOrigins: ["http://localhost:*", "http://127.0.0.1:*"],
   secret: process.env.BETTER_AUTH_SECRET,
   emailAndPassword: {
     enabled: true,
