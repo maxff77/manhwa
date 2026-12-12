@@ -2,7 +2,7 @@ import { defineConfig, devices } from "@playwright/test";
 
 const DATABASE_URL =
   process.env.TEST_DATABASE_URL ??
-  "postgresql://manhwa:manhwa@localhost:5433/manhwa_test?schema=public";
+  "postgresql://manhwa:manhwa@localhost:5434/manhwa_test?schema=public";
 
 process.env.DATABASE_URL = DATABASE_URL;
 

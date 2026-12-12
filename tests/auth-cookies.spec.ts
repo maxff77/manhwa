@@ -43,4 +43,7 @@ test("trustedOrigins acepta login desde cualquier puerto localhost", async () =>
   const list = typeof origins === "function" ? await origins() : origins ?? [];
   expect(list.some((o: string) => o.includes("localhost"))).toBe(true);
   expect(list.some((o: string) => o.includes("127.0.0.1"))).toBe(true);
+  // Celular en la LAN: la IP cambia por DHCP, por eso se acepta el rango privado.
+  expect(list).toContain("http://192.168.*.*:*");
+  expect(list).toContain("http://10.*.*.*:*");
 });

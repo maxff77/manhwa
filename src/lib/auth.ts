@@ -79,8 +79,16 @@ export const auth = betterAuth({
   // El build de producción se prueba en otro puerto que el dev server (el SW
   // solo se registra en producción). Sin esto Better Auth rechaza el login con
   // 403 INVALID_ORIGIN y, sin sesión, el proxy de Descargas responde 401.
-  // ponytail: solo localhost; un origen público extra va en BETTER_AUTH_URL.
-  trustedOrigins: ["http://localhost:*", "http://127.0.0.1:*"],
+  // ponytail: localhost + rangos privados de la LAN (192.168.x.x, 10.x.x.x) para
+  // entrar desde el celular aunque el DHCP cambie la IP. Better Auth solo deja
+  // que estos comodines numericos casen IPv4 reales (no 192.168.evil.com).
+  // Un origen publico extra va en BETTER_AUTH_URL.
+  trustedOrigins: [
+    "http://localhost:*",
+    "http://127.0.0.1:*",
+    "http://192.168.*.*:*",
+    "http://10.*.*.*:*",
+  ],
   secret: process.env.BETTER_AUTH_SECRET,
   emailAndPassword: {
     enabled: true,
