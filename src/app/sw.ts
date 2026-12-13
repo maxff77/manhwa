@@ -2,6 +2,7 @@
 import { defaultCache } from "@serwist/turbopack/worker";
 import type { PrecacheEntry, SerwistGlobalConfig } from "serwist";
 import { CacheFirst, NetworkOnly, Serwist, StaleWhileRevalidate } from "serwist";
+import type { AlertPayload as JobAlertPayload } from "@/ingest/alerts";
 
 declare global {
   interface WorkerGlobalScope extends SerwistGlobalConfig {
@@ -81,16 +82,28 @@ const serwist = new Serwist({
   },
 });
 
+// Un miss de caché con la red caída hace que CacheFirst lance
+// SerwistError("no-response"); sin catch handler esa promesa rechazada llega a
+// respondWith y el <img> recibe net::ERR_FAILED sin traza. Un 504 deja al lector
+// su placeholder normal («No se pudo cargar la Página» + Reintentar).
+// RuntimeCaching no admite catchHandler por regla (medido: tsc TS2353); el
+// handler global de Serwist es la única vía, así que se acota por pathname.
+serwist.setCatchHandler(async ({ url }) => {
+  if (url.pathname.startsWith("/api/offline/pages/")) {
+    return new Response(null, { status: 504, statusText: "Página no descargada y sin conexión" });
+  }
+  return Response.error();
+});
+
 serwist.addEventListeners();
 
-/** Payload de la Alerta que envía el poller (#33, alerts.md §Notificación). */
-interface AlertPayload {
-  title: string;
-  body: string;
-  url: string;
-  tag: string;
-  icon?: string;
-}
+/**
+ * Payload de la Alerta que envía el poller (#33, alerts.md §Envío del aviso).
+ * El tipo vive en el job: dos declaraciones se desincronizaban al añadir un
+ * campo. `import type` se borra al compilar, así que el SW no arrastra código
+ * de servidor.
+ */
+type AlertPayload = JobAlertPayload & { icon?: string };
 
 self.addEventListener("push", (event) => {
   let payload: AlertPayload;
@@ -125,7 +138,7 @@ self.addEventListener("notificationclick", (event) => {
       for (const client of clientList) {
         if (new URL(client.url).origin !== self.location.origin || !("navigate" in client)) continue;
         // Navegar primero: `focus()` rechaza con «Not allowed to focus a
-        // window» cuando el gesto no viene de una notificación real del SO
+        // window» cuando el gesto no viene de una Alerta real del SO
         // (medido con CDP), y ese rechazo abortaba la navegación entera.
         await client.navigate(target);
         // ponytail: best-effort; si el navegador no deja enfocar, la pestaña

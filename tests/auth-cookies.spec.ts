@@ -47,3 +47,23 @@ test("trustedOrigins acepta login desde cualquier puerto localhost", async () =>
   expect(list).toContain("http://192.168.*.*:*");
   expect(list).toContain("http://10.*.*.*:*");
 });
+
+test("el login acepta un origen de la LAN y rechaza uno ajeno", async () => {
+  const { auth } = await import("../src/lib/auth");
+  const signIn = async (origin: string) =>
+    (
+      await auth.handler(
+        new Request("http://127.0.0.1:3100/api/auth/sign-in/email", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", Origin: origin },
+          body: JSON.stringify({ email: "nadie@example.com", password: "contrasena-larga-123" }),
+        }),
+      )
+    ).status;
+  // Origen aceptado: llega a la logica de login (credenciales invalidas), no al 403.
+  expect(await signIn("http://192.168.0.122:3002")).not.toBe(403);
+  expect(await signIn("http://10.0.0.5:3000")).not.toBe(403);
+  // Ajenos: INVALID_ORIGIN, incluido un dominio que imita el rango.
+  expect(await signIn("http://evil.example")).toBe(403);
+  expect(await signIn("http://192.168.evil.com:3002")).toBe(403);
+});

@@ -16,6 +16,7 @@ const STATE_LABEL: Record<DownloadRecord["state"], string> = {
   pendiente: "Pendiente",
   descargando: "Descargando",
   listo: "Listo",
+  desactualizado: "Desactualizado",
   error: "Error",
 };
 

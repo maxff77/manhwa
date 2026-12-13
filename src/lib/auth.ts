@@ -83,11 +83,14 @@ export const auth = betterAuth({
   // entrar desde el celular aunque el DHCP cambie la IP. Better Auth solo deja
   // que estos comodines numericos casen IPv4 reales (no 192.168.evil.com).
   // Un origen publico extra va en BETTER_AUTH_URL.
+  // ponytail: los rangos LAN solo valen con una URL publica http (dev o build
+  // local). Con BETTER_AUTH_URL en https (produccion real) se cierran.
   trustedOrigins: [
     "http://localhost:*",
     "http://127.0.0.1:*",
-    "http://192.168.*.*:*",
-    "http://10.*.*.*:*",
+    ...(process.env.BETTER_AUTH_URL?.startsWith("https://")
+      ? []
+      : ["http://192.168.*.*:*", "http://10.*.*.*:*"]),
   ],
   secret: process.env.BETTER_AUTH_SECRET,
   emailAndPassword: {

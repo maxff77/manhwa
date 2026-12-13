@@ -8,8 +8,8 @@
  * servidor ni estado sincronizado entre dispositivos.
  *
  * ponytail: la cola corre con la app abierta (Background Sync no existe en iOS
- * ni Firefox); un Capítulo a la vez, 4 Páginas en paralelo. Precarga automática,
- * evicción por cuota y estado `desactualizado` quedan fuera de #34.
+ * ni Firefox); un Capítulo a la vez, 4 Páginas en paralelo. Precarga automática
+ * y evicción por cuota quedan fuera de #34.
  */
 
 export interface DownloadPage {
@@ -17,7 +17,7 @@ export interface DownloadPage {
   position: number;
 }
 
-export type DownloadState = "pendiente" | "descargando" | "listo" | "error";
+export type DownloadState = "pendiente" | "descargando" | "listo" | "desactualizado" | "error";
 
 export interface DownloadRecord {
   chapterId: string;
@@ -112,6 +112,25 @@ export function newDownload(
   };
 }
 
+/**
+ * Revalidación al abrir con red (offline-pwa.md §Revalidación): si el
+ * manifiesto fresco trae Páginas que la copia local no tiene, el Capítulo pasa
+ * a `desactualizado` y se ofrece volver a descargarlo. Hasta entonces se sirve
+ * la copia local, nunca una clave del proxy que no está en Cache Storage.
+ */
+export async function reconcileDownload(
+  record: DownloadRecord,
+  pages: DownloadPage[],
+): Promise<DownloadRecord> {
+  if (record.state !== "listo") return record;
+  const have = new Set(record.pages.map((p) => p.id));
+  const same = pages.length === record.pages.length && pages.every((p) => have.has(p.id));
+  if (same) return record;
+  const stale: DownloadRecord = { ...record, state: "desactualizado" };
+  await putDownload(stale);
+  return stale;
+}
+
 /** Cambios de estado durante la descarga; el llamador los pinta. */
 export type Progress = (record: DownloadRecord) => void;
 
@@ -148,12 +167,34 @@ async function downloadNow(
   onProgress: Progress,
 ): Promise<DownloadRecord> {
   const cache = await caches.open(PAGES_CACHE);
-  let current: DownloadRecord = { ...record, state: "descargando" };
+  // Volver a descargar un Capítulo `desactualizado`: las Páginas que ya no
+  // están en el manifiesto fresco se borran de Cache Storage, o quedarían
+  // huérfanas para siempre (deleteDownload solo recorre record.pages).
+  const previous = await getDownload(record.chapterId);
+  if (previous) {
+    const keep = new Set(record.pages.map((p) => p.id));
+    await Promise.all(
+      previous.pages.filter((p) => !keep.has(p.id)).map((p) => cache.delete(pageKey(p.id))),
+    );
+  }
+  let current: DownloadRecord = { ...record, state: "descargando", bytes: 0 };
   await putDownload(current);
   onProgress(current);
   const pending = [] as DownloadPage[];
   for (const page of record.pages) {
-    if (await cache.match(pageKey(page.id))) continue;
+    const hit = await cache.match(pageKey(page.id));
+    if (hit) {
+      // Las Páginas ya guardadas suman su tamaño real: sin esto, volver a
+      // descargar dejaba el uso total por debajo de lo que ocupa el Capítulo.
+      // Content-Length primero: leer el cuerpo entero solo para medirlo gasta
+      // tanta RAM como la descarga misma.
+      const len = Number(hit.headers.get("Content-Length"));
+      current = {
+        ...current,
+        bytes: current.bytes + (Number.isFinite(len) && len > 0 ? len : (await hit.blob()).size),
+      };
+      continue;
+    }
     pending.push(page);
   }
   current = { ...current, done: record.pages.length - pending.length };
@@ -169,7 +210,14 @@ async function downloadNow(
         const blob = await res.blob();
         await cache.put(
           pageKey(page.id),
-          new Response(blob, { headers: { "Content-Type": blob.type || "image/*" } }),
+          new Response(blob, {
+            headers: {
+              "Content-Type": blob.type || "image/*",
+              // Se persiste el tamaño medido: al volver a descargar, las Páginas
+              // ya guardadas se cuentan sin releer su cuerpo entero en RAM.
+              "Content-Length": String(blob.size),
+            },
+          }),
         );
         current = { ...current, done: current.done + 1, bytes: current.bytes + blob.size };
         await putDownload(current);
