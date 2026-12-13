@@ -3,7 +3,7 @@
 import { AlertDialog, Button, Drawer, Spinner } from "@heroui/react";
 import { buttonVariants } from "@heroui/styles";
 import NextLink from "next/link";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { type ImgHTMLAttributes, useCallback, useEffect, useRef, useState } from "react";
 import { ThemeToggle } from "@/components/theme-toggle";
 import {
   type DownloadRecord,
@@ -12,7 +12,9 @@ import {
   getDownload,
   listDownloads,
   newDownload,
+  PAGES_CACHE,
   pageKey,
+  reconcileDownload,
 } from "@/lib/downloads";
 import { chapterNumber } from "@/lib/format";
 
@@ -40,6 +42,43 @@ const GRID = "M4 4h6v6H4zm10 0h6v6h-6zM4 14h6v6H4zm10 0h6v6h-6z";
 const HOME =
   "M3 10a2 2 0 0 1 .7-1.53l7-6a2 2 0 0 1 2.6 0l7 6A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2zM9 21v-8a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v8";
 const DOWNLOAD = "M12 3v12m0 0 4-4m-4 4-4-4M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2";
+
+/**
+ * Página del lector. Una Página descargada se pide a `/api/offline/pages/<id>`,
+ * que solo el service worker puede servir desde Cache Storage. Donde no hay SW
+ * (`next dev`, o la primera carga antes de que tome el control) esa ruta es el
+ * proxy y falla sin red o con la Fuente caída: se lee la copia de Cache Storage
+ * directo y se pinta como blob. Sin `src` hasta decidirlo, para no disparar la
+ * petición al proxy que luego se descartaría.
+ */
+function PageImg({ src, ...rest }: ImgHTMLAttributes<HTMLImageElement> & { src: string }) {
+  const [resolved, setResolved] = useState<{ from: string; url: string } | null>(null);
+  const isLocal = src.startsWith("/api/offline/pages/");
+  useEffect(() => {
+    if (!isLocal || navigator.serviceWorker?.controller) {
+      setResolved({ from: src, url: src });
+      return;
+    }
+    let alive = true;
+    let objectUrl: string | undefined;
+    caches
+      .open(PAGES_CACHE)
+      .then((cache) => cache.match(src))
+      .then((res) => res?.blob())
+      .then((blob) => {
+        if (!alive) return;
+        objectUrl = blob ? URL.createObjectURL(blob) : undefined;
+        setResolved({ from: src, url: objectUrl ?? src });
+      })
+      .catch(() => alive && setResolved({ from: src, url: src }));
+    return () => {
+      alive = false;
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
+    };
+  }, [src, isLocal]);
+  // eslint-disable-next-line @next/next/no-img-element
+  return <img {...rest} src={resolved?.from === src ? resolved.url : undefined} />;
+}
 
 function Icon({ d }: { d: string }) {
   return (
@@ -194,6 +233,10 @@ export function Reader() {
   const [confirmDelete, setConfirmDelete] = useState(false);
   /** URL de origen por Página: al borrar la Descarga se vuelve al hotlink. */
   const sourceUrls = useRef<Record<string, string>>({});
+  /** Manifiesto fresco de la API: volver a descargar un Capítulo
+   * `desactualizado` parte de él. El que se pinta es la copia local, así que
+   * usarlo dejaría fuera las Páginas nuevas para siempre. */
+  const freshManifest = useRef<Manifest | null>(null);
 
   useEffect(() => {
     let alive = true;
@@ -210,6 +253,11 @@ export function Reader() {
     setChrome(true);
     setListOpen(false);
     setDownload(null);
+    // El shell se reutiliza entre Capítulos: el manifiesto fresco y las URL de
+    // origen del anterior no valen aquí. Sin limpiarlos, «volver a descargar» o
+    // borrar la copia usarían Páginas de otro Capítulo.
+    freshManifest.current = null;
+    sourceUrls.current = {};
     window.scrollTo(0, 0);
     // El pathname se lee en un efecto: en el primer render los params aún
     // están vacíos y pedir /api/series//chapters//pages sería un 404 inútil.
@@ -217,39 +265,63 @@ export function Reader() {
     // Un Capítulo descargado se lee cache-first incluso online (#34): el
     // manifiesto guardado en IndexedDB manda y sus Páginas salen de Cache
     // Storage por pageId. Sin copia local, el manifiesto viene de la API.
-    const loadManifest = async (): Promise<{ data: Manifest; local: DownloadRecord | null }> => {
+    /** Manifiesto reconstruido desde la copia local: vale sin red y cuando la
+     * Fuente cambió las Páginas (offline-pwa.md: «hasta entonces se sirve la
+     * copia local»). Solo lista Páginas que están en Cache Storage. */
+    const fromLocal = (record: DownloadRecord, base?: Manifest): Manifest => ({
+      series: base?.series ?? { id: "", slug, title: record.seriesTitle },
+      chapter: base?.chapter ?? {
+        id: record.chapterId,
+        number: record.number,
+        title: null,
+        publishedAt: null,
+      },
+      pages: record.pages.map((p) => ({ ...p, url: pageKey(p.id) })),
+      prevChapter: base?.prevChapter ?? null,
+      nextChapter: base?.nextChapter ?? null,
+      chapters: base?.chapters ?? [{ externalId, number: record.number }],
+    });
+    const loadManifest = async (): Promise<{
+      data: Manifest;
+      local: DownloadRecord | null;
+      shown: Manifest;
+    }> => {
       const res = await fetch(
         `/api/series/${slug}/chapters/${encodeURIComponent(externalId)}/pages`,
       ).catch(() => null);
       if (res?.ok) {
         const data = (await res.json()) as Manifest;
-        const local = (await getDownload(data.chapter.id)) ?? null;
-        return { data, local: local?.state === "listo" ? local : null };
+        freshManifest.current = data;
+        const saved = await getDownload(data.chapter.id);
+        // Con red se revalida el manifiesto (offline-pwa.md): si la Fuente
+        // cambió las Páginas, la copia pasa a `desactualizado` y se sigue
+        // sirviendo la local hasta que el Usuario vuelva a descargar.
+        const local = saved ? await reconcileDownload(saved, data.pages) : null;
+        if (!local || local.state === "pendiente" || local.state === "error") {
+          return { data, local, shown: data };
+        }
+        // `listo` y `desactualizado` se leen de la copia local: apuntar los ids
+        // frescos al proxy daría una clave que no está en Cache Storage.
+        return { data, local, shown: fromLocal(local, data) };
       }
       // Sin red: se busca la Descarga por slug + externalId, que es lo que
       // trae la URL. Sin ella no hay nada que leer.
       const rows = await listDownloads().catch(() => [] as DownloadRecord[]);
       const local = rows.find(
-        (r) => r.slug === slug && r.externalId === externalId && r.state === "listo",
+        (r) =>
+          r.slug === slug &&
+          r.externalId === externalId &&
+          (r.state === "listo" || r.state === "desactualizado"),
       );
       if (!local) throw new Error("sin manifiesto");
-      return {
-        local,
-        data: {
-          series: { id: "", slug, title: local.seriesTitle },
-          chapter: { id: local.chapterId, number: local.number, title: null, publishedAt: null },
-          pages: local.pages.map((p) => ({ ...p, url: pageKey(p.id) })),
-          prevChapter: null,
-          nextChapter: null,
-          chapters: [{ externalId, number: local.number }],
-        },
-      };
+      const data = fromLocal(local);
+      return { data, local, shown: data };
     };
     void loadManifest()
-      .then(async ({ data, local }) => {
+      .then(async ({ data, local, shown }) => {
         if (!alive) return;
         readerDb.current = await openReaderDb();
-        const saved = await readDims(readerDb.current, data.pages.map((p) => p.id));
+        const saved = await readDims(readerDb.current, shown.pages.map((p) => p.id));
         // Progreso del servidor (#29): 401 = visitante, no escribe ni restaura.
         // Un fallo de red no bloquea la lectura: se sigue con lo local.
         try {
@@ -270,13 +342,14 @@ export function Reader() {
         if (!alive) return;
         // Las URL de origen se guardan antes de sustituirlas: al borrar la
         // Descarga el lector vuelve al hotlink sin volver a pedir el manifiesto.
-        sourceUrls.current = Object.fromEntries(data.pages.map((p) => [p.id, p.url]));
-        // Con Descarga lista las Páginas se sirven de Cache Storage por pageId,
-        // incluso online (offline-pwa.md). El manifiesto de la API sigue dando
-        // vecinos y lista de Capítulos cuando hay red.
-        const shown: Manifest = local
-          ? { ...data, pages: data.pages.map((p) => ({ ...p, url: pageKey(p.id) })) }
-          : data;
+        // Solo las del hotlink: sin red `data` ya viene del proxy y pisar el
+        // mapa con esas claves dejaría al lector apuntando al proxy tras borrar.
+        const hotlinks = data.pages.filter((p) => !p.url.startsWith("/api/offline/pages/"));
+        if (hotlinks.length > 0) {
+          sourceUrls.current = Object.fromEntries(hotlinks.map((p) => [p.id, p.url]));
+        }
+        // `shown` ya decide qué Páginas salen de Cache Storage (#34): con copia
+        // `listo` o `desactualizado` son las locales; sin ella, el hotlink.
         setDownload(local ?? newDownload(slug, externalId, data));
         setRatios(saved);
         setRead(readRef.current);
@@ -494,7 +567,21 @@ export function Reader() {
     if (!download || downloading) return;
     setDownloading(true);
     try {
-      setDownload(await downloadChapter(download, setDownload));
+      // Volver a descargar un Capítulo `desactualizado` parte del manifiesto
+      // fresco de la API, no del que se pinta (la copia local): si no, las
+      // Páginas nuevas nunca se piden. Los bytes los recalcula downloadNow
+      // desde Cache Storage; pasarle los viejos los contaría dos veces.
+      const fresh = newDownload(slug, externalId, freshManifest.current ?? manifest);
+      const done = await downloadChapter({ ...fresh, origin: download.origin }, setDownload);
+      setDownload(done);
+      // Las Páginas recién guardadas se sirven de Cache Storage desde ya.
+      if (done.state === "listo") {
+        setManifest((prev) =>
+          prev
+            ? { ...prev, pages: done.pages.map((p) => ({ ...p, url: pageKey(p.id) })) }
+            : prev,
+        );
+      }
     } catch {
       setDownload({ ...download, state: "error" });
     }
@@ -516,11 +603,13 @@ export function Reader() {
     ? "Descargar"
     : download.state === "listo"
       ? "Descargado · Borrar"
-      : download.state === "descargando"
-        ? `Descargando ${download.done}/${download.pages.length}`
-        : download.state === "error"
-          ? "Error · Reintentar"
-          : "Descargar";
+      : download.state === "desactualizado"
+        ? "Desactualizado · Volver a descargar"
+        : download.state === "descargando"
+          ? `Descargando ${download.done}/${download.pages.length}`
+          : download.state === "error"
+            ? "Error · Reintentar"
+            : "Descargar";
 
   const onError = (p: ManifestPage) => {
     beacon(p.id, manifest.chapter.id, p.url);
@@ -641,7 +730,7 @@ export function Reader() {
                   </div>
                 </div>
               ) : want ? (
-                <img
+                <PageImg
                   src={src}
                   alt={`Página ${p.position + 1}`}
                   decoding="async"

@@ -156,6 +156,76 @@ test("un Capítulo descargado se lee sin conexión desde el shell", async ({ pag
   }
 });
 
+test.describe("sin service worker (next dev, o antes de que tome el control)", () => {
+  test.use({ serviceWorkers: "block" });
+
+  test("un Capítulo descargado muestra sus Páginas desde Cache Storage aunque el proxy falle", async ({
+    page,
+  }) => {
+    const images = await startImageFixture();
+    try {
+      await serieConCapitulo(images);
+      await entrar(page);
+      await page.goto("/series/academia-de-la-ascension/capitulo/capitulo-1");
+      const boton = page.getByTestId("lector-descarga");
+      await expect(boton).toBeVisible();
+      await boton.click();
+      await expect(boton).toContainText("Descargado", { timeout: 15_000 });
+
+      // Sin SW, la ruta del proxy es el proxy real. Se corta (como una Fuente
+      // caída: 502) y el fixture se apaga: solo Cache Storage puede servir.
+      await images.close();
+      await page.route("**/api/offline/pages/**", (route) =>
+        route.fulfill({ status: 502, json: { error: "La Fuente no entregó la Página" } }),
+      );
+      await page.reload();
+      await expect(page.getByTestId("lector-posicion")).toContainText("Capítulo 1 · 1/6");
+      expect(await page.evaluate(() => Boolean(navigator.serviceWorker?.controller))).toBe(false);
+      await page.waitForFunction(
+        () =>
+          Array.from(document.querySelectorAll("figure img")).some(
+            (i) => (i as HTMLImageElement).naturalWidth > 0,
+          ),
+        undefined,
+        { timeout: 8000 },
+      );
+      await expect(page.getByText("No se pudo cargar la Página", { exact: false })).toHaveCount(0);
+    } finally {
+      await images.close().catch(() => {});
+    }
+  });
+});
+
+test("una Página sin caché y sin red responde 504 del SW, no un error de red mudo", async ({
+  page,
+  context,
+}) => {
+  const images = await startImageFixture();
+  try {
+    await serieConCapitulo(images);
+    await entrar(page);
+    await page.goto("/");
+    await waitForServiceWorker(page);
+
+    // Sin entrada en Cache Storage y con la red caída, CacheFirst lanza
+    // SerwistError("no-response"). El catchHandler del SW debe convertirlo en
+    // un 504 legible: sin él el <img> recibe net::ERR_FAILED sin traza.
+    await context.setOffline(true);
+    const status = await page.evaluate(async () => {
+      try {
+        const res = await fetch("/api/offline/pages/no-descargada");
+        return res.status;
+      } catch {
+        return "network-error";
+      }
+    });
+    expect(status).toBe(504);
+    await context.setOffline(false);
+  } finally {
+    await images.close();
+  }
+});
+
 test("la sección Descargas de la Biblioteca muestra uso y borra la Descarga", async ({
   page,
 }) => {
@@ -193,6 +263,97 @@ test("la sección Descargas de la Biblioteca muestra uso y borra la Descarga", a
     await expect(fila).toHaveCount(0);
     await expect(page.getByText("No has descargado ningún Capítulo")).toBeVisible();
     expect(await cachedPages(page)).toEqual([]);
+  } finally {
+    await images.close();
+  }
+});
+
+test("un Capítulo descargado se lee cache-first incluso online", async ({ page, context }) => {
+  const images = await startImageFixture();
+  try {
+    const { pages } = await serieConCapitulo(images);
+    await entrar(page);
+    await page.goto("/");
+    await waitForServiceWorker(page);
+    await page.goto("/series/academia-de-la-ascension/capitulo/capitulo-1");
+    await page.getByTestId("lector-descarga").click();
+    await expect(page.getByTestId("lector-descarga")).toContainText("Descargado", {
+      timeout: 15_000,
+    });
+
+    // Con red activa, el origen de las imágenes se bloquea: si alguna Página
+    // se pidiera al hotlink fallaría. Solo Cache Storage puede servirlas.
+    await context.route(/127\.0\.0\.1:\d+\/academia\//, (route) => route.abort());
+    await page.goto("/series/academia-de-la-ascension/capitulo/capitulo-1");
+    await expect(page.getByTestId("lector-posicion")).toContainText("Capítulo 1 · 1/6");
+    await page.waitForFunction(
+      () =>
+        Array.from(document.querySelectorAll("figure img")).some(
+          (i) => (i as HTMLImageElement).naturalWidth > 0,
+        ),
+      undefined,
+      { timeout: 8000 },
+    );
+    await expect(page.getByText("No se pudo cargar la Página", { exact: false })).toHaveCount(0);
+    // Las claves del proxy siguen intactas: no se volvió a descargar nada.
+    const keys = await cachedPages(page);
+    for (const p of pages) {
+      expect(keys).toContain(`/api/offline/pages/${p.id}`);
+    }
+  } finally {
+    await images.close();
+  }
+});
+
+test("si la Fuente cambia las Páginas el Capítulo queda desactualizado y se sirve la copia local", async ({
+  page,
+}) => {
+  const images = await startImageFixture();
+  try {
+    const { chapter } = await serieConCapitulo(images);
+    await entrar(page);
+    await page.goto("/");
+    await waitForServiceWorker(page);
+    await page.goto("/series/academia-de-la-ascension/capitulo/capitulo-1");
+    await page.getByTestId("lector-descarga").click();
+    await expect(page.getByTestId("lector-descarga")).toContainText("Descargado", {
+      timeout: 15_000,
+    });
+
+    // La Fuente añade una Página: el re-sync crea una fila con id nuevo que
+    // no está en Cache Storage. Apuntarla al proxy daría un miss irrecuperable.
+    await prisma.page.create({
+      data: {
+        chapterId: chapter.id,
+        position: 6,
+        sourceUrl: images.url("/academia/capitulo-1/6.png"),
+      },
+    });
+
+    await page.goto("/series/academia-de-la-ascension/capitulo/capitulo-1");
+    const boton = page.getByTestId("lector-descarga");
+    await expect(boton).toContainText("Desactualizado", { timeout: 15_000 });
+    // Se sigue leyendo la copia local: 6 Páginas, ninguna rota.
+    await expect(page.getByTestId("lector-posicion")).toContainText("Capítulo 1 · 1/6");
+    await page.waitForFunction(
+      () =>
+        Array.from(document.querySelectorAll("figure img")).some(
+          (i) => (i as HTMLImageElement).naturalWidth > 0,
+        ),
+      undefined,
+      { timeout: 8000 },
+    );
+    await expect(page.getByText("No se pudo cargar la Página", { exact: false })).toHaveCount(0);
+
+    // Volver a descargar parte del manifiesto fresco: ahora son 7 Páginas.
+    await boton.click();
+    await expect(boton).toContainText("Descargado", { timeout: 15_000 });
+    await expect(page.getByTestId("lector-posicion")).toContainText("Capítulo 1 · 1/7");
+    expect((await cachedPages(page)).length).toBe(7);
+
+    // El uso total cuenta las 7 Páginas, no solo la nueva.
+    await page.goto("/biblioteca#descargas");
+    await expect(page.getByTestId("descargas-uso")).toContainText("1 Capítulo · 490 B");
   } finally {
     await images.close();
   }
