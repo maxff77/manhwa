@@ -1,6 +1,6 @@
 import { prisma } from "../src/lib/db";
 import { expect, test } from "./support/db";
-import { lastEmailTo, linkFrom, signUp } from "./support/auth";
+import { lastEmailTo, linkFrom, ORIGIN, signUp, verifiedUser } from "./support/auth";
 import { startImageFixture, type ImageFixture } from "./support/images";
 import { seedSeries } from "./support/seed";
 
@@ -222,6 +222,74 @@ test("cerrar sesión purga la cola de Progreso pendiente", async ({ page }) => {
     await page.getByRole("button", { name: "Cerrar sesión", exact: true }).click();
     await expect(page).toHaveURL("/");
     expect(await colaDeProgreso(page)).toBe(0);
+  } finally {
+    await images.close();
+  }
+});
+
+test("un 5xx online deja la posición en la cola y se reenvía al vaciar", async ({ page }) => {
+  const images = await startImageFixture();
+  try {
+    await entrar(page);
+    const { serie, chapters } = await serieConLector(images);
+    await page.route("**/progress", (route) =>
+      route.request().method() === "PUT"
+        ? route.fulfill({ status: 503, body: "{}" })
+        : route.continue(),
+    );
+    await page.goto(`/series/${serie.slug}/capitulo/capitulo-2`);
+    await expect(page.getByTestId("pagina-0")).toBeAttached();
+    await page.getByTestId("pagina-5").scrollIntoViewIfNeeded();
+    await expect.poll(() => colaDeProgreso(page)).toBe(1);
+    expect(await prisma.progress.count()).toBe(0);
+
+    await page.unroute("**/progress");
+    await page.evaluate(() => window.dispatchEvent(new Event("online")));
+    await expect.poll(() => colaDeProgreso(page)).toBe(0);
+    expect(await prisma.progress.findFirstOrThrow({ where: { seriesId: serie.id } })).toMatchObject({
+      chapterId: chapters[1].id,
+      page: 5,
+    });
+  } finally {
+    await images.close();
+  }
+});
+
+test("la cola de una cuenta no se envía con la sesión de otra", async ({ page, browser }) => {
+  const images = await startImageFixture();
+  try {
+    await entrar(page);
+    const { serie } = await serieConLector(images);
+    await page.route("**/progress", (route) =>
+      route.request().method() === "PUT" ? route.abort() : route.continue(),
+    );
+    await page.goto(`/series/${serie.slug}/capitulo/capitulo-2`);
+    await expect(page.getByTestId("pagina-0")).toBeAttached();
+    await page.getByTestId("pagina-5").scrollIntoViewIfNeeded();
+    await expect.poll(() => colaDeProgreso(page)).toBe(1);
+
+    // Otra cuenta entra en este mismo navegador (misma jarra de cookies). Se
+    // crea desde un contexto limpio: un POST con cookie exige Origin.
+    const limpio = await browser.newContext();
+    try {
+      await verifiedUser(limpio.request, {
+        email: "bea@example.com",
+        password: PASSWORD,
+        username: "bea_lectora",
+      });
+    } finally {
+      await limpio.close();
+    }
+    const cambio = await page.request.post("/api/auth/sign-in/email", {
+      data: { email: "bea@example.com", password: PASSWORD },
+      headers: ORIGIN,
+    });
+    expect(cambio.status()).toBe(200);
+    await page.unroute("**/progress");
+    await page.evaluate(() => window.dispatchEvent(new Event("online")));
+
+    await expect.poll(() => colaDeProgreso(page)).toBe(0);
+    expect(await prisma.progress.count()).toBe(0);
   } finally {
     await images.close();
   }

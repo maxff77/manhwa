@@ -16,11 +16,23 @@ const STORE = "queue";
 /** `expiresAt` de la sesión: distingue una sesión revocada de una caducada. */
 const EXPIRES_KEY = "manhwa-session-expires";
 
+/** Id del Usuario dueño de la sesión: una entrada no viaja con otra cuenta. */
+const USER_KEY = "manhwa-session-user";
+
 interface Entry {
   slug: string;
   chapterId: string;
   page: number;
   at: number;
+  user?: string;
+}
+
+function currentUser(): string | undefined {
+  try {
+    return localStorage.getItem(USER_KEY) ?? undefined;
+  } catch {
+    return undefined;
+  }
 }
 
 function openDb(): Promise<IDBDatabase> {
@@ -56,7 +68,7 @@ async function withStore<T>(
 /** Anota la posición de una Serie; la nueva pisa a la anterior. */
 export async function enqueueProgress(slug: string, chapterId: string, page: number) {
   try {
-    await withStore("readwrite", (s) => s.put({ slug, chapterId, page, at: Date.now() } satisfies Entry));
+    await withStore("readwrite", (s) => s.put({ slug, chapterId, page, at: Date.now(), user: currentUser() } satisfies Entry));
   } catch {
     // Sin almacenamiento la posición local del lector sigue cubriendo este dispositivo.
   }
@@ -74,14 +86,21 @@ export async function dropProgress(slug: string) {
   }
 }
 
-/** Guarda cuándo caduca la sesión actual; sin sesión no hace nada. */
-export async function rememberSession() {
+/**
+ * Guarda cuándo caduca la sesión actual y de quién es; sin sesión no hace nada.
+ * Se llama en cada vaciado: una sesión renovada o una cuenta nueva se notan.
+ */
+async function rememberSession() {
   try {
     const res = await fetch("/api/auth/get-session");
     if (!res.ok) return;
-    const body = (await res.json()) as { session?: { expiresAt?: string } } | null;
+    const body = (await res.json()) as {
+      session?: { expiresAt?: string };
+      user?: { id?: string };
+    } | null;
     const expires = body?.session?.expiresAt ? Date.parse(body.session.expiresAt) : NaN;
     if (Number.isFinite(expires)) localStorage.setItem(EXPIRES_KEY, String(expires));
+    if (body?.user?.id) localStorage.setItem(USER_KEY, body.user.id);
   } catch {
     // Sin red: queda el valor anterior.
   }
@@ -96,6 +115,7 @@ export async function purgeProgressQueue() {
   }
   try {
     localStorage.removeItem(EXPIRES_KEY);
+    localStorage.removeItem(USER_KEY);
   } catch {
     // sin localStorage no hay nada que borrar
   }
@@ -146,8 +166,15 @@ export async function flushProgress() {
   if (flushing) return;
   flushing = true;
   try {
+    await rememberSession();
+    const user = currentUser();
     const entries = await withStore("readonly", (s) => s.getAll() as IDBRequest<Entry[]>);
     for (const entry of entries.sort((a, b) => a.at - b.at)) {
+      // Otra cuenta inició sesión en este dispositivo: su Progreso no es de esta.
+      if (entry.user && user && entry.user !== user) {
+        await dropIfUnchanged(entry);
+        continue;
+      }
       let res: Response;
       try {
         res = await fetch(`/api/series/${entry.slug}/progress`, {

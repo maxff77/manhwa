@@ -3,7 +3,7 @@
 import { useEffect } from "react";
 
 import { preloadNext } from "@/lib/downloads";
-import { flushProgress, rememberSession } from "@/lib/progress-queue";
+import { flushProgress } from "@/lib/progress-queue";
 
 /**
  * Trabajo de arranque de la app. No pinta nada: Precarga automática (#35) y
@@ -14,7 +14,6 @@ export function Preload() {
   useEffect(() => {
     // ponytail: best-effort; un fallo de red o de almacenamiento no debe romper la página.
     void preloadNext().catch(() => {});
-    void rememberSession();
     void flushProgress();
     const onVisible = () => {
       if (document.visibilityState === "visible") void flushProgress();
