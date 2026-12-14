@@ -92,6 +92,33 @@ test("la Precarga automática está apagada y solo se ofrece tras la primera Des
   }
 });
 
+test("pulsar el interruptor de la Precarga automática la enciende y recuerda el ajuste", async ({
+  page,
+}) => {
+  const images = await startImageFixture();
+  try {
+    await serieConCapitulo(images);
+    await entrar(page);
+    await page.goto("/");
+    await waitForServiceWorker(page);
+    await page.goto("/series/academia-de-la-ascension/capitulo/capitulo-1");
+    await page.getByTestId("lector-descarga").click();
+    await expect(page.getByTestId("lector-descarga")).toContainText("Descargado", {
+      timeout: 15_000,
+    });
+
+    await page.goto("/biblioteca#descargas");
+    const ajuste = page.getByRole("switch", { name: "Precarga automática" });
+    await expect(ajuste).toBeVisible();
+    // El Usuario pulsa el interruptor (la pista), no la etiqueta.
+    await page.locator("#descargas .switch__control").click();
+    await expect(ajuste).toBeChecked();
+    expect(await page.evaluate(() => localStorage.getItem("manhwa-preload"))).toBe("1");
+  } finally {
+    await images.close();
+  }
+});
+
 test("con la Precarga encendida y Wi-Fi se descarga el próximo Capítulo no leído de la Serie reciente", async ({
   page,
 }) => {

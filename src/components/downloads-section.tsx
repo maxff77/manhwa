@@ -111,15 +111,15 @@ export function DownloadsSection() {
             setPreloadEnabled(on);
           }}
         >
-          <Switch.Control>
-            <Switch.Thumb />
-          </Switch.Control>
           <Switch.Content>
+            <Switch.Control>
+              <Switch.Thumb />
+            </Switch.Control>
             <Label>Precarga automática</Label>
-            <Description>
-              Descarga el próximo Capítulo de tus Series recientes, solo con Wi-Fi.
-            </Description>
           </Switch.Content>
+          <Description>
+            Descarga el próximo Capítulo de tus Series recientes, solo con Wi-Fi.
+          </Description>
         </Switch>
       ) : null}
       {preload ? (
