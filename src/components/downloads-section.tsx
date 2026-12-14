@@ -1,6 +1,15 @@
 "use client";
 
-import { AlertDialog, Button, Card } from "@heroui/react";
+import {
+  AlertDialog,
+  Button,
+  Card,
+  Description,
+  Label,
+  ListBox,
+  Select,
+  Switch,
+} from "@heroui/react";
 import NextLink from "next/link";
 import { useEffect, useState } from "react";
 
@@ -8,9 +17,15 @@ import {
   type DownloadRecord,
   deleteDownload,
   formatBytes,
+  getPreloadCap,
+  getPreloadEnabled,
   listDownloads,
+  PRELOAD_CAPS,
+  setPreloadCap,
+  setPreloadEnabled,
 } from "@/lib/downloads";
 import { chapterNumber } from "@/lib/format";
+import { iosWithoutInstall } from "@/lib/push-client";
 
 const STATE_LABEL: Record<DownloadRecord["state"], string> = {
   pendiente: "Pendiente",
@@ -30,8 +45,17 @@ export function DownloadsSection() {
   const [removing, setRemoving] = useState<string | null>(null);
   /** Descarga pendiente de confirmar: una manual nunca se borra sin confirmación (offline-pwa.md). */
   const [confirming, setConfirming] = useState<DownloadRecord | null>(null);
+  /** Precarga automática (#35): apagada por defecto; se lee del dispositivo al montar. */
+  const [preload, setPreload] = useState(false);
+  /** Tope de bytes para automáticas (#35): 500 MB, 1 GB o 2 GB. */
+  const [cap, setCap] = useState<number>(1_000_000_000);
+  /** iOS sin instalar (#35): WebKit borra el almacenamiento tras 7 días sin uso. */
+  const [ios, setIos] = useState(false);
 
   useEffect(() => {
+    setPreload(getPreloadEnabled());
+    setCap(getPreloadCap());
+    setIos(iosWithoutInstall());
     let alive = true;
     void listDownloads()
       .then((all) => alive && setRows(all))
@@ -62,6 +86,70 @@ export function DownloadsSection() {
           </p>
         ) : null}
       </div>
+      {/* Aviso persistente mientras la app no esté instalada (offline-pwa.md §Cuota). */}
+      {ios ? (
+        <Card className="max-w-xl" data-testid="descargas-ios">
+          <Card.Header>
+            <h3 className="text-sm leading-6 font-medium text-foreground">
+              Instala Suki para no perder tus Descargas
+            </h3>
+            <Card.Description>
+              En iPhone y iPad, Safari borra las Descargas tras 7 días sin abrir la app si no está
+              instalada. Compartir → Añadir a pantalla de inicio.
+            </Card.Description>
+          </Card.Header>
+        </Card>
+      ) : null}
+      {/* Se ofrece una vez hecha la primera Descarga (offline-pwa.md). */}
+      {/* También con el ajuste encendido: si el Usuario borra todas las Descargas, el
+          interruptor no puede desaparecer con la precarga aún activa. */}
+      {(rows && rows.length > 0) || preload ? (
+        <Switch
+          isSelected={preload}
+          onChange={(on) => {
+            setPreload(on);
+            setPreloadEnabled(on);
+          }}
+        >
+          <Switch.Control>
+            <Switch.Thumb />
+          </Switch.Control>
+          <Switch.Content>
+            <Label>Precarga automática</Label>
+            <Description>
+              Descarga el próximo Capítulo de tus Series recientes, solo con Wi-Fi.
+            </Description>
+          </Switch.Content>
+        </Switch>
+      ) : null}
+      {preload ? (
+        <Select
+          className="w-[256px]"
+          data-testid="descargas-tope"
+          selectedKey={String(cap)}
+          onSelectionChange={(key) => {
+            const bytes = Number(key);
+            setCap(bytes);
+            setPreloadCap(bytes);
+          }}
+        >
+          <Label>Tope de la Precarga</Label>
+          <Select.Trigger>
+            <Select.Value />
+            <Select.Indicator />
+          </Select.Trigger>
+          <Select.Popover>
+            <ListBox>
+              {PRELOAD_CAPS.map((bytes) => (
+                <ListBox.Item key={bytes} id={String(bytes)} textValue={formatBytes(bytes)}>
+                  {formatBytes(bytes)}
+                  <ListBox.ItemIndicator />
+                </ListBox.Item>
+              ))}
+            </ListBox>
+          </Select.Popover>
+        </Select>
+      ) : null}
       {!rows ? null : rows.length === 0 ? (
         <Card className="max-w-xl">
           <Card.Header>

@@ -1,6 +1,6 @@
 "use client";
 
-import { AlertDialog, Button, Drawer, Spinner } from "@heroui/react";
+import { AlertDialog, Button, Drawer, Spinner, toast } from "@heroui/react";
 import { buttonVariants } from "@heroui/styles";
 import NextLink from "next/link";
 import { type ImgHTMLAttributes, useCallback, useEffect, useRef, useState } from "react";
@@ -574,6 +574,21 @@ export function Reader() {
       const fresh = newDownload(slug, externalId, freshManifest.current ?? manifest);
       const done = await downloadChapter({ ...fresh, origin: download.origin }, setDownload);
       setDownload(done);
+      // Cuota llena (#35): rechazo claro con botón a Descargas para liberar espacio.
+      if (done.state === "error" && done.reason === "cuota") {
+        toast.danger("No hay espacio en este dispositivo para guardar la Descarga", {
+          timeout: 10000,
+          actionProps: {
+            children: "Descargas",
+            variant: "secondary",
+            onPress: () => {
+              window.location.assign("/biblioteca#descargas");
+            },
+          },
+          // testid del aviso para los tests de navegador.
+          // ponytail: Toast no expone data-testid; el test busca por texto.
+        });
+      }
       // Las Páginas recién guardadas se sirven de Cache Storage desde ya.
       if (done.state === "listo") {
         setManifest((prev) =>

@@ -51,7 +51,7 @@ async function waitActive(registration: ServiceWorkerRegistration): Promise<void
 }
 
 /** iOS/iPadOS: Web Push exige la app en la pantalla de inicio (16.4+). */
-function iosWithoutInstall(): boolean {
+export function iosWithoutInstall(): boolean {
   const ua = navigator.userAgent;
   const ios =
     /iPhone|iPad|iPod/.test(ua) ||

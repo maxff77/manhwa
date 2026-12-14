@@ -33,6 +33,8 @@ export interface DownloadRecord {
   bytes: number;
   /** Manual (petición explícita) o automática (Precarga, aún no construida). */
   origin: "manual" | "auto";
+  /** Por qué quedó en `error`: cuota de almacenamiento llena (#35). */
+  reason?: "cuota";
   updatedAt: number;
 }
 
@@ -166,6 +168,9 @@ async function downloadNow(
   record: DownloadRecord,
   onProgress: Progress,
 ): Promise<DownloadRecord> {
+  // offline-pwa.md §Cuota: se pide almacenamiento persistente en la primera
+  // Descarga manual. Best-effort: Chrome y Safari deciden solos, Firefox pregunta.
+  if (record.origin === "manual") void navigator.storage?.persist?.().catch(() => {});
   const cache = await caches.open(PAGES_CACHE);
   // Volver a descargar un Capítulo `desactualizado`: las Páginas que ya no
   // están en el manifiesto fresco se borran de Cache Storage, o quedarían
@@ -199,6 +204,7 @@ async function downloadNow(
   }
   current = { ...current, done: record.pages.length - pending.length };
   let failed = false;
+  let quota = false;
   let cursor = 0;
   const worker = async () => {
     while (!failed && cursor < pending.length) {
@@ -222,13 +228,19 @@ async function downloadNow(
         current = { ...current, done: current.done + 1, bytes: current.bytes + blob.size };
         await putDownload(current);
         onProgress(current);
-      } catch {
+      } catch (error) {
         failed = true;
+        // Cuota llena (#35): se distingue de un fallo de red para dar un rechazo claro.
+        if (error instanceof DOMException && error.name === "QuotaExceededError") quota = true;
       }
     }
   };
   await Promise.all(Array.from({ length: Math.min(PARALLEL, pending.length) }, worker));
-  current = { ...current, state: failed ? "error" : "listo" };
+  current = {
+    ...current,
+    state: failed ? "error" : "listo",
+    reason: quota ? "cuota" : undefined,
+  };
   await putDownload(current);
   onProgress(current);
   return current;
@@ -249,6 +261,116 @@ export async function purgeDownloads(): Promise<void> {
   const rows = await listDownloads().catch(() => [] as DownloadRecord[]);
   await Promise.all(rows.map((r) => deleteDownload(r.chapterId)));
   await caches.delete(PAGES_CACHE).catch(() => {});
+}
+
+const PRELOAD_KEY = "manhwa-preload";
+
+/**
+ * Ajuste global de la Precarga automática (#35): apagado por defecto. Vive en el
+ * dispositivo, igual que las Descargas.
+ * ponytail: localStorage; sin almacenamiento (modo privado) cuenta como apagado.
+ */
+export function getPreloadEnabled(): boolean {
+  try {
+    return localStorage.getItem(PRELOAD_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
+export function setPreloadEnabled(on: boolean): void {
+  try {
+    localStorage.setItem(PRELOAD_KEY, on ? "1" : "0");
+  } catch {
+    // ponytail: best-effort; sin almacenamiento el ajuste no persiste.
+  }
+}
+
+const PRELOAD_CAP_KEY = "manhwa-preload-cap";
+/** Topes de bytes para automáticas (#35): 500 MB, 1 GB (por defecto) o 2 GB. */
+export const PRELOAD_CAPS = [500_000_000, 1_000_000_000, 2_000_000_000] as const;
+export const DEFAULT_PRELOAD_CAP = 1_000_000_000;
+
+export function getPreloadCap(): number {
+  try {
+    const value = Number(localStorage.getItem(PRELOAD_CAP_KEY));
+    // ponytail: el selector solo ofrece PRELOAD_CAPS; se acepta cualquier positivo
+    // para que los tests puedan fijar un tope pequeño sin tocar la interfaz.
+    return Number.isFinite(value) && value > 0 ? value : DEFAULT_PRELOAD_CAP;
+  } catch {
+    return DEFAULT_PRELOAD_CAP;
+  }
+}
+
+export function setPreloadCap(bytes: number): void {
+  try {
+    localStorage.setItem(PRELOAD_CAP_KEY, String(bytes));
+  } catch {
+    // ponytail: best-effort; sin almacenamiento el tope no persiste.
+  }
+}
+
+/**
+ * Evicta automáticas no leídas, la más antigua primero, hasta que su total entra
+ * en el tope (offline-pwa.md §Cuota). Una precarga nunca se ha leído por
+ * construcción, así que la antigüedad es el orden. Las manuales nunca se tocan:
+ * aquí ni se miran. `keepId` es el Capítulo recién precargado: no se evicta a sí
+ * mismo, pero sus bytes cuentan para el tope.
+ */
+export async function evictAutomatic(cap: number, keepId?: string): Promise<void> {
+  const autos = (await listDownloads())
+    .filter((r) => r.origin === "auto" && r.chapterId !== keepId)
+    .sort((a, b) => a.updatedAt - b.updatedAt);
+  const kept = (await getDownload(keepId ?? ""))?.bytes ?? 0;
+  let total = autos.reduce((sum, r) => sum + r.bytes, 0) + kept;
+  for (const record of autos) {
+    if (total <= cap) break;
+    await deleteDownload(record.chapterId);
+    total -= record.bytes;
+  }
+}
+
+/**
+ * Wi-Fi best-effort (#35): solo Chrome en Android expone `navigator.connection`.
+ * Sin ese dato no se precarga, como pide el ticket.
+ */
+export function onWifi(): boolean {
+  const connection = (navigator as unknown as { connection?: { type?: string } }).connection;
+  return connection?.type === "wifi";
+}
+
+/**
+ * Precarga automática (#35): con el ajuste encendido y Wi-Fi, descarga el próximo
+ * Capítulo no Leído de cada Serie reciente. Se llama al abrir la app. Los
+ * Capítulos que ya tienen Descarga se saltan, salvo una automática fallida o
+ * desactualizada, que se reintenta.
+ * ponytail: el tope se aplica tras cada Capítulo (el manifiesto no trae tamaños);
+ * se evicta antes de la siguiente para no acumular más de un Capítulo de exceso.
+ */
+export async function preloadNext(): Promise<void> {
+  if (!getPreloadEnabled() || !onWifi()) return;
+  const res = await fetch("/api/preload/next").catch(() => null);
+  if (!res?.ok) return;
+  const { chapters } = (await res.json()) as {
+    chapters: Array<{ slug: string; externalId: string }>;
+  };
+  for (const { slug, externalId } of chapters) {
+    const pagesRes = await fetch(
+      `/api/series/${slug}/chapters/${encodeURIComponent(externalId)}/pages`,
+    ).catch(() => null);
+    if (!pagesRes?.ok) continue;
+    const manifest = await pagesRes.json();
+    // Se salta lo que ya existe, salvo una automática que quedó a medias o vieja:
+    // esa se reintenta (una manual nunca se toca sin petición del Usuario).
+    const existing = await getDownload(manifest.chapter.id);
+    if (existing && !(existing.origin === "auto" && existing.state !== "listo" && existing.state !== "descargando")) {
+      continue;
+    }
+    await downloadChapter({ ...newDownload(slug, externalId, manifest), origin: "auto" }).catch(
+      () => {},
+    );
+    await evictAutomatic(getPreloadCap(), manifest.chapter.id);
+  }
 }
 
 /** «1,4 MB»: unidades decimales, como el uso que muestra el sistema. */
