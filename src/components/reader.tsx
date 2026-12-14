@@ -16,6 +16,7 @@ import {
   pageKey,
   reconcileDownload,
 } from "@/lib/downloads";
+import { dropProgress, enqueueProgress } from "@/lib/progress-queue";
 import { chapterNumber } from "@/lib/format";
 
 interface ManifestPage {
@@ -452,10 +453,16 @@ export function Reader() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ chapterId, page }),
         keepalive: true,
-      }).catch(() => {
-        // Sin red: el offset local cubre este dispositivo; la cola es #32.
-        sentPage = -1;
-      });
+      })
+        .then((res) => {
+          if (res.ok) void dropProgress(slug);
+        })
+        .catch(() => {
+          // Sin red: el offset local cubre este dispositivo y la posición
+          // espera en la cola de Progreso (#36) hasta que vuelva la red.
+          sentPage = -1;
+          void enqueueProgress(slug, chapterId, page);
+        });
     };
     const sendProgress = (page: number, now = false) => {
       if (!loggedInRef.current || page === sentPage) return;

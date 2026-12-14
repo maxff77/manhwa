@@ -1,0 +1,172 @@
+"use client";
+
+import { purgeDownloads } from "@/lib/downloads";
+
+/**
+ * Cola de Progreso sin conexión (#36, offline-pwa.md §Progreso sin conexión).
+ * Una entrada por Serie en IndexedDB: la última posición leída. El servidor
+ * aplica última escritura gana al recibirla (upsert), sin historial.
+ *
+ * ponytail: se vacía con la app abierta (online, visibilitychange, arranque);
+ * sin Background Sync, que no existe en iOS ni Firefox.
+ */
+
+const DB_NAME = "manhwa-progress-queue";
+const STORE = "queue";
+/** `expiresAt` de la sesión: distingue una sesión revocada de una caducada. */
+const EXPIRES_KEY = "manhwa-session-expires";
+
+interface Entry {
+  slug: string;
+  chapterId: string;
+  page: number;
+  at: number;
+}
+
+function openDb(): Promise<IDBDatabase> {
+  return new Promise((resolve, reject) => {
+    const req = indexedDB.open(DB_NAME, 1);
+    req.onupgradeneeded = () => {
+      if (!req.result.objectStoreNames.contains(STORE)) {
+        req.result.createObjectStore(STORE, { keyPath: "slug" });
+      }
+    };
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error ?? new Error("IndexedDB no abrió"));
+    req.onblocked = () => reject(new Error("IndexedDB bloqueada"));
+  });
+}
+
+async function withStore<T>(
+  mode: IDBTransactionMode,
+  run: (store: IDBObjectStore) => IDBRequest<T>,
+): Promise<T> {
+  const db = await openDb();
+  try {
+    return await new Promise<T>((resolve, reject) => {
+      const req = run(db.transaction(STORE, mode).objectStore(STORE));
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => reject(req.error ?? new Error("IndexedDB falló"));
+    });
+  } finally {
+    db.close();
+  }
+}
+
+/** Anota la posición de una Serie; la nueva pisa a la anterior. */
+export async function enqueueProgress(slug: string, chapterId: string, page: number) {
+  try {
+    await withStore("readwrite", (s) => s.put({ slug, chapterId, page, at: Date.now() } satisfies Entry));
+  } catch {
+    // Sin almacenamiento la posición local del lector sigue cubriendo este dispositivo.
+  }
+}
+
+/**
+ * Un PUT directo salió bien: la entrada vieja de la Serie ya no vale y un
+ * vaciado posterior pisaría una posición más nueva (última escritura gana).
+ */
+export async function dropProgress(slug: string) {
+  try {
+    await withStore("readwrite", (s) => s.delete(slug));
+  } catch {
+    // Sin almacenamiento no hay cola que limpiar.
+  }
+}
+
+/** Guarda cuándo caduca la sesión actual; sin sesión no hace nada. */
+export async function rememberSession() {
+  try {
+    const res = await fetch("/api/auth/get-session");
+    if (!res.ok) return;
+    const body = (await res.json()) as { session?: { expiresAt?: string } } | null;
+    const expires = body?.session?.expiresAt ? Date.parse(body.session.expiresAt) : NaN;
+    if (Number.isFinite(expires)) localStorage.setItem(EXPIRES_KEY, String(expires));
+  } catch {
+    // Sin red: queda el valor anterior.
+  }
+}
+
+/** Cierre de sesión explícito: se descarta la cola y el rastro de la sesión. */
+export async function purgeProgressQueue() {
+  try {
+    await withStore("readwrite", (s) => s.clear());
+  } catch {
+    // ponytail: best-effort, igual que la purga de Descargas.
+  }
+  try {
+    localStorage.removeItem(EXPIRES_KEY);
+  } catch {
+    // sin localStorage no hay nada que borrar
+  }
+}
+
+/** Borra la entrada solo si nadie la reescribió mientras se enviaba. */
+async function dropIfUnchanged(sent: Entry) {
+  const db = await openDb();
+  try {
+    await new Promise<void>((resolve) => {
+      const tx = db.transaction(STORE, "readwrite");
+      const store = tx.objectStore(STORE);
+      const get = store.get(sent.slug);
+      get.onsuccess = () => {
+        if ((get.result as Entry | undefined)?.at === sent.at) store.delete(sent.slug);
+      };
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => resolve();
+      tx.onabort = () => resolve();
+    });
+  } finally {
+    db.close();
+  }
+}
+
+/**
+ * 401 (offline-pwa.md): con la sesión local aún vigente por fecha la cuenta fue
+ * revocada o borrada, así que se purgan Descargas y cola. Caducada por tiempo:
+ * se conservan las Descargas. En ambos casos se pide login.
+ */
+async function sessionRejected() {
+  const expires = Number(localStorage.getItem(EXPIRES_KEY));
+  if (Number.isFinite(expires) && expires > Date.now()) {
+    await purgeDownloads().catch(() => {});
+    await purgeProgressQueue();
+  }
+  // La cola se conserva para tras el login; en /entrar no se redirige otra vez
+  // (cada carga la vuelve a vaciar y recibiría otro 401: bucle de navegaciones).
+  if (!location.pathname.startsWith("/entrar")) {
+    location.assign(`/entrar?next=${encodeURIComponent(location.pathname)}`);
+  }
+}
+
+let flushing = false;
+
+/** Envía la cola; se detiene al primer fallo de red o de servidor. */
+export async function flushProgress() {
+  if (flushing) return;
+  flushing = true;
+  try {
+    const entries = await withStore("readonly", (s) => s.getAll() as IDBRequest<Entry[]>);
+    for (const entry of entries.sort((a, b) => a.at - b.at)) {
+      let res: Response;
+      try {
+        res = await fetch(`/api/series/${entry.slug}/progress`, {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ chapterId: entry.chapterId, page: entry.page }),
+        });
+      } catch {
+        return;
+      }
+      if (res.status === 401) return await sessionRejected();
+      // 5xx, 408 y 429 son transitorios: la entrada se conserva para el próximo vaciado.
+      if (res.status >= 500 || res.status === 408 || res.status === 429) return;
+      // 204 o un 4xx que reintentar no arregla (Serie o Capítulo ya no existen).
+      await dropIfUnchanged(entry);
+    }
+  } catch {
+    // IndexedDB no disponible: nada que vaciar.
+  } finally {
+    flushing = false;
+  }
+}

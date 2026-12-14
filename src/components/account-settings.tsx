@@ -8,6 +8,7 @@ import { closeSession } from "@/app/ajustes/actions";
 import { ErrorAlert, PasswordField } from "@/components/auth-parts";
 import { authClient } from "@/lib/auth-client";
 import { purgeDownloads } from "@/lib/downloads";
+import { purgeProgressQueue } from "@/lib/progress-queue";
 import { subscribeToPush, unsubscribeFromPush, type PushResult } from "@/lib/push-client";
 
 /** Traduce los códigos de Better Auth a mensajes del producto (#27, #28). */
@@ -195,6 +196,8 @@ export function AccountSettings({
     } catch {
       // ponytail: best-effort, igual que la baja push.
     }
+    // Aparte: si la purga de Descargas falla, la cola igual se descarta.
+    await purgeProgressQueue();
     await authClient.signOut();
     // Navegación de cliente: una recarga completa desconecta el documento.
     router.push("/");
