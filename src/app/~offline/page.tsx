@@ -29,7 +29,7 @@ export default function OfflinePage() {
               Esta pantalla necesita red
             </h2>
             <Card.Description>
-              Tu Biblioteca sigue disponible sin conexión.
+              Conéctate para abrirla. Mientras tanto, abre tus Descargas para seguir leyendo los Capítulos que guardaste.
             </Card.Description>
           </Card.Header>
           <Card.Footer>

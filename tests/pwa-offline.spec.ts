@@ -128,10 +128,14 @@ test("el shell del lector se sirve sin conexión para un Capítulo nunca visitad
 
   // El shell arranca y el lector pide su manifiesto; sin red no hay Páginas, así
   // que ofrece volver a la Serie. Lo probado es que la ruta existe offline.
-  await expect(page.getByText("No se pudo cargar el Capítulo.")).toBeVisible();
+  await expect(page.getByText("Sin conexión y este Capítulo no está descargado")).toBeVisible();
   await expect(page.getByRole("link", { name: "Volver a la Serie" })).toHaveAttribute(
     "href",
     "/series/nunca-visitada",
+  );
+  await expect(page.getByRole("link", { name: "Abrir Descargas" })).toHaveAttribute(
+    "href",
+    "/biblioteca#descargas",
   );
 
   await context.setOffline(false);

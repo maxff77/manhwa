@@ -552,13 +552,26 @@ export function Reader() {
   }, [manifest, indexAt, slug, externalId]);
 
   if (failed) {
+    const online = navigator.onLine;
     return (
       <div className="grid min-h-dvh place-items-center px-4">
         <div className="flex flex-col items-center gap-4 text-center">
-          <p className="text-sm text-muted">No se pudo cargar el Capítulo.</p>
-          <NextLink href={`/series/${slug}`} className="text-sm font-medium underline underline-offset-4">
-            Volver a la Serie
-          </NextLink>
+          {/* `failed` solo se activa tras el efecto, ya en el cliente: navigator existe. */}
+          <p role="alert" className="max-w-xs text-sm text-pretty text-muted">
+            {online
+              ? "No se pudo cargar el Capítulo. Recarga la página para intentarlo de nuevo."
+              : "Sin conexión y este Capítulo no está descargado. Conéctate o abre tus Descargas para seguir leyendo."}
+          </p>
+          <div className="flex flex-col items-center gap-2">
+            <NextLink href={`/series/${slug}`} className="text-sm font-medium underline underline-offset-4">
+              Volver a la Serie
+            </NextLink>
+            {online ? null : (
+              <NextLink href="/biblioteca#descargas" className="text-sm font-medium underline underline-offset-4">
+                Abrir Descargas
+              </NextLink>
+            )}
+          </div>
         </div>
       </div>
     );
@@ -652,7 +665,7 @@ export function Reader() {
     <div className="min-h-dvh bg-background">
       <header
         onFocus={() => setChrome(true)}
-        className={`sticky top-0 border-b ${bar} ${chrome ? "" : "-translate-y-full"}`}
+        className={`reader-bar sticky top-0 border-b ${bar} ${chrome ? "" : "-translate-y-full"}`}
       >
         <div className="mx-auto flex h-14 w-full max-w-3xl items-center gap-1 px-2">
           {/* Todo el bloque vuelve a la Serie: la flecha sola era un blanco de 44 px fácil de fallar. */}

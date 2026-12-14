@@ -141,6 +141,10 @@ Use the scale consistently. Inner media and nested surfaces should have a visibl
 - Use HeroUI and React Aria states, including `data-hovered`, `data-pressed`, `data-focus-visible`, `data-disabled`, and `data-invalid`.
 - Every interactive element needs a visible focus indicator. The default focus color is the accent, with a 2px ring offset.
 - The default disabled opacity is `0.5`; disabled controls use a not-allowed cursor.
+- A write that fails never fails silently: Seguir, Leído and the like answer with a danger Toast that names the problem and the recovery («No se pudo guardar el cambio. Inténtalo de nuevo.», or «No se pudo seguir la Serie. Inténtalo de nuevo.» when following), and the page still refreshes from the server so the control shows the real state.
+- A screen that cannot load names the cause and the way out. The reader tells «No se pudo cargar el Capítulo» (online) apart from «Sin conexión y este Capítulo no está descargado» (offline), and the offline case adds an «Abrir Descargas» link next to «Volver a la Serie».
+- `ghost` buttons paint no keyboard focus ring in HeroUI, so every bar that holds them restores it: `.nh-bar` for the app bar and `.reader-bar` for the reader bar share one 2px `--focus` outline with a 2px offset (`globals.css`).
+- A target smaller than 44px keeps its visual size and grows its hit area with a transparent `after:` inset (the chapter menu's 24px «⋮» button extends 10px each way and reaches 44px).
 - Use motion to clarify state changes, not as decoration. Respect reduced-motion preferences.
 - Keep icon-only and touch controls large enough to target and give them accessible labels.
 - Icons are inline SVG, not a library: `viewBox="0 0 24 24"`, `stroke="currentColor"` at `1.75`, round caps and joins, `aria-hidden="true"` beside the label (the header chevron sets the convention). A filled glyph is the exception and only for a play triangle. The Serie action row sizes them once in `globals.css` (`.serie-actions`, 17.6px); everywhere else HeroUI's own button rule sizes them.

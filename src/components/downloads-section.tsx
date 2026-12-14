@@ -118,7 +118,7 @@ export function DownloadsSection() {
             <Label>Precarga automática</Label>
           </Switch.Content>
           <Description>
-            Descarga el próximo Capítulo de tus Series recientes, solo con Wi-Fi.
+            Descarga el próximo Capítulo de tus Series recientes, solo con Wi-Fi y hasta el tope que elijas.
           </Description>
         </Switch>
       ) : null}

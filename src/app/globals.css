@@ -364,9 +364,11 @@ html.dark {
 .nh-back:focus-visible,
 .nh-pill:focus-visible,
 .nh-icon-link:focus-visible,
-/* El botón de tema es de HeroUI y su variante ghost no pinta anillo con el foco
-   de teclado (medido: outline none y box-shadow transparente). Se lo damos aquí. */
-.nh-bar .button:focus-visible {
+/* Los botones de HeroUI con variante ghost (tema, descarga e inicio en el lector)
+   no pintan anillo con el foco de teclado (medido: outline none y box-shadow
+   transparente). Se lo damos aquí, en la barra de la app y en la del lector. */
+.nh-bar .button:focus-visible,
+.reader-bar .button:focus-visible {
   outline: 2px solid var(--focus);
   outline-offset: 2px;
 }
