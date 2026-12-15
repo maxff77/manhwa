@@ -17,10 +17,12 @@ import { useEffect, useState } from "react";
 import {
   type DownloadRecord,
   deleteDownload,
+  downloadChapter,
   formatBytes,
   getPreloadCap,
   getPreloadEnabled,
   listDownloads,
+  newDownload,
   PRELOAD_CAPS,
   setPreloadCap,
   setPreloadEnabled,
@@ -92,6 +94,32 @@ export function DownloadsSection() {
       alive = false;
     };
   }, []);
+
+  /** Capítulo que se está reintentando ahora (#55). */
+  const [retrying, setRetrying] = useState<string | null>(null);
+
+  const retry = async (row: DownloadRecord) => {
+    setRetrying(row.chapterId);
+    try {
+      const res = await fetch(
+        `/api/series/${row.slug}/chapters/${encodeURIComponent(row.externalId)}/pages`,
+      );
+      if (!res.ok) throw new Error(String(res.status));
+      const manifest = await res.json();
+      const done = await downloadChapter(
+        { ...newDownload(row.slug, row.externalId, manifest), origin: row.origin },
+        (record) =>
+          setRows((prev) => prev?.map((r) => (r.chapterId === record.chapterId ? record : r)) ?? prev),
+      );
+      if (done.state === "error") {
+        toast.danger(`No se pudo descargar el Capítulo ${chapterNumber.format(row.number)}. Inténtalo de nuevo.`);
+      }
+    } catch {
+      // DESIGN.md: un fallo nunca es silencioso.
+      toast.danger(`No se pudo descargar el Capítulo ${chapterNumber.format(row.number)}. Inténtalo de nuevo.`);
+    }
+    setRetrying(null);
+  };
 
   const remove = async (target: Confirming) => {
     const doomed = target.kind === "one" ? [target.row] : target.group.rows;
@@ -265,6 +293,19 @@ export function DownloadsSection() {
                         {row.origin === "auto" ? "Automática" : "Manual"}
                       </p>
                     </div>
+                    {row.state === "error" ? (
+                      <Button
+                        size="sm"
+                        variant="secondary"
+                        className="relative after:absolute after:-inset-y-1.5 after:inset-x-0 after:content-['']"
+                        isPending={retrying === row.chapterId}
+                        isDisabled={retrying !== null}
+                        onPress={() => void retry(row)}
+                        aria-label={`Reintentar la Descarga de ${row.seriesTitle}, Capítulo ${chapterNumber.format(row.number)}`}
+                      >
+                        Reintentar
+                      </Button>
+                    ) : null}
                     <Button
                       size="sm"
                       variant="ghost"

@@ -28,13 +28,17 @@ export async function startImageFixture(): Promise<ImageFixture> {
       res.end();
       return;
     }
-    res.writeHead(200, {
-      "Content-Type": "image/png",
-      "Content-Length": String(PNG_1x1.length),
-      "Access-Control-Allow-Origin": "*",
-      "Cache-Control": "no-store",
-    });
-    res.end(PNG_1x1);
+    // Las rutas bajo `/lento/` tardan 1,5 s: dejan una cola de Descargas en marcha el tiempo justo para cancelarla (#55).
+    const delay = path.startsWith("/lento/") ? 1500 : 0;
+    setTimeout(() => {
+      res.writeHead(200, {
+        "Content-Type": "image/png",
+        "Content-Length": String(PNG_1x1.length),
+        "Access-Control-Allow-Origin": "*",
+        "Cache-Control": "no-store",
+      });
+      res.end(PNG_1x1);
+    }, delay);
   });
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
   const address = server.address();

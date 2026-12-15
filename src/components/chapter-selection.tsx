@@ -9,6 +9,7 @@ import {
   listDownloads,
   newDownload,
 } from "@/lib/downloads";
+import { chapterNumber } from "@/lib/format";
 
 /**
  * Modo de selección de la página de la Serie (#51). La selección se modela por
@@ -38,6 +39,8 @@ type Selection = {
   enterWith: (number: number) => void;
   exit: () => void;
   start: () => void;
+  /** Reintentar un Capítulo en Error (#55), dentro o fuera del modo de selección. */
+  retry: (chapterId: string) => void;
 };
 
 const SelectionContext = createContext<Selection | null>(null);
@@ -88,14 +91,12 @@ export function SelectionProvider({
     setSelected(new Set());
   };
 
-  const start = async () => {
-    // Orden de lectura; las manuales ya descargadas no cuentan.
-    const queue = chapters
-      .filter((c) => selected.has(c.number) && !isLockedRecord(records.get(c.id)))
-      .sort((a, b) => a.number - b.number);
+  // `retrying`: Reintentar un Capítulo conserva su origen y no toca el modo ni la selección.
+  const run = async (queue: ChapterInfo[], retrying = false) => {
     if (queue.length === 0 || running) return;
     cancelled.current = false;
     setRunning({ done: 0, total: queue.length });
+    let failed = 0;
     for (const [index, chapter] of queue.entries()) {
       if (cancelled.current) break;
       try {
@@ -105,9 +106,13 @@ export function SelectionProvider({
         if (!res.ok) throw new Error(String(res.status));
         const manifest = await res.json();
         // Una automática seleccionada pasa a manual: newDownload es manual.
-        const done = await downloadChapter(newDownload(slug, chapter.externalId, manifest), (record) =>
-          setRecords((prev) => new Map(prev).set(record.chapterId, record)),
+        const fresh = newDownload(slug, chapter.externalId, manifest);
+        const done = await downloadChapter(
+          retrying ? { ...fresh, origin: records.get(chapter.id)?.origin ?? "manual" } : fresh,
+          (record) => setRecords((prev) => new Map(prev).set(record.chapterId, record)),
         );
+        // La cuota llena ya tiene su propio aviso: no cuenta otra vez en el final.
+        if (done.state === "error" && done.reason !== "cuota") failed++;
         if (done.state === "error" && done.reason === "cuota") {
           // Cuota llena (#35): rechazo claro con botón a Descargas para liberar espacio.
           toast.danger("No hay espacio en este dispositivo para guardar la Descarga", {
@@ -120,20 +125,35 @@ export function SelectionProvider({
               },
             },
           });
-        } else if (done.state === "error") {
-          // downloadChapter devuelve `error` sin lanzar cuando falla una Página: no puede ser silencioso.
-          toast.danger(`No se pudo descargar el Capítulo ${chapter.number}. Inténtalo de nuevo.`);
         }
       } catch {
-        // ponytail: el estado de error y «Reintentar» llegan con el ticket de fallos de #50;
-        // mientras, el fallo no pasa en silencio (DESIGN.md: un fallo nunca es silencioso).
-        toast.danger(`No se pudo descargar el Capítulo ${chapter.number}. Inténtalo de nuevo.`);
+        // Fallo antes de tener manifiesto: cuenta como fallido y se avisa al final (DESIGN.md: nunca en silencio).
+        failed++;
       }
       setRunning({ done: index + 1, total: queue.length });
     }
     setRunning(null);
-    exit();
+    if (!retrying) exit();
+    // Un fallo no detiene la cola: al terminar se avisa de cuántos fallaron.
+    if (failed > 0) {
+      toast.danger(
+        failed === 1
+          ? "1 Capítulo no se pudo descargar. Inténtalo de nuevo."
+          : `${failed} Capítulos no se pudieron descargar. Inténtalo de nuevo.`,
+        { timeout: 10000 },
+      );
+    }
   };
+
+  // Orden de lectura; las manuales ya descargadas no cuentan.
+  const start = () =>
+    run(
+      chapters
+        .filter((c) => selected.has(c.number) && !isLockedRecord(records.get(c.id)))
+        .sort((a, b) => a.number - b.number),
+    );
+
+  const retry = (chapterId: string) => run(chapters.filter((c) => c.id === chapterId), true);
 
   // El contador sale de aquí y no de selected.size: los registros locales cargan
   // de forma asíncrona y una manual ya hecha puede marcarse antes de que lleguen.
@@ -189,6 +209,7 @@ export function SelectionProvider({
       exit();
     },
     start: () => void start(),
+    retry: (chapterId) => void retry(chapterId),
   };
 
   return <SelectionContext.Provider value={value}>{children}</SelectionContext.Provider>;
@@ -342,9 +363,34 @@ export function ChapterPick({
 
 /** Estado del Capítulo leído del manifiesto local; nada si nunca se descargó. */
 export function ChapterState({ id, externalId }: { id: string; externalId: string }) {
-  const { records } = useSelection();
+  const { records, retry, running } = useSelection();
   const record = records.get(id);
   if (!record) return null;
+  if (record.state === "error") {
+    // Reintentar vive junto al Error (#55); el span del resto de estados no recibe toques.
+    return (
+      <span
+        data-testid={`capitulo-estado-${externalId}`}
+        className="absolute right-1 bottom-0.5 z-20 flex items-center gap-0.5 text-xs text-danger tabular-nums"
+      >
+        Error
+        <Button
+          isIconOnly
+          size="sm"
+          variant="ghost"
+          isDisabled={running !== null}
+          // Área táctil de 44 px sin cambiar el tamaño visual (DESIGN.md §Interaction).
+          className="relative size-6 min-w-6 after:absolute after:-inset-2.5 after:content-['']"
+          aria-label={`Reintentar Capítulo ${chapterNumber.format(record.number)}`}
+          onPress={() => retry(id)}
+        >
+          <svg aria-hidden="true" fill="none" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.75" viewBox="0 0 24 24">
+            <path d="M21 12a9 9 0 1 1-3-6.7M21 4v5h-5" />
+          </svg>
+        </Button>
+      </span>
+    );
+  }
   const text =
     record.state === "listo"
       ? record.origin === "auto"
@@ -354,9 +400,7 @@ export function ChapterState({ id, externalId }: { id: string; externalId: strin
         ? `${record.done}/${record.pages.length}`
         : record.state === "desactualizado"
           ? "Desactualizado"
-          : record.state === "error"
-            ? "Error"
-            : "Pendiente";
+          : "Pendiente";
   return (
     <span
       data-testid={`capitulo-estado-${externalId}`}

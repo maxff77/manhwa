@@ -13,8 +13,16 @@ test.use({ serviceWorkers: "allow", viewport: { width: 1280, height: 900 } });
 const PASSWORD = "contrasena-larga-123";
 const SERIE = "/series/academia-de-la-ascension";
 
-/** Serie con `count` Capítulos de 2 Páginas cada uno, servidas por el fixture local. */
-async function serieConCapitulos(images: ImageFixture, count: number) {
+/**
+ * Serie con `count` Capítulos de 2 Páginas cada uno, servidas por el fixture local.
+ * Los números de `rotos` apuntan a Páginas que responden 404 (descarga fallida, #55).
+ */
+async function serieConCapitulos(
+  images: ImageFixture,
+  count: number,
+  rotos: number[] = [],
+  lentos: number[] = [],
+) {
   const serie = await seedSeries();
   const source = await prisma.source.create({ data: { slug: "fake", name: "Fuente falsa" } });
   await prisma.seriesSource.create({
@@ -37,7 +45,9 @@ async function serieConCapitulos(images: ImageFixture, count: number) {
           data: {
             chapterId: chapter.id,
             position,
-            sourceUrl: images.url(`/academia/capitulo-${n}/${position}.png`),
+            sourceUrl: images.url(
+              `/${rotos.includes(n) ? "roto" : lentos.includes(n) ? "lento" : "academia"}/capitulo-${n}/${position}.png`,
+            ),
           },
         }),
       ),
@@ -295,6 +305,131 @@ test("Descargas agrupa por Serie y Borrar todo de esta Serie pide confirmación 
     await expect(grupo).toHaveCount(0);
     await expect(otra.getByTestId("descarga-otra-capitulo-1")).toBeVisible();
     expect(await cached()).toBe(1);
+  } finally {
+    await images.close();
+  }
+});
+
+test("un Capítulo que falla queda en Error, la cola sigue y al final avisa de cuántos fallaron", async ({
+  page,
+}) => {
+  const images = await startImageFixture();
+  try {
+    await serieConCapitulos(images, 3, [2]);
+    await entrar(page);
+    await page.goto("/");
+    await waitForServiceWorker(page);
+    await page.goto(SERIE);
+    await page.getByRole("button", { name: "Seleccionar", exact: true }).click();
+    await page.getByRole("button", { name: "Todos", exact: true }).click();
+    await page.getByTestId("descarga-barra").getByRole("button", { name: "Descargar (3)" }).click();
+
+    // El fallo del 2 no detiene la cola: el 1 y el 3 se descargan.
+    for (const n of [1, 3]) {
+      await expect(page.getByTestId(`capitulo-estado-capitulo-${n}`)).toContainText("Descargado", {
+        timeout: 20_000,
+      });
+    }
+    await expect(page.getByTestId("capitulo-estado-capitulo-2")).toContainText("Error");
+    // Al terminar se avisa de cuántos fallaron.
+    await expect(page.getByText("1 Capítulo no se pudo descargar")).toBeVisible();
+  } finally {
+    await images.close();
+  }
+});
+
+test("Reintentar en la Serie vuelve a descargar el Capítulo que falló", async ({ page }) => {
+  const images = await startImageFixture();
+  try {
+    const { chapters } = await serieConCapitulos(images, 2, [2]);
+    await entrar(page);
+    await page.goto("/");
+    await waitForServiceWorker(page);
+    await page.goto(SERIE);
+    await page.getByRole("button", { name: "Seleccionar", exact: true }).click();
+    await page.getByRole("checkbox", { name: /Capítulo 2$/ }).check({ force: true });
+    await page.getByTestId("descarga-barra").getByRole("button", { name: "Descargar (1)" }).click();
+    await expect(page.getByTestId("capitulo-estado-capitulo-2")).toContainText("Error", {
+      timeout: 20_000,
+    });
+
+    // La Fuente se recupera: las Páginas del Capítulo 2 vuelven a responder.
+    for (const position of [0, 1]) {
+      await prisma.page.updateMany({
+        where: { chapterId: chapters[1].id, position },
+        data: { sourceUrl: images.url(`/academia/capitulo-2/${position}.png`) },
+      });
+    }
+    await page.getByRole("button", { name: "Reintentar Capítulo 2" }).click();
+    await expect(page.getByTestId("capitulo-estado-capitulo-2")).toContainText("Descargado", {
+      timeout: 20_000,
+    });
+  } finally {
+    await images.close();
+  }
+});
+
+test("Reintentar en Descargas vuelve a descargar el Capítulo que falló", async ({ page }) => {
+  const images = await startImageFixture();
+  try {
+    const { chapters } = await serieConCapitulos(images, 2, [2]);
+    await entrar(page);
+    await page.goto("/");
+    await waitForServiceWorker(page);
+    await page.goto(SERIE);
+    await page.getByRole("button", { name: "Seleccionar", exact: true }).click();
+    await page.getByRole("checkbox", { name: /Capítulo 2$/ }).check({ force: true });
+    await page.getByTestId("descarga-barra").getByRole("button", { name: "Descargar (1)" }).click();
+    await expect(page.getByTestId("capitulo-estado-capitulo-2")).toContainText("Error", {
+      timeout: 20_000,
+    });
+
+    // La Fuente se recupera: las Páginas del Capítulo 2 vuelven a responder.
+    for (const position of [0, 1]) {
+      await prisma.page.updateMany({
+        where: { chapterId: chapters[1].id, position },
+        data: { sourceUrl: images.url(`/academia/capitulo-2/${position}.png`) },
+      });
+    }
+    await page.goto("/biblioteca#descargas");
+    const fila = page.getByTestId("descarga-capitulo-2");
+    await expect(fila).toContainText("Error");
+    await fila.getByRole("button", { name: /^Reintentar la Descarga/ }).click();
+    await expect(fila).toContainText("Listo", { timeout: 20_000 });
+    await expect(fila.getByRole("button", { name: /^Reintentar/ })).toHaveCount(0);
+  } finally {
+    await images.close();
+  }
+});
+
+test("Cancelar a mitad de la cola detiene lo pendiente y conserva lo ya descargado", async ({
+  page,
+}) => {
+  const images = await startImageFixture();
+  try {
+    // El 1 es rápido; el 2 y el 3 tardan: Cancelar cae con el 2 en curso.
+    await serieConCapitulos(images, 3, [], [2, 3]);
+    await entrar(page);
+    await page.goto("/");
+    await waitForServiceWorker(page);
+    await page.goto(SERIE);
+    await page.getByRole("button", { name: "Seleccionar", exact: true }).click();
+    await page.getByRole("button", { name: "Todos", exact: true }).click();
+    const barra = page.getByTestId("descarga-barra");
+    await barra.getByRole("button", { name: "Descargar (3)" }).click();
+    await expect(page.getByTestId("capitulo-estado-capitulo-1")).toContainText("Descargado", {
+      timeout: 20_000,
+    });
+
+    await barra.getByRole("button", { name: "Cancelar" }).click();
+    // Lo ya descargado se conserva y el Capítulo en curso termina.
+    await expect(page.getByTestId("capitulo-estado-capitulo-2")).toContainText("Descargado", {
+      timeout: 20_000,
+    });
+    await expect(page.getByTestId("capitulo-estado-capitulo-1")).toContainText("Descargado");
+    // El 3 tardaría 1,5 s: pasado ese tiempo no debe haber empezado.
+    await page.waitForTimeout(2500);
+    await expect(page.getByTestId("capitulo-estado-capitulo-3")).toHaveCount(0);
   } finally {
     await images.close();
   }
