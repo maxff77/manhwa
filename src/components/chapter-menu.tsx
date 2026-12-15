@@ -1,8 +1,8 @@
 "use client";
 
-import { AlertDialog, Button, Dropdown, Label } from "@heroui/react";
+import { AlertDialog, Button, Dropdown, Label, toast } from "@heroui/react";
 import { useRouter } from "next/navigation";
-import { useState, useTransition } from "react";
+import { useRef, useState, useTransition } from "react";
 
 import {
   type DownloadRecord,
@@ -10,6 +10,7 @@ import {
   downloadChapter,
   getDownload,
   newDownload,
+  reconcileDownload,
 } from "@/lib/downloads";
 
 /**
@@ -43,6 +44,9 @@ export function ChapterMenu({
   const url = `/api/series/${slug}/chapters/${externalId}/read`;
   const [download, setDownload] = useState<DownloadRecord | null>(null);
   const [downloading, setDownloading] = useState(false);
+  /** Manifiesto fresco de la última apertura del menú: volver a descargar un
+   * Capítulo `desactualizado` parte de él, no de la copia vieja. */
+  const manifestRef = useRef<Parameters<typeof newDownload>[2] | null>(null);
   /** Una Descarga manual nunca se borra sin confirmación (offline-pwa.md). */
   const [confirmDelete, setConfirmDelete] = useState(false);
 
@@ -51,21 +55,41 @@ export function ChapterMenu({
   // pintarse. Trae el id interno del Capítulo y sus Páginas, que es lo que la
   // Descarga guarda.
   const openMenu = async (open: boolean) => {
-    if (!open || download) return;
+    // Se revalida en CADA apertura, no solo la primera: con `download` ya
+    // cargado el menú nunca volvía a pedir el manifiesto y un Capítulo que la
+    // Fuente cambió se quedaba «Listo» para siempre.
+    if (!open || downloading) return;
     const res = await fetch(
       `/api/series/${slug}/chapters/${encodeURIComponent(externalId)}/pages`,
     ).catch(() => null);
     if (!res?.ok) return;
     const manifest = await res.json();
+    manifestRef.current = manifest;
     const saved = await getDownload(manifest.chapter.id);
-    setDownload(saved ?? newDownload(slug, externalId, manifest));
+    // Con red se revalida (offline-pwa.md): si la Fuente cambió las Páginas,
+    // el Capítulo pasa a `desactualizado` y se ofrece volver a descargarlo.
+    setDownload(
+      saved
+        ? await reconcileDownload(saved, manifest.pages)
+        : newDownload(slug, externalId, manifest),
+    );
   };
 
   const startDownload = async () => {
     if (!download || downloading) return;
     setDownloading(true);
     try {
-      setDownload(await downloadChapter(download, setDownload));
+      // Volver a descargar un Capítulo `desactualizado` parte del manifiesto
+      // fresco que trajo openMenu, no de la copia vieja: si no, las Páginas
+      // nuevas nunca se piden. Sin manifiesto (menú sin red) se reintenta con
+      // la copia que ya hay.
+      const base = manifestRef.current ?? {
+        series: { title: download.seriesTitle },
+        chapter: { id: download.chapterId, number: download.number },
+        pages: download.pages,
+      };
+      const fresh = newDownload(slug, externalId, base);
+      setDownload(await downloadChapter({ ...fresh, origin: download.origin }, setDownload));
     } catch {
       setDownload({ ...download, state: "error" });
     }
@@ -82,16 +106,18 @@ export function ChapterMenu({
     ? ""
     : download.state === "listo"
       ? "Borrar la Descarga"
-      : download.state === "descargando"
-        ? `Descargando ${download.done}/${download.pages.length}`
-        : download.state === "error"
-          ? "Error · Reintentar Descarga"
-          : "Descargar";
+      : download.state === "desactualizado"
+        ? "Desactualizado · Volver a descargar"
+        : download.state === "descargando"
+          ? `Descargando ${download.done}/${download.pages.length}`
+          : download.state === "error"
+            ? "Error · Reintentar Descarga"
+            : "Descargar";
 
-  // ponytail: sin aviso de error; un fallo (p. ej. sesión caducada) deja la casilla como estaba tras refrescar.
   const send = (method: "PUT" | "DELETE", query = "") =>
     startTransition(async () => {
-      await fetch(url + query, { method });
+      const res = await fetch(url + query, { method }).catch(() => null);
+      if (!res?.ok) toast.danger("No se pudo guardar el cambio. Inténtalo de nuevo.");
       router.refresh();
       setConfirming(false);
     });
@@ -108,7 +134,7 @@ export function ChapterMenu({
           aria-label={`Acciones del ${label}`}
           // Puntos en vertical: caben junto a números largos («17,15», «1234») en la casilla de 76 px.
           // Color y hover del <li>: el gris de `ghost` dejaba los puntos blancos sin contraste en «Nuevo».
-          className="absolute top-1.5 right-0.5 size-6 min-w-6 rounded-md text-current hover:bg-current/10"
+          className="absolute top-1.5 right-0.5 size-6 min-w-6 rounded-md text-current after:absolute after:-inset-2.5 after:content-[''] hover:bg-current/10"
         >
           <svg aria-hidden="true" viewBox="0 0 16 16" fill="currentColor" className="size-4">
             <circle cx="8" cy="3" r="1.25" />

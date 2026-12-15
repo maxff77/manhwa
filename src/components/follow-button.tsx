@@ -1,9 +1,9 @@
 "use client";
 
-import { Alert, Button, Switch } from "@heroui/react";
+import { Alert, Button, Switch, toast } from "@heroui/react";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, useTransition } from "react";
-import { subscribeToPush, type PushResult } from "@/lib/push-client";
+import { pushMessage, subscribeToPush, type PushResult } from "@/lib/push-client";
 
 /**
  * Seguir / dejar de seguir una Serie (#30). El estado inicial lo resuelve el
@@ -26,30 +26,41 @@ export function FollowButton({
   const [selected, setSelected] = useState(alerts);
   useEffect(() => setSelected(alerts), [alerts]);
   const [pushNotice, setPushNotice] = useState<PushResult | null>(null);
-  // ponytail: sin aviso de error; un fallo deja el estado como estaba tras refrescar.
   const send = (init: RequestInit) =>
     startTransition(async () => {
-      await fetch(`/api/series/${slug}/follow`, init);
+      const res = await fetch(`/api/series/${slug}/follow`, init).catch(() => null);
+      if (!res?.ok) toast.danger("No se pudo guardar el cambio. Inténtalo de nuevo.");
       router.refresh();
     });
+
+  /** Un solo camino para Seguir y para reactivar las alertas del interruptor. */
+  const askPush = async () => {
+    try {
+      const result = await subscribeToPush();
+      setPushNotice(result.kind === "subscribed" ? null : result);
+    } catch {
+      setPushNotice({ kind: "failed" });
+    }
+  };
 
   // El permiso se pide SOLO tras este clic, nunca al cargar la página
   // (alerts.md §Permiso). El Seguimiento se guarda igual si se deniega.
   const followAndAsk = () =>
     startTransition(async () => {
-      await fetch(`/api/series/${slug}/follow`, { method: "PUT" });
-      try {
-        const result = await subscribeToPush();
-        setPushNotice(result.kind === "subscribed" ? null : result);
-      } catch {
-        setPushNotice({ kind: "unsupported" });
-      }
+      const res = await fetch(`/api/series/${slug}/follow`, { method: "PUT" }).catch(() => null);
+      if (res?.ok) await askPush();
+      else toast.danger("No se pudo seguir la Serie. Inténtalo de nuevo.");
       router.refresh();
     });
 
   if (!following) {
     return (
       <div className="col-span-2 flex flex-col gap-2 lg:col-span-1">
+        {/* alerts.md §Permiso: la explicación corta va ANTES del clic, para que
+            el diálogo del navegador no llegue sin contexto. Nunca se pide al cargar. */}
+        <p className="text-sm text-pretty text-muted">
+          Al seguir, este dispositivo te avisa de los Capítulos nuevos. El navegador pedirá permiso.
+        </p>
         <Button
           data-testid="seguir-serie"
           variant="secondary"
@@ -94,14 +105,7 @@ export function FollowButton({
             });
             // Reintentar desde Ajustes (alerts.md §Permiso): encender las
             // alertas vuelve a pedir el permiso y registra el dispositivo.
-            if (next) {
-              try {
-                const result = await subscribeToPush();
-                setPushNotice(result.kind === "subscribed" ? null : result);
-              } catch {
-                setPushNotice({ kind: "unsupported" });
-              }
-            }
+            if (next) await askPush();
             router.refresh();
           });
         }}
@@ -124,15 +128,8 @@ export function FollowButton({
  * ya quedó guardado: esto explica qué falta, no deshace nada.
  */
 function PushNotice({ notice }: { notice: PushResult | null }) {
-  if (!notice) return null;
-  const text =
-    notice.kind === "ios-install"
-      ? "Para recibir Alertas en iPhone o iPad, instala Suki en la pantalla de inicio: Compartir → Añadir a pantalla de inicio. Luego vuelve a activar las alertas."
-      : notice.kind === "denied"
-        ? "Este navegador tiene bloqueadas las Alertas. Puedes permitirlas en los ajustes del sitio y volver a activarlas."
-        : notice.kind === "no-key"
-          ? "Las Alertas aún no están configuradas en este servidor."
-          : "Este navegador no admite Alertas Web Push. Seguirás viendo los Capítulos nuevos en tu Biblioteca.";
+  if (!notice || notice.kind === "subscribed") return null;
+  const text = pushMessage(notice);
   return (
     <Alert status="warning" role="status" className="lg:max-w-md">
       <Alert.Indicator />

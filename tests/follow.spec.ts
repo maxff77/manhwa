@@ -188,6 +188,61 @@ test("el Usuario apaga las alertas desde el interruptor y lo ve apagado al recar
   await expect(page.getByRole("switch", { name: "Alertas de Capítulos nuevos" })).not.toBeChecked();
 });
 
+test("la página explica las Alertas antes del clic en Seguir (alerts.md §Permiso)", async ({ page }) => {
+  await seguidoraEnNavegador(page, page.request);
+  const { serie } = await serieConVinculo();
+  await page.goto(`/series/${serie.slug}`);
+
+  // La explicación corta va ANTES del diálogo del navegador: sin ella el
+  // permiso llegaba sin contexto al primer clic.
+  await expect(
+    page.getByText("Al seguir, este dispositivo te avisa de los Capítulos nuevos"),
+  ).toBeVisible();
+});
+
+test("un alta de suscripción rechazada avisa y no deshace el Seguimiento", async ({ page }) => {
+  const user = await seguidoraEnNavegador(page, page.request);
+  const { serie } = await serieConVinculo();
+
+  // El arnés bloquea los SW y Chromium headless no tiene servicio push real,
+  // así que el camino natural corta antes del POST. Se sustituyen las tres
+  // APIs que lo preceden para que el cliente llegue al alta y reciba el 500:
+  // permiso concedido, registro con worker activo y suscripción del navegador.
+  await page.addInitScript(() => {
+    Object.defineProperty(Notification, "permission", { configurable: true, get: () => "granted" });
+    Object.defineProperty(navigator.serviceWorker, "getRegistration", {
+      configurable: true,
+      value: async () => ({
+        active: { state: "activated" },
+        pushManager: {
+          getSubscription: async () => ({
+            toJSON: () => ({
+              endpoint: "https://push.example/ana-portatil",
+              keys: { p256dh: "clave-publica", auth: "secreto" },
+            }),
+          }),
+        },
+      }),
+    });
+  });
+  await page.route("**/api/push/subscriptions", (route) =>
+    route.fulfill({ status: 500, contentType: "application/json", body: '{"error":"caído"}' }),
+  );
+  await page.goto(`/series/${serie.slug}`);
+  const alta = page.waitForResponse((r) => r.url().includes("/api/push/subscriptions"));
+  await page.getByTestId("seguir-serie").click();
+  expect((await alta).status()).toBe(500);
+
+  // Sin comprobar `response.ok` el cliente decía «suscrito» con un 500 y el
+  // dispositivo nunca recibía nada. El aviso debe salir; el Seguimiento queda.
+  // El `router.refresh()` posterior puede repintar la página: el localizador
+  // se reevalúa en cada reintento, así que no se ancla a un nodo concreto.
+  await expect(page.getByRole("status")).toContainText("No se pudo activar", { timeout: 15_000 });
+  await expect
+    .poll(() => prisma.follow.count({ where: { userId: user.id, seriesId: serie.id } }))
+    .toBe(1);
+});
+
 test("el Usuario deja de seguir desde la página y el botón vuelve a Seguir", async ({ page }) => {
   const user = await seguidoraEnNavegador(page, page.request);
   const { serie } = await serieConVinculo();
