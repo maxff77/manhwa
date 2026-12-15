@@ -7,6 +7,7 @@ import { useState, useTransition } from "react";
 import { closeSession } from "@/app/ajustes/actions";
 import { ErrorAlert, PasswordField } from "@/components/auth-parts";
 import { authClient } from "@/lib/auth-client";
+import { purgeDownloadQueue } from "@/lib/download-queue";
 import { purgeDownloads } from "@/lib/downloads";
 import { purgeProgressQueue } from "@/lib/progress-queue";
 import { pushMessage, subscribeToPush, unsubscribeFromPush } from "@/lib/push-client";
@@ -182,7 +183,8 @@ export function AccountSettings({
     } catch {
       // ponytail: best-effort, igual que la baja push.
     }
-    // Aparte: si la purga de Descargas falla, la cola igual se descarta.
+    // Aparte: si la purga de Descargas falla, las colas igual se descartan.
+    await purgeDownloadQueue();
     await purgeProgressQueue();
     await authClient.signOut();
     // Navegación de cliente: una recarga completa desconecta el documento.

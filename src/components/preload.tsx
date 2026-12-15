@@ -1,7 +1,9 @@
 "use client";
 
+import { toast } from "@heroui/react";
 import { useEffect } from "react";
 
+import { listDownloadQueue, resumeDownloadQueue } from "@/lib/download-queue";
 import { preloadNext } from "@/lib/downloads";
 import { flushProgress } from "@/lib/progress-queue";
 
@@ -13,7 +15,14 @@ import { flushProgress } from "@/lib/progress-queue";
 export function Preload() {
   useEffect(() => {
     // ponytail: best-effort; un fallo de red o de almacenamiento no debe romper la página.
-    void preloadNext().catch(() => {});
+    // #56: con cola manual pendiente la Precarga automática no corre; se decide al abrir.
+    void listDownloadQueue()
+      .then((pending) => (pending.length === 0 ? preloadNext() : undefined))
+      .catch(() => {});
+    // #56: la cola de descarga guardada continúa sola con un aviso visible.
+    void resumeDownloadQueue((count) =>
+      toast(count === 1 ? "Retomando la descarga de 1 Capítulo" : `Retomando la descarga de ${count} Capítulos`),
+    ).catch(() => {});
     void flushProgress();
     const onVisible = () => {
       if (document.visibilityState === "visible") void flushProgress();

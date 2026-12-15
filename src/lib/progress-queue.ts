@@ -1,5 +1,6 @@
 "use client";
 
+import { purgeDownloadQueue } from "@/lib/download-queue";
 import { purgeDownloads } from "@/lib/downloads";
 
 /**
@@ -150,6 +151,8 @@ async function sessionRejected() {
   const expires = Number(localStorage.getItem(EXPIRES_KEY));
   if (Number.isFinite(expires) && expires > Date.now()) {
     await purgeDownloads().catch(() => {});
+    // #56: la cola de descarga guardada es de la cuenta revocada; no debe retomarla otra.
+    await purgeDownloadQueue();
     await purgeProgressQueue();
   }
   // La cola se conserva para tras el login; en /entrar no se redirige otra vez

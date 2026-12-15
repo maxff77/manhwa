@@ -9,6 +9,7 @@ import {
   listDownloads,
   newDownload,
 } from "@/lib/downloads";
+import { dequeueDownloads, enqueueDownloads } from "@/lib/download-queue";
 import { chapterNumber } from "@/lib/format";
 
 /**
@@ -96,6 +97,8 @@ export function SelectionProvider({
     if (queue.length === 0 || running) return;
     cancelled.current = false;
     setRunning({ done: 0, total: queue.length });
+    // #56: la cola se guarda en el dispositivo para retomarla si se recarga la página.
+    await enqueueDownloads(slug, queue);
     let failed = 0;
     for (const [index, chapter] of queue.entries()) {
       if (cancelled.current) break;
@@ -130,8 +133,12 @@ export function SelectionProvider({
         // Fallo antes de tener manifiesto: cuenta como fallido y se avisa al final (DESIGN.md: nunca en silencio).
         failed++;
       }
+      // Terminado (listo o en Error) sale de la cola guardada: no se repite al reabrir.
+      await dequeueDownloads([chapter.id]);
       setRunning({ done: index + 1, total: queue.length });
     }
+    // Cancelar: lo que no llegó a empezar tampoco debe reaparecer.
+    await dequeueDownloads(queue.map((c) => c.id));
     setRunning(null);
     if (!retrying) exit();
     // Un fallo no detiene la cola: al terminar se avisa de cuántos fallaron.
