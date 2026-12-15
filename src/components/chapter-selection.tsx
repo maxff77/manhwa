@@ -418,19 +418,53 @@ export function ChapterState({ id, externalId }: { id: string; externalId: strin
   );
 }
 
+const MIB = 1024 * 1024;
+/** Máximo conocido por Capítulo real (1,4 a 7,8 MiB, offline-pwa.md): la estimación avisa con el peor caso. */
+const MAX_CHAPTER_BYTES = 7.8 * MIB;
+
 /** Barra fija inferior: Descargar (N) y Cancelar, con el avance total mientras corre. */
 export function SelectionBar() {
   const { active, pending, running, exit, start } = useSelection();
-  if (!active) return null;
   const count = pending;
+  // #57: espacio libre = cuota menos uso; null si el dispositivo no lo reporta (entonces no se avisa).
+  const [free, setFree] = useState<number | null>(null);
+  useEffect(() => {
+    if (!active) return;
+    // Sin dato fresco no se avisa: evita comparar la selección nueva con un espacio viejo.
+    setFree(null);
+    let alive = true;
+    void navigator.storage
+      ?.estimate?.()
+      .then(({ quota, usage }) => {
+        if (alive && quota !== undefined && usage !== undefined) setFree(quota - usage);
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [active, count]);
+  if (!active) return null;
+  const estimate = count * MAX_CHAPTER_BYTES;
+  const warn = free !== null && estimate > free;
+  const mib = (bytes: number) =>
+    Math.max(0, bytes / MIB).toLocaleString("es", { maximumFractionDigits: 0 });
   return (
     <>
     {/* La barra es fija: sin este hueco tapa los últimos Capítulos y no se pueden alcanzar. */}
-    <div aria-hidden="true" className="h-20 lg:col-span-full" />
+    <div aria-hidden="true" className={warn ? "h-36 lg:col-span-full" : "h-20 lg:col-span-full"} />
     <div
       data-testid="descarga-barra"
       className="fixed inset-x-0 bottom-0 z-30 border-t border-separator bg-overlay pb-[env(safe-area-inset-bottom)] shadow-overlay"
     >
+      {free !== null && estimate > free ? (
+        <p
+          role="status"
+          data-testid="descarga-aviso-espacio"
+          className="mx-auto w-full max-w-6xl px-4 pt-3 text-sm sm:px-6"
+        >
+          Puede que no quepa: en el peor caso la selección pesa hasta {mib(estimate)} MiB y quedan {mib(free)} MiB libres.
+        </p>
+      ) : null}
       <div className="mx-auto flex w-full max-w-6xl items-center justify-between gap-3 px-4 py-3 sm:px-6">
         <Button variant="tertiary" onPress={exit}>
           Cancelar

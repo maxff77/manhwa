@@ -559,3 +559,70 @@ test("la pulsación larga en un Capítulo entra al modo con ese Capítulo marcad
     await images.close();
   }
 });
+
+// Aviso de espacio antes de descargar (#57, padre #50): estima el peso con el máximo conocido
+// por Capítulo (7,8 MiB) y lo compara con el espacio libre (cuota menos uso).
+test("avisa si la selección no cabe en el espacio libre del dispositivo", async ({ page }) => {
+  const images = await startImageFixture();
+  try {
+    await serieConCapitulos(images, 3);
+    await entrar(page);
+    // Poco espacio: 20 MiB libres frente a 3 Capítulos de hasta 7,8 MiB (23,4 MiB).
+    await page.addInitScript(() => {
+      StorageManager.prototype.estimate = () =>
+        Promise.resolve({ quota: 20 * 1024 * 1024, usage: 0 });
+    });
+    await page.goto(SERIE);
+    await page.getByRole("button", { name: "Seleccionar", exact: true }).click();
+    await page.getByRole("button", { name: "Todos", exact: true }).click();
+    await expect(page.getByTestId("descarga-aviso-espacio")).toBeVisible();
+  } finally {
+    await images.close();
+  }
+});
+
+test("avisar por espacio nunca bloquea la descarga", async ({ page }) => {
+  const images = await startImageFixture();
+  try {
+    await serieConCapitulos(images, 3);
+    await entrar(page);
+    // Poco espacio: 20 MiB libres frente a 3 Capítulos de hasta 7,8 MiB (23,4 MiB).
+    await page.addInitScript(() => {
+      StorageManager.prototype.estimate = () =>
+        Promise.resolve({ quota: 20 * 1024 * 1024, usage: 0 });
+    });
+    await page.goto(SERIE);
+    await page.getByRole("button", { name: "Seleccionar", exact: true }).click();
+    await page.getByRole("button", { name: "Todos", exact: true }).click();
+    const barra = page.getByTestId("descarga-barra");
+    await expect(page.getByTestId("descarga-aviso-espacio")).toBeVisible();
+    // El aviso no bloquea: Descargar sigue habilitado y la descarga termina.
+    await expect(barra.getByRole("button", { name: "Descargar (3)" })).toBeEnabled();
+    await barra.getByRole("button", { name: "Descargar (3)" }).click();
+    await expect(page.getByTestId("capitulo-estado-capitulo-1")).toContainText("Descargado", {
+      timeout: 20_000,
+    });
+  } finally {
+    await images.close();
+  }
+});
+
+test("sin dato de espacio libre no avisa", async ({ page }) => {
+  const images = await startImageFixture();
+  try {
+    await serieConCapitulos(images, 3);
+    await entrar(page);
+    // El dispositivo no reporta espacio: estimate() no existe.
+    await page.addInitScript(() => {
+      Object.defineProperty(StorageManager.prototype, "estimate", { value: undefined });
+    });
+    await page.goto(SERIE);
+    await page.getByRole("button", { name: "Seleccionar", exact: true }).click();
+    await page.getByRole("button", { name: "Todos", exact: true }).click();
+    const barra = page.getByTestId("descarga-barra");
+    await expect(barra.getByRole("button", { name: "Descargar (3)" })).toBeEnabled();
+    await expect(page.getByTestId("descarga-aviso-espacio")).toHaveCount(0);
+  } finally {
+    await images.close();
+  }
+});
