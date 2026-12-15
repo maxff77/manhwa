@@ -222,3 +222,84 @@ test("descarga los Capítulos marcados con su estado y los ya descargados quedan
     await images.close();
   }
 });
+
+test("Descargas agrupa por Serie y Borrar todo de esta Serie pide confirmación y solo borra esa Serie", async ({
+  page,
+}) => {
+  const images = await startImageFixture();
+  try {
+    await serieConCapitulos(images, 2);
+    await entrar(page);
+    await page.goto("/");
+    await waitForServiceWorker(page);
+    await page.goto(SERIE);
+    await page.getByRole("button", { name: "Seleccionar", exact: true }).click();
+    await page.getByRole("checkbox", { name: /Capítulo 1$/ }).check({ force: true });
+    await page.getByRole("checkbox", { name: /Capítulo 2$/ }).check({ force: true });
+    await page.getByTestId("descarga-barra").getByRole("button", { name: "Descargar (2)" }).click();
+    await expect(page.getByTestId("capitulo-estado-capitulo-2")).toContainText("Descargado", {
+      timeout: 20_000,
+    });
+
+    // Otra Serie con una Descarga manual sembrada en el manifiesto local.
+    await page.evaluate(async () => {
+      const db = await new Promise<IDBDatabase>((resolve, reject) => {
+        const req = indexedDB.open("manhwa-downloads", 1);
+        req.onsuccess = () => resolve(req.result);
+        req.onerror = () => reject(req.error);
+      });
+      await new Promise<void>((resolve, reject) => {
+        const tx = db.transaction("chapters", "readwrite");
+        tx.objectStore("chapters").put({
+          chapterId: "otra-1",
+          slug: "otra-serie",
+          externalId: "otra-capitulo-1",
+          seriesTitle: "Otra Serie",
+          number: 1,
+          pages: [{ id: "otra-p1", position: 0 }],
+          state: "listo",
+          done: 0,
+          bytes: 0,
+          origin: "manual",
+          updatedAt: Date.now(),
+        });
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => reject(tx.error);
+      });
+      db.close();
+    });
+    const cached = () =>
+      page.evaluate(async () => (await (await caches.open("offline-pages")).keys()).length);
+    // Una Página de la otra Serie en Cache Storage: borrar la primera no debe tocarla.
+    await page.evaluate(async () => {
+      const cache = await caches.open("offline-pages");
+      await cache.put("/api/offline/pages/otra-p1", new Response("x"));
+    });
+    expect(await cached()).toBe(5);
+
+    await page.goto("/biblioteca#descargas");
+    const grupo = page.getByTestId("descargas-serie-academia-de-la-ascension");
+    const otra = page.getByTestId("descargas-serie-otra-serie");
+    await expect(grupo).toContainText("Academia de la Ascensión");
+    await expect(grupo.getByTestId("descarga-capitulo-1")).toBeVisible();
+    await expect(grupo.getByTestId("descarga-capitulo-2")).toBeVisible();
+    await expect(otra.getByTestId("descarga-otra-capitulo-1")).toBeVisible();
+
+    // Confirmación: Cancelar no borra nada.
+    await grupo.getByRole("button", { name: /^Borrar todo de esta Serie/ }).click();
+    const dialogo = page.getByRole("alertdialog");
+    await expect(dialogo.getByRole("heading", { name: "¿Borrar todo de esta Serie?" })).toBeVisible();
+    await dialogo.getByRole("button", { name: "Cancelar" }).click();
+    await expect(grupo.getByTestId("descarga-capitulo-1")).toBeVisible();
+    expect(await cached()).toBe(5);
+
+    // Confirmar borra los Capítulos de esa Serie y sus Páginas; la otra Serie queda.
+    await grupo.getByRole("button", { name: /^Borrar todo de esta Serie/ }).click();
+    await dialogo.getByRole("button", { name: "Borrar", exact: true }).click();
+    await expect(grupo).toHaveCount(0);
+    await expect(otra.getByTestId("descarga-otra-capitulo-1")).toBeVisible();
+    expect(await cached()).toBe(1);
+  } finally {
+    await images.close();
+  }
+});

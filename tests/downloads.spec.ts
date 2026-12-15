@@ -244,7 +244,11 @@ test("la sección Descargas de la Biblioteca muestra uso y borra la Descarga", a
     await page.goto("/biblioteca#descargas");
     await expect(page.getByRole("heading", { level: 2, name: "Descargas" })).toBeVisible();
     const fila = page.getByTestId("descarga-capitulo-1");
-    await expect(fila).toContainText("Academia de la Ascensión · Capítulo 1");
+    // La Serie es el título del grupo (#52); la fila solo lleva el Capítulo.
+    await expect(page.getByTestId("descargas-serie-academia-de-la-ascension")).toContainText(
+      "Academia de la Ascensión",
+    );
+    await expect(fila).toContainText("Capítulo 1");
     await expect(fila).toContainText("Listo");
     await expect(fila).toContainText("Manual");
     await expect(page.getByTestId("descargas-uso")).toContainText("1 Capítulo · 420 B");

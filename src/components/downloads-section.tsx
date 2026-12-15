@@ -9,6 +9,7 @@ import {
   ListBox,
   Select,
   Switch,
+  toast,
 } from "@heroui/react";
 import NextLink from "next/link";
 import { useEffect, useState } from "react";
@@ -35,16 +36,43 @@ const STATE_LABEL: Record<DownloadRecord["state"], string> = {
   error: "Error",
 };
 
+/** Descargas de una Serie, en orden de lectura. */
+type SeriesGroup = { slug: string; title: string; rows: DownloadRecord[]; bytes: number };
+
 /**
- * Sección Descargas de la Biblioteca (#34, offline-pwa.md): estado por Capítulo,
- * tamaño, uso total y borrar. El estado es local del dispositivo, así que se lee
- * en el cliente desde IndexedDB; el servidor no sabe qué hay descargado.
+ * Agrupa por Serie (#52). `rows` llega por actividad reciente: la Serie con la
+ * Descarga más reciente va primero y dentro de cada Serie manda el número.
+ */
+function groupBySeries(rows: DownloadRecord[]): SeriesGroup[] {
+  const groups = new Map<string, SeriesGroup>();
+  for (const row of rows) {
+    const group = groups.get(row.slug) ?? { slug: row.slug, title: row.seriesTitle, rows: [], bytes: 0 };
+    group.rows.push(row);
+    group.bytes += row.bytes;
+    groups.set(row.slug, group);
+  }
+  for (const group of groups.values()) group.rows.sort((a, b) => a.number - b.number);
+  return [...groups.values()];
+}
+
+const countLabel = (n: number) => (n === 1 ? "1 Capítulo" : `${n} Capítulos`);
+
+/** Qué espera confirmación de borrado: un Capítulo o todas las Descargas de una Serie. */
+type Confirming = { kind: "one"; row: DownloadRecord } | { kind: "series"; group: SeriesGroup };
+
+/**
+ * Sección Descargas de la Biblioteca (#34, #52, offline-pwa.md): Descargas
+ * agrupadas por Serie con estado por Capítulo, tamaño, uso total y borrar. El
+ * estado es local del dispositivo, así que se lee en el cliente desde IndexedDB;
+ * el servidor no sabe qué hay descargado. Borrar solo existe aquí y siempre
+ * pide confirmación; sin selección múltiple.
  */
 export function DownloadsSection() {
   const [rows, setRows] = useState<DownloadRecord[] | null>(null);
+  /** Clave de lo que se está borrando: un `chapterId` o `serie:<slug>`. */
   const [removing, setRemoving] = useState<string | null>(null);
-  /** Descarga pendiente de confirmar: una manual nunca se borra sin confirmación (offline-pwa.md). */
-  const [confirming, setConfirming] = useState<DownloadRecord | null>(null);
+  /** Una manual nunca se borra sin confirmación (offline-pwa.md). */
+  const [confirming, setConfirming] = useState<Confirming | null>(null);
   /** Precarga automática (#35): apagada por defecto; se lee del dispositivo al montar. */
   const [preload, setPreload] = useState(false);
   /** Tope de bytes para automáticas (#35): 500 MB, 1 GB o 2 GB. */
@@ -65,14 +93,28 @@ export function DownloadsSection() {
     };
   }, []);
 
-  const remove = async (row: DownloadRecord) => {
-    setRemoving(row.chapterId);
-    await deleteDownload(row.chapterId).catch(() => {});
-    setRows((prev) => prev?.filter((r) => r.chapterId !== row.chapterId) ?? prev);
+  const remove = async (target: Confirming) => {
+    const doomed = target.kind === "one" ? [target.row] : target.group.rows;
+    setRemoving(target.kind === "one" ? target.row.chapterId : `serie:${target.group.slug}`);
+    // Uno a uno: lo que falla se queda en la lista en vez de aparentar que se borró.
+    const gone = new Set<string>();
+    for (const row of doomed) {
+      const ok = await deleteDownload(row.chapterId).then(
+        () => true,
+        () => false,
+      );
+      if (ok) gone.add(row.chapterId);
+    }
+    setRows((prev) => prev?.filter((r) => !gone.has(r.chapterId)) ?? prev);
     setRemoving(null);
+    // DESIGN.md: un fallo de escritura nunca es silencioso.
+    if (gone.size < doomed.length) {
+      toast.danger("No se pudo borrar toda la Descarga. Inténtalo de nuevo.");
+    }
   };
 
   const total = rows?.reduce((sum, r) => sum + r.bytes, 0) ?? 0;
+  const groups = rows ? groupBySeries(rows) : [];
 
   return (
     <section id="descargas" aria-labelledby="descargas-title" className="flex flex-col gap-4">
@@ -82,7 +124,7 @@ export function DownloadsSection() {
         </h2>
         {rows && rows.length > 0 ? (
           <p className="text-sm text-muted tabular-nums" data-testid="descargas-uso">
-            {rows.length === 1 ? "1 Capítulo" : `${rows.length} Capítulos`} · {formatBytes(total)}
+            {countLabel(rows.length)} · {formatBytes(total)}
           </p>
         ) : null}
       </div>
@@ -157,60 +199,102 @@ export function DownloadsSection() {
               No has descargado ningún Capítulo
             </h3>
             <Card.Description>
-              Descarga un Capítulo desde su menú o desde el lector para leerlo sin conexión.
+              Abre una Serie y pulsa «Seleccionar» para descargar Capítulos y leerlos sin conexión.
             </Card.Description>
           </Card.Header>
         </Card>
       ) : (
-        <ul className="divide-y divide-separator overflow-hidden rounded-2xl bg-surface shadow-surface">
-          {rows.map((row) => (
-            <li
-              key={row.chapterId}
-              data-testid={`descarga-${row.externalId}`}
-              className="flex min-h-16 flex-wrap items-center gap-x-4 gap-y-2 px-5 py-3"
+        <div className="flex flex-col gap-6">
+          {groups.map((group) => (
+            <section
+              key={group.slug}
+              data-testid={`descargas-serie-${group.slug}`}
+              aria-labelledby={`descargas-serie-${group.slug}-title`}
+              className="flex flex-col gap-2"
             >
-              <div className="min-w-0 flex-1">
-                <NextLink
-                  href={`/series/${row.slug}/capitulo/${row.externalId}`}
-                  className="font-medium text-foreground underline-offset-4 hover:underline"
+              <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
+                <div className="min-w-0">
+                  <h3
+                    id={`descargas-serie-${group.slug}-title`}
+                    className="text-base font-semibold tracking-tight"
+                  >
+                    <NextLink
+                      href={`/series/${group.slug}`}
+                      className="underline-offset-4 hover:underline"
+                    >
+                      {group.title}
+                    </NextLink>
+                  </h3>
+                  <p className="text-sm text-muted tabular-nums">
+                    {countLabel(group.rows.length)} · {formatBytes(group.bytes)}
+                  </p>
+                </div>
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  isPending={removing === `serie:${group.slug}`}
+                  onPress={() => setConfirming({ kind: "series", group })}
+                  aria-label={`Borrar todo de esta Serie: ${group.title}`}
                 >
-                  {row.seriesTitle} · Capítulo {chapterNumber.format(row.number)}
-                </NextLink>
-                <p className="text-sm text-muted tabular-nums">
-                  {row.state === "descargando"
-                    ? `Descargando ${row.done}/${row.pages.length}`
-                    : STATE_LABEL[row.state]}
-                  {" · "}
-                  {formatBytes(row.bytes)}
-                  {" · "}
-                  {row.origin === "auto" ? "Automática" : "Manual"}
-                </p>
+                  Borrar todo de esta Serie
+                </Button>
               </div>
-              <Button
-                size="sm"
-                variant="ghost"
-                isPending={removing === row.chapterId}
-                onPress={() => setConfirming(row)}
-                aria-label={`Borrar la Descarga de ${row.seriesTitle}, Capítulo ${chapterNumber.format(row.number)}`}
-              >
-                Borrar
-              </Button>
-            </li>
+              <ul className="divide-y divide-separator overflow-hidden rounded-2xl bg-surface shadow-surface">
+                {group.rows.map((row) => (
+                  <li
+                    key={row.chapterId}
+                    data-testid={`descarga-${row.externalId}`}
+                    className="flex min-h-16 flex-wrap items-center gap-x-4 gap-y-2 px-5 py-3"
+                  >
+                    <div className="min-w-0 flex-1">
+                      <NextLink
+                        href={`/series/${row.slug}/capitulo/${row.externalId}`}
+                        className="font-medium text-foreground underline-offset-4 hover:underline"
+                      >
+                        Capítulo {chapterNumber.format(row.number)}
+                      </NextLink>
+                      <p className="text-sm text-muted tabular-nums">
+                        {row.state === "descargando"
+                          ? `Descargando ${row.done}/${row.pages.length}`
+                          : STATE_LABEL[row.state]}
+                        {" · "}
+                        {formatBytes(row.bytes)}
+                        {" · "}
+                        {row.origin === "auto" ? "Automática" : "Manual"}
+                      </p>
+                    </div>
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      isPending={removing === row.chapterId}
+                      onPress={() => setConfirming({ kind: "one", row })}
+                      aria-label={`Borrar la Descarga de ${row.seriesTitle}, Capítulo ${chapterNumber.format(row.number)}`}
+                    >
+                      Borrar
+                    </Button>
+                  </li>
+                ))}
+              </ul>
+            </section>
           ))}
-        </ul>
+        </div>
       )}
 
       <AlertDialog.Backdrop isOpen={confirming !== null} onOpenChange={(open) => !open && setConfirming(null)}>
         <AlertDialog.Container>
           <AlertDialog.Dialog className="sm:max-w-[400px]">
             <AlertDialog.Header>
-              <AlertDialog.Heading>¿Borrar esta Descarga?</AlertDialog.Heading>
+              <AlertDialog.Heading>
+                {confirming?.kind === "series" ? "¿Borrar todo de esta Serie?" : "¿Borrar esta Descarga?"}
+              </AlertDialog.Heading>
             </AlertDialog.Header>
             <AlertDialog.Body>
               <p>
-                {confirming
-                  ? `${confirming.seriesTitle}, Capítulo ${chapterNumber.format(confirming.number)}. Sin ella necesitas conexión para leerlo.`
-                  : ""}
+                {confirming?.kind === "series"
+                  ? `${confirming.group.title}: ${countLabel(confirming.group.rows.length)} (${formatBytes(confirming.group.bytes)}). Sin ellos necesitas conexión para leerlos.`
+                  : confirming
+                    ? `${confirming.row.seriesTitle}, Capítulo ${chapterNumber.format(confirming.row.number)}. Sin ella necesitas conexión para leerlo.`
+                    : ""}
               </p>
             </AlertDialog.Body>
             <AlertDialog.Footer>
@@ -219,11 +303,10 @@ export function DownloadsSection() {
               </Button>
               <Button
                 variant="danger"
-                isPending={removing === confirming?.chapterId}
                 onPress={() => {
-                  const row = confirming;
+                  const target = confirming;
                   setConfirming(null);
-                  if (row) void remove(row);
+                  if (target) void remove(target);
                 }}
               >
                 Borrar
