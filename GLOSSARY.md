@@ -119,3 +119,11 @@ _Avoid_: caché, copia offline
 **Precarga automática**:
 Descarga que la aplicación inicia sin una petición explícita del Usuario, bajo su permiso, del próximo Capítulo no leído de una Serie en lectura.
 _Avoid_: autodescarga, descarga automática
+
+**Selección**:
+Modo de la página de una Serie en el que un Usuario marca Capítulos (por casilla, atajo o Rango) para descargarlos juntos. Es la única vía para crear una Descarga (manual, a diferencia de la Precarga automática). El Rango es el atajo que marca todos los Capítulos entre dos Capítulos tocados. Se guarda por número de Capítulo, no por posición.
+_Avoid_: lote, multiselección
+
+**Cola de descarga**:
+Capítulos pendientes de descargar, en orden de lectura y de uno en uno. Se guarda en el dispositivo, se retoma sola al reabrir la app y se purga al cerrar sesión. Un fallo deja en error solo a ese Capítulo; Cancelar quita lo que falta y conserva lo ya descargado.
+_Avoid_: cola de bajada

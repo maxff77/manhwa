@@ -24,10 +24,17 @@ Spec del ticket [#9](https://github.com/maxff77/manhwa/issues/9). Qué funciona 
 
 ## UI y cola
 
-- Botón «Descargar» en el lector y en la lista de Capítulos.
-- Sección «Descargas» en la Biblioteca: estado por Capítulo, tamaño, uso total y borrar.
+- **Descargar solo se hace desde la página de la Serie**, con el modo de **Selección**: botón «Seleccionar» (o pulsación larga en móvil), casillas por Capítulo, atajos «Todos», «Los que no he leído», «Del Capítulo donde voy en adelante» y «Rango», y barra fija inferior con «Descargar (N)» y «Cancelar». Sin sesión no aparece «Seleccionar».
+- La Selección se guarda por número de Capítulo, no por posición: «Rango» no depende del orden ni de la agrupación por mes.
+- Los Capítulos con Descarga manual lista salen marcados e inactivos y no cuentan en el contador. Una Precarga automática lista sigue seleccionable y cuenta; al descargarla pasa a Descarga manual.
+- El estado por Capítulo en la Serie se lee del manifiesto local (IndexedDB), nunca de la Fuente. La barra muestra el avance total («Descargando N de M»).
+- **El lector y el menú «⋮» del Capítulo no tienen acción ni marca de Descarga.** Siguen leyendo la copia local cache-first y reconciliando a `desactualizado`, que es lectura.
+- Sección «Descargas» en la Biblioteca, agrupada por Serie: estado por Capítulo, tamaño, uso total, «Reintentar» en los Capítulos con error y borrar. Borrar existe solo aquí: de uno en uno o «Borrar todo de esta Serie», siempre con confirmación si es manual.
 - Estados: `pendiente`, `descargando (n/m)`, `listo`, `desactualizado`, `error`.
-- Cola persistida en IndexedDB; un Capítulo a la vez, 4 imágenes en paralelo.
+- **Cola de descarga** persistida en su propia base IndexedDB (separada de la de Descargas); un Capítulo a la vez, en orden de lectura, 4 imágenes en paralelo. Se retoma sola al abrir la app con un aviso visible.
+- Un fallo deja en `error` solo a ese Capítulo y la cola sigue; al terminar se avisa de cuántos fallaron. Si falla la petición del manifiesto no se crea registro: el Capítulo cuenta como fallido pero no muestra «Error» ni «Reintentar». «Cancelar» detiene lo que no ha empezado y conserva lo descargado; el Capítulo en curso termina.
+- Al retomar la cola guardada, una entrada se conserva ante 5xx, 408 o 429 al pedir el manifiesto, y se saca ante cualquier otro 4xx. En una descarga lanzada desde la Serie, cualquier respuesta no OK cuenta como fallo.
+- La Precarga automática no corre mientras haya cola manual pendiente; se comprueba una sola vez al abrir la app.
 - La cola corre con la app abierta: Background Sync no existe en iOS ni Firefox.
 
 ## Cuota y evicción
@@ -43,6 +50,7 @@ Cache Storage e IndexedDB comparten la cuota del origen. Cifras verificadas el 2
 - `navigator.storage.estimate().quota` **no es fiable en Chrome**: devuelve `usage + 10 GiB` artificial. Los topes se imponen en la app y se captura `QuotaExceededError`.
 - `navigator.storage.persist()` se pide en la primera Descarga. Chrome y Safari deciden por heurística sin preguntar; Firefox pregunta. En Safari **no** evita el borrado ITP.
 - **iOS**: sin instalar en la pantalla de inicio, WebKit borra el almacenamiento escribible por script tras 7 días sin uso. La app avisa con instrucciones y muestra un aviso persistente en Descargas mientras no esté instalada.
+- **Aviso de espacio**: la barra de Selección estima el peso con el máximo conocido por Capítulo (7,8 MiB) y avisa si supera el espacio libre (cuota menos uso). Nunca bloquea «Descargar» y, si el dispositivo no reporta espacio, no aparece. Como `quota` no es fiable en Chrome, allí casi nunca saltará.
 - **Cuota llena**: antes de descargar se comprueba el espacio con el tope propio; si no cabe, se evictan automáticas no leídas empezando por la más antigua. Si aun así no cabe, se rechaza con mensaje claro y botón a Descargas. Nunca se borra una Descarga manual sin confirmación.
 
 ## Transporte de imágenes
@@ -73,15 +81,16 @@ Por eso **las Descargas usan un proxy propio de solo streaming**:
 
 - **Sin TTL**: una Descarga no expira.
 - Al abrir un Capítulo descargado con red, se revalida el manifiesto (número y URLs de Páginas). Si cambió, el Capítulo pasa a `desactualizado` y se ofrece «volver a descargar»; hasta entonces se sirve la copia local.
+- La revalidación ocurre solo al abrir el Capítulo en el lector. La Serie lee el manifiesto local, así que puede seguir mostrando «Descargado» hasta entonces.
 - Si la Fuente borró el Capítulo, la copia sigue legible hasta que el Usuario la borre.
 
 ## Progreso sin conexión
 
 - La posición de lectura se guarda en IndexedDB y se sincroniza al recuperar red, al abrir la app y al volver a ella; sin depender de Background Sync.
 - Conflicto: última escritura gana, con timestamp del servidor al recibir la sincronización.
-- **Sesión rechazada** (401) con la sesión local aún vigente por fecha → cuenta revocada o borrada: se purgan las Descargas y se pide login. El cliente guarda el `expiresAt` de la sesión para distinguir caducidad de revocación.
+- **Sesión rechazada** (401) con la sesión local aún vigente por fecha → cuenta revocada o borrada: se purgan las Descargas y la Cola de descarga, y se pide login. El cliente guarda el `expiresAt` de la sesión para distinguir caducidad de revocación.
 - **Sesión caducada por tiempo** → se conservan las Descargas y se pide login al reconectar.
-- **Cierre de sesión explícito** → se purgan las Descargas y la cola de Progreso pendiente.
+- **Cierre de sesión explícito** → se purgan las Descargas, la cola de Progreso pendiente y la Cola de descarga.
 
 ## Límites medidos (2026-11-14)
 
@@ -91,7 +100,8 @@ Por eso **las Descargas usan un proxy propio de solo streaming**:
 
 ## Fuera de alcance
 
-- Descargar una Serie como unidad atómica. Si se añade, será una cola de Capítulos.
+- Descargar una Serie como unidad atómica: «Todos» en la Selección solo encola sus Capítulos.
+- Borrar varios Capítulos a la vez en Descargas.
 - Catálogo y búsqueda offline.
 - Registro de Descargas en el servidor y estado entre dispositivos.
 - Background Sync más allá de Chrome.
@@ -107,6 +117,8 @@ Por eso **las Descargas usan un proxy propio de solo streaming**:
 - [ ] App shell precacheado y página offline para rutas no cacheadas.
 - [ ] `GET /api/offline/pages/<pageId>` valida el id, resuelve `sourceUrl`, hace streaming y no acepta URLs.
 - [ ] Descarga de un Capítulo: N imágenes, 4 en paralelo, progreso n/m, estado en IndexedDB.
+- [ ] Selección en la Serie con atajos, Rango por número de Capítulo y cola de descarga persistente que se retoma sola.
+- [ ] Lector y menú «⋮» sin acción ni marca de Descarga.
 - [ ] Cache Storage con clave por `pageId`; servido cache-first.
 - [ ] Revalidación del manifiesto al abrir con red; estado `desactualizado`.
 - [ ] Cuota: aviso iOS sin instalar, uso visible, evicción de automáticas, rechazo claro.
