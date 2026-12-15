@@ -8,6 +8,14 @@ test("POST /api/image-errors acepta el beacon y no escribe estado", async ({ req
   expect(response.status()).toBe(204);
 });
 
+test("POST /api/image-errors acepta la URL propia y relativa de la Página (#60)", async ({ request }) => {
+  const response = await request.post("/api/image-errors", {
+    data: { pageId: "page-1", chapterId: "chapter-1", url: "/api/pages/page-1" },
+  });
+
+  expect(response.status()).toBe(204);
+});
+
 test("POST /api/image-errors rechaza forma inválida o payload grande con 400", async ({ request }) => {
   for (const data of [
     {},

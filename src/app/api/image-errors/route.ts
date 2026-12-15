@@ -33,7 +33,8 @@ function validString(value: unknown, max: number): value is string {
 function httpUrl(value: unknown): value is string {
   if (!validString(value, MAX_URL_LENGTH)) return false;
   try {
-    const url = new URL(value);
+    // La URL de la Página ahora es propia y relativa (#60): se resuelve contra una base dummy.
+    const url = new URL(value, "http://base.invalid");
     return url.protocol === "http:" || url.protocol === "https:";
   } catch {
     return false;

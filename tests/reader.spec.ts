@@ -90,10 +90,12 @@ test("una imagen fallida reintenta con cache-buster y luego ofrece reintentar; e
   try {
     const { chapters } = await serieConLector(images);
     // La primera Página apunta a una ruta que responde 404 siempre.
-    await prisma.page.update({
+    const rotaDb = await prisma.page.update({
       where: { chapterId_position: { chapterId: chapters[1].id, position: 0 } },
       data: { sourceUrl: images.url("/roto/0.png") },
     });
+    // El navegador pide la URL propia (#60), no la de origen.
+    const propia = `/api/pages/${rotaDb.id}`;
 
     const beacons: Array<{ pageId: string; chapterId: string; url: string }> = [];
     await page.route("**/api/image-errors", async (route) => {
@@ -102,7 +104,7 @@ test("una imagen fallida reintenta con cache-buster y luego ofrece reintentar; e
     });
     const intentos: string[] = [];
     page.on("request", (req) => {
-      if (req.url().includes("/roto/")) intentos.push(req.url());
+      if (req.url().includes(propia)) intentos.push(req.url());
     });
 
     await page.goto("/series/academia-de-la-ascension/capitulo/capitulo-2");
@@ -114,7 +116,7 @@ test("una imagen fallida reintenta con cache-buster y luego ofrece reintentar; e
     await expect.poll(() => intentos.length).toBe(2);
     expect(intentos[1]).toContain("retry=1");
     await expect.poll(() => beacons.length).toBeGreaterThanOrEqual(2);
-    expect(beacons[0]).toMatchObject({ chapterId: chapters[1].id, url: images.url("/roto/0.png") });
+    expect(beacons[0]).toMatchObject({ chapterId: chapters[1].id, url: propia });
 
     // «Reintentar» vuelve a pedir la imagen con una URL nueva (cache-buster
     // distinto): el navegador no reutiliza el 404 anterior. Al fallar otra vez

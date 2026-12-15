@@ -315,7 +315,8 @@ export function Reader() {
         }
         if (!alive) return;
         // `shown` ya decide qué Páginas salen de Cache Storage (#34): con copia
-        // `listo` o `desactualizado` son las locales; sin ella, el hotlink.
+        // `listo` o `desactualizado` son las locales; sin ella, las URLs propias
+        // de /api/pages/<id> (#60).
         setRatios(saved);
         setRead(readRef.current);
         setManifest(shown);
@@ -616,9 +617,10 @@ export function Reader() {
           const { tries, bust } = attempts[p.id] ?? { tries: 0, bust: 0 };
           const broken = tries >= 2;
           // El cache-buster cambia en cada intento manual: con la misma URL el
-          // navegador reutiliza el 404 cacheado y no vuelve a pedirla. Solo al
-          // hotlink: una Descarga se sirve por pageId exacto, y añadirle query
-          // haría fallar el match del SW y volver a pedir la Página al proxy.
+          // navegador reutiliza el 404 cacheado y no vuelve a pedirla. Solo a la
+          // URL propia online (/api/pages/<id>): una Descarga se sirve por pageId
+          // exacto, y añadirle query haría fallar el match del SW y volver a
+          // pedir la Página al proxy.
           const local = p.url.startsWith("/api/offline/pages/");
           const src =
             tries === 1 && !local

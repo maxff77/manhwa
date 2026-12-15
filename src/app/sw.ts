@@ -39,6 +39,13 @@ const serwist = new Serwist({
       matcher: ({ url, sameOrigin }) => sameOrigin && url.pathname.startsWith("/api/offline/pages/"),
       handler: new CacheFirst({ cacheName: "offline-pages" }),
     },
+    // Páginas del lector (#60): el default de Serwist las atraparía con su regla
+    // NetworkFirst de `/api/` (caché «apis», 16 entradas, espera de 10 s). Solo red:
+    // la caché larga es la del navegador, no la del SW.
+    {
+      matcher: ({ url, sameOrigin }) => sameOrigin && url.pathname.startsWith("/api/pages/"),
+      handler: new NetworkOnly(),
+    },
     // Catálogo y Búsqueda: solo con red, sin fallback (offline-pwa.md).
     {
       matcher: ({ url, sameOrigin, request }) =>

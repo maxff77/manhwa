@@ -53,11 +53,16 @@ test("GET pages devuelve el manifiesto con Páginas 0-based, anterior y siguient
     title: "Academia de la Ascensión",
   });
   expect(body.chapter).toMatchObject({ id: chapters[1].id, number: 2, title: null });
-  expect(body.pages).toEqual([
-    { id: expect.any(String), position: 0, url: "https://media.example/academia/capitulo-2/0.webp" },
-    { id: expect.any(String), position: 1, url: "https://media.example/academia/capitulo-2/1.webp" },
-    { id: expect.any(String), position: 2, url: "https://media.example/academia/capitulo-2/2.webp" },
-  ]);
+  // Solo URLs propias (#60): el host de origen no sale en el manifiesto.
+  expect(body.pages).toEqual(
+    [0, 1, 2].map((position) => ({
+      id: expect.any(String),
+      position,
+      url: expect.stringMatching(/^\/api\/pages\/[^/]+$/),
+    })),
+  );
+  for (const page of body.pages) expect(page.url).toBe(`/api/pages/${page.id}`);
+  expect(JSON.stringify(body)).not.toContain("media.example");
   expect(body.prevChapter).toEqual({ externalId: "capitulo-1", number: 1 });
   expect(body.nextChapter).toEqual({ externalId: "capitulo-3", number: 3 });
   // La lista entera alimenta el selector de Capítulos del lector.

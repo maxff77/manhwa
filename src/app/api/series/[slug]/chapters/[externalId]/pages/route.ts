@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { syncChapterPages } from "@/ingest/pages";
 import { prisma } from "@/lib/db";
+import { pageUrl } from "@/lib/image-url";
 import { getSourceAdapter } from "@/sources/registry";
 import { SourceError } from "@/sources/types";
 
@@ -61,7 +62,7 @@ export async function GET(_request: Request, { params }: Params) {
   const pages = await prisma.page.findMany({
     where: { chapterId: chapter.id },
     orderBy: { position: "asc" },
-    select: { id: true, position: true, sourceUrl: true },
+    select: { id: true, position: true },
   });
   // Lista completa para el selector del lector; los vecinos salen de ella
   // (misma Serie y Fuente: identidad completa).
@@ -83,7 +84,7 @@ export async function GET(_request: Request, { params }: Params) {
         title: chapter.title,
         publishedAt: chapter.publishedAt,
       },
-      pages: pages.map((page) => ({ id: page.id, position: page.position, url: page.sourceUrl })),
+      pages: pages.map((page) => ({ id: page.id, position: page.position, url: pageUrl(page.id) })),
       prevChapter: prev,
       nextChapter: next,
       chapters,
