@@ -22,6 +22,7 @@ import { Synopsis } from "@/components/synopsis";
 import { syncSeries } from "@/ingest/catalog";
 import { loadCollectionCards } from "@/lib/collections";
 import { prisma } from "@/lib/db";
+import { coverAbsoluteUrl, coverUrl } from "@/lib/image-url";
 import { STATUS_LABEL, chapterNumber, genreLabel, timeAgo } from "@/lib/format";
 import { getSession } from "@/lib/session";
 import { getSourceAdapter } from "@/sources/registry";
@@ -45,7 +46,7 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
   return {
     title: serie.title,
     description: serie.synopsis?.slice(0, 160),
-    openGraph: serie.coverSourceUrl ? { images: [serie.coverSourceUrl] } : undefined,
+    openGraph: serie.coverSourceUrl ? { images: [coverAbsoluteUrl(slug)] } : undefined,
   };
 }
 
@@ -138,7 +139,7 @@ export default async function SeriesPage({
           {serie.coverSourceUrl ? (
             <img
               alt=""
-              src={serie.coverSourceUrl}
+              src={coverUrl(serie.slug)}
               decoding="async"
               referrerPolicy="no-referrer"
               className="absolute inset-0 -z-20 size-full scale-125 object-cover blur-2xl saturate-150 motion-safe:animate-[cover-wash_1100ms_cubic-bezier(0.16,1,0.3,1)_both]"
@@ -154,7 +155,7 @@ export default async function SeriesPage({
               {serie.coverSourceUrl ? (
                 <img
                   alt={`Portada de ${serie.title}`}
-                  src={serie.coverSourceUrl}
+                  src={coverUrl(serie.slug)}
                   decoding="async"
                   fetchPriority="high"
                   referrerPolicy="no-referrer"

@@ -2,19 +2,11 @@ import { withReticle } from '@reticlehq/next';
 import { withSerwist } from "@serwist/turbopack";
 import type { NextConfig } from "next";
 
-// `TEST_IMAGE_ORIGIN` solo lo pone el arnés de tests (playwright.config.ts):
-// las Páginas de fixture se sirven desde un origen local. Sin variable, la CSP
-// de producción admite únicamente 'self' y el CDN de Olympus (image-pipeline.md).
-const imageOrigins = [
-  "'self'",
-  "https://media.imagesolymp.xyz",
-  "https://img.imolbl1.site",
-  ...(process.env.TEST_IMAGE_ORIGIN ? [process.env.TEST_IMAGE_ORIGIN] : []),
-].join(" ");
-
+// Todas las imágenes salen de nuestro origen (#59): si algo apunta al dominio
+// de la Fuente, el navegador lo bloquea.
 const csp = [
   "default-src 'self'",
-  `img-src ${imageOrigins} data: blob:`,
+  "img-src 'self' data: blob:",
   "script-src 'self' 'unsafe-inline' 'unsafe-eval'",
   "style-src 'self' 'unsafe-inline'",
   "font-src 'self' data:",

@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/db";
+import { coverOf, coverUrl } from "@/lib/image-url";
 
 /** Una Serie de una Colección tal como la pintan la vitrina y el modo «Editar»; un hueco llega sin datos. */
 export type CollectionSeriesRow = {
@@ -39,7 +40,7 @@ export async function loadCollectionRows(collectionId: string, userId: string): 
     ...row,
     slug: row.unavailable ? null : row.slug,
     title: row.unavailable ? null : row.title,
-    coverUrl: row.unavailable ? null : row.coverUrl,
+    coverUrl: row.unavailable ? null : coverOf(row.slug, row.coverUrl),
     number: row.unavailable ? null : row.number,
   }));
 }
@@ -64,8 +65,8 @@ export async function loadCollectionCards(userId: string, seriesId = ""): Promis
            (SELECT count(*) FROM "collection_series" cs
               JOIN "series" s ON s."id" = cs."seriesId"
              WHERE cs."collectionId" = c."id" AND s."deletedAt" IS NULL) AS "count",
-           COALESCE((SELECT array_agg(v."coverSourceUrl" ORDER BY v."position") FROM (
-              SELECT s2."coverSourceUrl", cs2."position" FROM "collection_series" cs2
+           COALESCE((SELECT array_agg(CASE WHEN v."coverSourceUrl" IS NULL THEN NULL ELSE v."slug" END ORDER BY v."position") FROM (
+              SELECT s2."slug", s2."coverSourceUrl", cs2."position" FROM "collection_series" cs2
                 JOIN "series" s2 ON s2."id" = cs2."seriesId"
                WHERE cs2."collectionId" = c."id" AND s2."deletedAt" IS NULL
                ORDER BY cs2."position" ASC LIMIT 3
@@ -76,5 +77,10 @@ export async function loadCollectionCards(userId: string, seriesId = ""): Promis
     WHERE c."userId" = ${userId}
     ORDER BY c."createdAt" DESC
   `;
-  return rows.map((row) => ({ ...row, count: Number(row.count) }));
+  // El SQL devuelve el slug de cada Serie con portada; la URL propia se calcula aquí.
+  return rows.map((row) => ({
+    ...row,
+    count: Number(row.count),
+    covers: row.covers.map((slug) => (slug ? coverUrl(slug) : null)),
+  }));
 }

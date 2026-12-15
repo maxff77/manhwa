@@ -1,5 +1,6 @@
 import { SiteHeader } from "@/components/site-header";
 import { prisma } from "@/lib/db";
+import { coverUrl } from "@/lib/image-url";
 
 // Por petición, como la home: estático, el build hornearía las portadas de su
 // base y `useSearchParams` de los formularios pediría un Suspense.
@@ -21,9 +22,9 @@ export default async function AuthLayout({ children }: { children: React.ReactNo
     where: { coverSourceUrl: { not: null }, erotic: false },
     orderBy: { updatedAt: "desc" },
     take: 32,
-    select: { coverSourceUrl: true },
+    select: { slug: true },
   });
-  const covers = series.map((s) => s.coverSourceUrl as string);
+  const covers = series.map((s) => coverUrl(s.slug));
   const columns = DRIFT.map((_, i) => covers.filter((_, j) => j % DRIFT.length === i));
 
   return (

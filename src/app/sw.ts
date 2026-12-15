@@ -39,11 +39,12 @@ const serwist = new Serwist({
       matcher: ({ url, sameOrigin }) => sameOrigin && url.pathname.startsWith("/api/offline/pages/"),
       handler: new CacheFirst({ cacheName: "offline-pages" }),
     },
-    // Páginas del lector (#60): el default de Serwist las atraparía con su regla
-    // NetworkFirst de `/api/` (caché «apis», 16 entradas, espera de 10 s). Solo red:
-    // la caché larga es la del navegador, no la del SW.
+    // Páginas del lector (#60) y portadas (#61): el default de Serwist las atraparía
+    // con su regla NetworkFirst de `/api/` (caché «apis», 16 entradas, espera de 10 s).
+    // Solo red: la caché larga es la del navegador, no la del SW.
     {
-      matcher: ({ url, sameOrigin }) => sameOrigin && url.pathname.startsWith("/api/pages/"),
+      matcher: ({ url, sameOrigin }) =>
+        sameOrigin && (url.pathname.startsWith("/api/pages/") || url.pathname.startsWith("/api/covers/")),
       handler: new NetworkOnly(),
     },
     // Catálogo y Búsqueda: solo con red, sin fallback (offline-pwa.md).
@@ -64,7 +65,7 @@ const serwist = new Serwist({
     // default de Serwist. Medido (#32): cuando el worker hace
     // respondWith(fetch(request)) sobre un <img> no-cors de otro origen, el
     // re-fetch falla con net::ERR_FAILED y la petición nunca sale — se rompían
-    // las portadas y las Páginas del lector (hotlink directo, image-pipeline.md).
+    // las portadas y las Páginas del lector (entonces hotlink directo). Desde #59 las imágenes salen de nuestro origen y las sirven las reglas NetworkOnly de arriba; esta regla sigue valiendo para cualquier otro origen.
     // Sin respondWith el navegador hace la petición original y cargan.
     // Por eso se descartan también las reglas RegExp del default (imágenes,
     // fuentes de Google, catch-all): matchean por extensión sin mirar el origen.

@@ -1,16 +1,15 @@
 import { expect, test } from "./support/db";
 
 /**
- * La CSP de imágenes debe admitir el CDN que la Fuente usa HOY. Olympus migró
- * de `media.imagesolymp.xyz` (cert autofirmado, muerto) a `img.imolbl1.site`;
- * sin el host nuevo en `img-src` el navegador bloquea TODA portada y Página,
- * medido con Chromium: `requestfailed` con motivo `csp`. El lector hace hotlink
- * directo (image-pipeline.md), así que el host vivo tiene que estar permitido.
+ * Todas las imágenes salen de nuestro origen (#59, #61): la CSP ya no admite los
+ * hosts de la Fuente, así que cualquier fuga al dominio original la bloquea el navegador.
  */
-test("la CSP permite el CDN de imágenes que sirve la Fuente", async ({ request }) => {
+test("la CSP de imágenes solo admite nuestro origen, data: y blob:", async ({ request }) => {
   const response = await request.get("/");
   expect(response.status()).toBe(200);
   const csp = response.headers()["content-security-policy"] ?? "";
   const imgSrc = csp.split(";").find((d) => d.trim().startsWith("img-src")) ?? "";
-  expect(imgSrc).toContain("https://img.imolbl1.site");
+  expect(imgSrc.trim().split(/\s+/).slice(1)).toEqual(["'self'", "data:", "blob:"]);
+  expect(imgSrc).not.toContain("imagesolymp");
+  expect(imgSrc).not.toContain("imolbl1");
 });

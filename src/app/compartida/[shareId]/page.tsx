@@ -8,6 +8,7 @@ import { CollectionShowcase } from "@/components/collection-showcase";
 import { SiteHeader } from "@/components/site-header";
 import { loadCollectionRows } from "@/lib/collections";
 import { prisma } from "@/lib/db";
+import { coverAbsoluteUrl } from "@/lib/image-url";
 import { getSession } from "@/lib/session";
 
 // Por petición, sin caché (#48): el Progreso del dueño cambia mientras lee y
@@ -35,11 +36,12 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
   const shared = await loadShared((await params).shareId);
   if (!shared) return {};
   // La vista previa nombra la Colección, nunca al dueño. La imagen es la portada
-  // de la primera Serie visible, por hotlink como las demás (#49): no se genera
-  // ni se republica ninguna imagen propia.
+  // de la primera Serie visible, servida por nuestro proxy (#61) con URL absoluta.
+  // No se genera ninguna imagen propia.
   const description = `${shared.rows.length === 1 ? "1 Serie" : `${shared.rows.length} Series`} en Suki`;
   // Si la primera no tiene portada, no hay imagen: no se busca la de otra.
-  const cover = shared.rows[0]?.coverUrl;
+  const first = shared.rows[0];
+  const cover = first?.slug && first.coverUrl ? coverAbsoluteUrl(first.slug) : null;
   return {
     title: shared.name,
     description,

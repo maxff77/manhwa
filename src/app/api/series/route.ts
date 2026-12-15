@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 
 import { prisma } from "@/lib/db";
+import { coverOf } from "@/lib/image-url";
 import { normalizeTitle } from "@/lib/normalize";
 
 export const dynamic = "force-dynamic";
@@ -135,7 +136,7 @@ export async function GET(request: Request) {
         id: row.id,
         slug: row.slug,
         title: row.title,
-        coverUrl: row.coverUrl,
+        coverUrl: coverOf(row.slug, row.coverUrl),
         status: row.status,
         type: row.type,
         latestChapter:
@@ -203,7 +204,7 @@ export async function GET(request: Request) {
         id: row.id,
         slug: row.slug,
         title: row.title,
-        coverUrl: row.coverUrl,
+        coverUrl: coverOf(row.slug, row.coverUrl),
         status: row.status,
         type: row.type,
         latestChapter:
@@ -249,7 +250,7 @@ export async function GET(request: Request) {
         id: item.id,
         slug: item.slug,
         title: item.title,
-        coverUrl: item.coverSourceUrl,
+        coverUrl: coverOf(item.slug, item.coverSourceUrl),
         status: item.status,
         type: item.type,
         latestChapter: latestChapter

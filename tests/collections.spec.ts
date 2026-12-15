@@ -306,7 +306,7 @@ test("cada Colección de la Biblioteca es un mini-mazo de hasta tres portadas, s
   await expect(dos.locator("img")).toHaveCount(2);
   await expect(dos).toContainText("2 Series");
   // Delante va la primera Serie visible en el orden curado.
-  await expect(dos.locator("img").last()).toHaveAttribute("src", "https://cdn.example/serie-2.jpg");
+  await expect(dos.locator("img").last()).toHaveAttribute("src", "/api/covers/serie-2");
   await expect(cuatro.locator("img")).toHaveCount(3);
   await expect(cuatro).toContainText("4 Series");
   // La tarjeta mide lo mismo que una portada de Seguimientos: proporción 2:3.
@@ -1262,7 +1262,9 @@ test("la vista previa del enlace declara la portada de la primera Serie visible 
     const meta = (property: string) =>
       html.match(new RegExp(`<meta property="${property}" content="([^"]*)"`))?.[1];
     // La portada de la retirada no cuenta: la primera visible es la segunda en el orden.
-    expect(meta("og:image")).toBe("https://cdn.example/primera.jpg");
+    // URL absoluta y propia (#61): el origen base del arnés más la ruta del proxy.
+    expect(meta("og:image")).toBe("http://127.0.0.1:3100/api/covers/academia-de-la-ascension");
+    expect(html).not.toContain("cdn.example");
     expect(meta("og:title")).toBe("Isekai");
     expect(meta("og:description")).toBe("2 Series en Suki");
     expect(html).not.toContain("ana_lectora");

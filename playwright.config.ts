@@ -6,12 +6,6 @@ const DATABASE_URL =
 
 process.env.DATABASE_URL = DATABASE_URL;
 
-// El arnés sirve las Páginas de fixture desde un origen local y la CSP debe
-// admitirlo (v1.md). Se fija aquí, no en `webServer.env`: Next hornea los
-// headers en `next build` dentro de routes-manifest.json, así que la variable
-// tiene que estar presente al construir, no solo al arrancar el servidor.
-process.env.TEST_IMAGE_ORIGIN ??= "http://127.0.0.1:* http://localhost:*";
-
 const PORT = 3100;
 const BASE_URL = `http://127.0.0.1:${PORT}`;
 
@@ -49,9 +43,6 @@ export default defineConfig({
     env: {
       DATABASE_URL,
       SOURCE_ADAPTER: "fake",
-      // El arnés sirve las imágenes de fixture desde un origen local; la CSP
-      // lo permite solo con esta variable (v1.md), nunca en producción real.
-      TEST_IMAGE_ORIGIN: "http://127.0.0.1:* http://localhost:*",
       BETTER_AUTH_SECRET: process.env.BETTER_AUTH_SECRET,
       BETTER_AUTH_URL: BASE_URL,
       EMAIL_SENDER: "fake",

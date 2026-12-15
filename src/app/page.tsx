@@ -10,6 +10,7 @@ import { StatusFilter } from "@/components/status-filter";
 import { SiteHeader } from "@/components/site-header";
 import { Prisma } from "@/generated/prisma/client";
 import { prisma } from "@/lib/db";
+import { ownCovers } from "@/lib/image-url";
 import { STATUS_LABEL, chapterNumber, genreLabel, timeAgo } from "@/lib/format";
 import { normalizeTitle } from "@/lib/normalize";
 import { getSession } from "@/lib/session";
@@ -54,7 +55,7 @@ function loadSeries(
     ${where}
     ORDER BY ${orderBy}
     LIMIT ${limit}
-  `;
+  `.then(ownCovers);
 }
 
 type Shelves = {
@@ -144,7 +145,7 @@ function loadContinue(userId: string): Promise<ContinueRow[]> {
       AND (r."chapterId" IS NULL OR nxt."id" IS NOT NULL)
     ORDER BY p."updatedAt" DESC
     LIMIT ${CONTINUE_SIZE}
-  `;
+  `.then(ownCovers);
 }
 
 /** Huella barata del estado del Catálogo; también da el total de Series. */

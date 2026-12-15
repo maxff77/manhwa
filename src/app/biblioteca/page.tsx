@@ -10,6 +10,7 @@ import { NewCollection } from "@/components/new-collection";
 import { SiteHeader } from "@/components/site-header";
 import { type CollectionCard, loadCollectionCards } from "@/lib/collections";
 import { prisma } from "@/lib/db";
+import { ownCovers } from "@/lib/image-url";
 import { STATUS_LABEL, chapterNumber } from "@/lib/format";
 import { getSession } from "@/lib/session";
 
@@ -38,7 +39,7 @@ function loadFollows(userId: string): Promise<FollowRow[]> {
     LEFT JOIN "chapters" ch ON ch."id" = p."chapterId"
     WHERE f."userId" = ${userId} AND s."deletedAt" IS NULL
     ORDER BY f."createdAt" DESC
-  `;
+  `.then(ownCovers);
 }
 
 export default async function BibliotecaPage() {
