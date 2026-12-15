@@ -1,0 +1,116 @@
+{
+  "version": 2,
+  "name": "drive-una-descarga-manual-nunca-se-borra-sin-confirmac",
+  "projectId": "manhwa-927de0d9",
+  "createdAt": 1796938462495,
+  "steps": [
+    {
+      "tool": "reticle_act",
+      "anchor": {
+        "kind": "role",
+        "role": "button",
+        "name": "Borrar la Descarga de Los gemelos Baek, Capítulo 1",
+        "within": [
+          "listitem",
+          "list"
+        ]
+      },
+      "args": {},
+      "action": "click",
+      "source": {
+        "file": "src/components/downloads-section.tsx",
+        "line": 78
+      },
+      "expect": {
+        "kind": "text",
+        "contains": "¿Borrar esta Descarga?"
+      },
+      "timeoutMs": 20000,
+      "page": "/biblioteca#descargas"
+    },
+    {
+      "tool": "reticle_act",
+      "anchor": {
+        "kind": "role",
+        "role": "button",
+        "name": "Cancelar",
+        "within": [
+          "alertdialog"
+        ]
+      },
+      "args": {},
+      "action": "click",
+      "source": {
+        "file": "src/app/layout.tsx",
+        "line": 38
+      },
+      "timeoutMs": 20000,
+      "page": "/biblioteca#descargas"
+    },
+    {
+      "tool": "reticle_act",
+      "anchor": {
+        "kind": "role",
+        "role": "button",
+        "name": "Borrar la Descarga de Los gemelos Baek, Capítulo 1",
+        "within": [
+          "listitem",
+          "list"
+        ]
+      },
+      "args": {},
+      "action": "click",
+      "source": {
+        "file": "src/components/downloads-section.tsx",
+        "line": 78
+      },
+      "expect": {
+        "kind": "text",
+        "contains": "¿Borrar esta Descarga?"
+      },
+      "timeoutMs": 20000,
+      "page": "/biblioteca#descargas"
+    },
+    {
+      "tool": "reticle_act",
+      "anchor": {
+        "kind": "role",
+        "role": "button",
+        "name": "Borrar",
+        "within": [
+          "alertdialog"
+        ]
+      },
+      "args": {},
+      "action": "click",
+      "source": {
+        "file": "src/app/layout.tsx",
+        "line": 38
+      },
+      "expect": {
+        "kind": "text",
+        "contains": "No has descargado ningún Capítulo"
+      },
+      "timeoutMs": 20000,
+      "page": "/biblioteca#descargas"
+    }
+  ],
+  "startPath": "/biblioteca#descargas",
+  "intent": "Una Descarga manual nunca se borra sin confirmación: el botón de la fila abre un diálogo que nombra el Capítulo (#34)",
+  "requires": [
+    {
+      "kind": "route",
+      "pathname": "/biblioteca#descargas"
+    }
+  ],
+  "ensures": [
+    {
+      "kind": "route",
+      "pathname": "/biblioteca#descargas"
+    }
+  ],
+  "author": {
+    "agent": "claude-code"
+  },
+  "intentId": "flow:drive-una-descarga-manual-nunca-se-borra-sin-confirmac"
+}

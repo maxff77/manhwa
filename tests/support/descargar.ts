@@ -1,0 +1,22 @@
+import { expect, type Page } from "@playwright/test";
+
+/**
+ * Descarga un Capítulo como lo hace el Usuario desde #50: abre la Serie,
+ * entra en «Seleccionar», marca el Capítulo y pulsa «Descargar (1)». La
+ * sesión y el service worker ya deben estar listos en la pestaña.
+ */
+export async function descargarCapitulo(
+  page: Page,
+  slug: string,
+  externalId: string,
+  number: number,
+) {
+  await page.goto(`/series/${slug}`);
+  await page.getByRole("button", { name: "Seleccionar", exact: true }).click();
+  // El input de HeroUI queda oculto bajo su etiqueta: se pulsa sin la comprobación de solapado.
+  await page.getByRole("checkbox", { name: new RegExp(`Capítulo ${number}$`) }).check({ force: true });
+  await page.getByTestId("descarga-barra").getByRole("button", { name: "Descargar (1)" }).click();
+  await expect(page.getByTestId(`capitulo-estado-${externalId}`)).toContainText("Descargado", {
+    timeout: 20_000,
+  });
+}

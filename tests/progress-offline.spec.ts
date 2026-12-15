@@ -3,6 +3,7 @@ import { expect, test } from "./support/db";
 import { lastEmailTo, linkFrom, ORIGIN, signUp, verifiedUser } from "./support/auth";
 import { startImageFixture, type ImageFixture } from "./support/images";
 import { seedSeries } from "./support/seed";
+import { descargarCapitulo } from "./support/descargar";
 
 // Progreso offline (#36, offline-pwa.md §Progreso sin conexión). Seam: la app
 // corriendo sobre el build, como progress.spec.ts (v1.md: un solo seam).
@@ -111,9 +112,8 @@ test.describe("401 al vaciar la cola", () => {
   ) {
     await page.goto("/");
     await waitForServiceWorker(page);
+    await descargarCapitulo(page, slug, "capitulo-2", 2);
     await page.goto(`/series/${slug}/capitulo/capitulo-2`);
-    await page.getByTestId("lector-descarga").click();
-    await expect(page.getByTestId("lector-descarga")).toContainText("Descargado", { timeout: 20_000 });
     // El arranque anotó cuándo caduca la sesión.
     await expect
       .poll(() => page.evaluate(() => localStorage.getItem("manhwa-session-expires")))

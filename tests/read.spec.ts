@@ -181,6 +181,26 @@ test("«Marcar anteriores como leídos» confirma con los pendientes y desaparec
   }
 });
 
+test("el lector y el menú del Capítulo no ofrecen Descargar", async ({ page }) => {
+  await lectora(page.request);
+  await serieConCapitulos();
+  await page.goto("/series/academia-de-la-ascension");
+  await page.getByRole("button", { name: "Acciones del Capítulo 2" }).click();
+  await expect(page.getByRole("menuitem", { name: "Marcar como leído" })).toBeVisible();
+  await expect(page.getByRole("menuitem", { name: /Descarga|Descargar/ })).toHaveCount(0);
+  await page.keyboard.press("Escape");
+
+  // El lector necesita Páginas para cargar el Capítulo.
+  const dos = await prisma.chapter.findFirstOrThrow({ where: { externalId: "capitulo-2" } });
+  await prisma.page.create({
+    data: { chapterId: dos.id, position: 0, sourceUrl: "http://127.0.0.1:9/p0.png" },
+  });
+  await page.goto("/series/academia-de-la-ascension/capitulo/capitulo-2");
+  await expect(page.getByTestId("lector-posicion")).toBeVisible();
+  await expect(page.getByTestId("lector-descarga")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /Descarga|Descargar/ })).toHaveCount(0);
+});
+
 test("sin sesión la lista de Capítulos no lleva menú ni marcas", async ({ page }) => {
   await serieConCapitulos();
   await page.goto("/series/academia-de-la-ascension");

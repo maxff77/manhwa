@@ -96,9 +96,25 @@ export function SelectionProvider({
         if (!res.ok) throw new Error(String(res.status));
         const manifest = await res.json();
         // Una automática seleccionada pasa a manual: newDownload es manual.
-        await downloadChapter(newDownload(slug, chapter.externalId, manifest), (record) =>
+        const done = await downloadChapter(newDownload(slug, chapter.externalId, manifest), (record) =>
           setRecords((prev) => new Map(prev).set(record.chapterId, record)),
         );
+        if (done.state === "error" && done.reason === "cuota") {
+          // Cuota llena (#35): rechazo claro con botón a Descargas para liberar espacio.
+          toast.danger("No hay espacio en este dispositivo para guardar la Descarga", {
+            timeout: 10000,
+            actionProps: {
+              children: "Descargas",
+              variant: "secondary",
+              onPress: () => {
+                window.location.assign("/biblioteca#descargas");
+              },
+            },
+          });
+        } else if (done.state === "error") {
+          // downloadChapter devuelve `error` sin lanzar cuando falla una Página: no puede ser silencioso.
+          toast.danger(`No se pudo descargar el Capítulo ${chapter.number}. Inténtalo de nuevo.`);
+        }
       } catch {
         // ponytail: el estado de error y «Reintentar» llegan con el ticket de fallos de #50;
         // mientras, el fallo no pasa en silencio (DESIGN.md: un fallo nunca es silencioso).

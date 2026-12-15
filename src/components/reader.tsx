@@ -1,17 +1,14 @@
 "use client";
 
-import { AlertDialog, Button, Drawer, Spinner, toast } from "@heroui/react";
+import { Button, Drawer, Spinner } from "@heroui/react";
 import { buttonVariants } from "@heroui/styles";
 import NextLink from "next/link";
 import { type ImgHTMLAttributes, useCallback, useEffect, useRef, useState } from "react";
 import { ThemeToggle } from "@/components/theme-toggle";
 import {
   type DownloadRecord,
-  deleteDownload,
-  downloadChapter,
   getDownload,
   listDownloads,
-  newDownload,
   PAGES_CACHE,
   pageKey,
   reconcileDownload,
@@ -42,7 +39,6 @@ const FORWARD = "m9 18 6-6-6-6";
 const GRID = "M4 4h6v6H4zm10 0h6v6h-6zM4 14h6v6H4zm10 0h6v6h-6z";
 const HOME =
   "M3 10a2 2 0 0 1 .7-1.53l7-6a2 2 0 0 1 2.6 0l7 6A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2zM9 21v-8a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v8";
-const DOWNLOAD = "M12 3v12m0 0 4-4m-4 4-4-4M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2";
 
 /**
  * Página del lector. Una Página descargada se pide a `/api/offline/pages/<id>`,
@@ -213,11 +209,7 @@ export function Reader() {
   const restoring = useRef(true);
   /** Progreso del servidor para esta Serie (#29): Página guardada en cualquier dispositivo. */
   const serverPos = useRef<{ externalId: string; page: number } | null>(null);
-  /** Hay sesión: sin ella el lector no escribe Progreso (v1.md) ni marca Leído (#42).
-   * Es estado, no solo ref: el botón de Descarga (#34) se pinta con él y un ref
-   * que cambia dentro de un efecto no vuelve a renderizar (medido: el botón
-   * nunca aparecía con sesión iniciada). El ref sigue para los handlers. */
-  const [loggedIn, setLoggedIn] = useState(false);
+  /** Hay sesión: sin ella el lector no escribe Progreso (v1.md) ni marca Leído (#42). */
   const loggedInRef = useRef(false);
   /** Capítulos Leídos de la Serie (#42), por `externalId`: la lista los marca. */
   const [read, setRead] = useState<ReadonlySet<string>>(() => new Set());
@@ -227,17 +219,6 @@ export function Reader() {
   const [chrome, setChrome] = useState(true);
   const [listOpen, setListOpen] = useState(false);
   const lastY = useRef(0);
-  /** Descarga de este Capítulo (#34): null hasta que el manifiesto llega. */
-  const [download, setDownload] = useState<DownloadRecord | null>(null);
-  const [downloading, setDownloading] = useState(false);
-  /** Una Descarga manual nunca se borra sin confirmación (offline-pwa.md). */
-  const [confirmDelete, setConfirmDelete] = useState(false);
-  /** URL de origen por Página: al borrar la Descarga se vuelve al hotlink. */
-  const sourceUrls = useRef<Record<string, string>>({});
-  /** Manifiesto fresco de la API: volver a descargar un Capítulo
-   * `desactualizado` parte de él. El que se pinta es la copia local, así que
-   * usarlo dejaría fuera las Páginas nuevas para siempre. */
-  const freshManifest = useRef<Manifest | null>(null);
 
   useEffect(() => {
     let alive = true;
@@ -253,12 +234,6 @@ export function Reader() {
     setAttempts({});
     setChrome(true);
     setListOpen(false);
-    setDownload(null);
-    // El shell se reutiliza entre Capítulos: el manifiesto fresco y las URL de
-    // origen del anterior no valen aquí. Sin limpiarlos, «volver a descargar» o
-    // borrar la copia usarían Páginas de otro Capítulo.
-    freshManifest.current = null;
-    sourceUrls.current = {};
     window.scrollTo(0, 0);
     // El pathname se lee en un efecto: en el primer render los params aún
     // están vacíos y pedir /api/series//chapters//pages sería un 404 inútil.
@@ -292,7 +267,6 @@ export function Reader() {
       ).catch(() => null);
       if (res?.ok) {
         const data = (await res.json()) as Manifest;
-        freshManifest.current = data;
         const saved = await getDownload(data.chapter.id);
         // Con red se revalida el manifiesto (offline-pwa.md): si la Fuente
         // cambió las Páginas, la copia pasa a `desactualizado` y se sigue
@@ -319,7 +293,7 @@ export function Reader() {
       return { data, local, shown: data };
     };
     void loadManifest()
-      .then(async ({ data, local, shown }) => {
+      .then(async ({ shown }) => {
         if (!alive) return;
         readerDb.current = await openReaderDb();
         const saved = await readDims(readerDb.current, shown.pages.map((p) => p.id));
@@ -329,7 +303,6 @@ export function Reader() {
           const res = await fetch(`/api/series/${slug}/progress`);
           if (res.ok) {
             loggedInRef.current = true;
-            setLoggedIn(true);
             const body = (await res.json()) as {
               progress: { externalId: string; page: number } | null;
               read: string[];
@@ -341,17 +314,8 @@ export function Reader() {
           // Sin red: el offset local cubre este dispositivo.
         }
         if (!alive) return;
-        // Las URL de origen se guardan antes de sustituirlas: al borrar la
-        // Descarga el lector vuelve al hotlink sin volver a pedir el manifiesto.
-        // Solo las del hotlink: sin red `data` ya viene del proxy y pisar el
-        // mapa con esas claves dejaría al lector apuntando al proxy tras borrar.
-        const hotlinks = data.pages.filter((p) => !p.url.startsWith("/api/offline/pages/"));
-        if (hotlinks.length > 0) {
-          sourceUrls.current = Object.fromEntries(hotlinks.map((p) => [p.id, p.url]));
-        }
         // `shown` ya decide qué Páginas salen de Cache Storage (#34): con copia
         // `listo` o `desactualizado` son las locales; sin ella, el hotlink.
-        setDownload(local ?? newDownload(slug, externalId, data));
         setRatios(saved);
         setRead(readRef.current);
         setManifest(shown);
@@ -587,69 +551,6 @@ export function Reader() {
 
   const chapterHref = (ref: ChapterRef) => `/series/${slug}/capitulo/${ref.externalId}`;
 
-  const startDownload = async () => {
-    if (!download || downloading) return;
-    setDownloading(true);
-    try {
-      // Volver a descargar un Capítulo `desactualizado` parte del manifiesto
-      // fresco de la API, no del que se pinta (la copia local): si no, las
-      // Páginas nuevas nunca se piden. Los bytes los recalcula downloadNow
-      // desde Cache Storage; pasarle los viejos los contaría dos veces.
-      const fresh = newDownload(slug, externalId, freshManifest.current ?? manifest);
-      const done = await downloadChapter({ ...fresh, origin: download.origin }, setDownload);
-      setDownload(done);
-      // Cuota llena (#35): rechazo claro con botón a Descargas para liberar espacio.
-      if (done.state === "error" && done.reason === "cuota") {
-        toast.danger("No hay espacio en este dispositivo para guardar la Descarga", {
-          timeout: 10000,
-          actionProps: {
-            children: "Descargas",
-            variant: "secondary",
-            onPress: () => {
-              window.location.assign("/biblioteca#descargas");
-            },
-          },
-          // testid del aviso para los tests de navegador.
-          // ponytail: Toast no expone data-testid; el test busca por texto.
-        });
-      }
-      // Las Páginas recién guardadas se sirven de Cache Storage desde ya.
-      if (done.state === "listo") {
-        setManifest((prev) =>
-          prev
-            ? { ...prev, pages: done.pages.map((p) => ({ ...p, url: pageKey(p.id) })) }
-            : prev,
-        );
-      }
-    } catch {
-      setDownload({ ...download, state: "error" });
-    }
-    setDownloading(false);
-  };
-
-  const removeDownload = async () => {
-    if (!download) return;
-    await deleteDownload(download.chapterId);
-    setDownload({ ...download, state: "pendiente", done: 0, bytes: 0 });
-    // Sin copia local las Páginas vuelven al hotlink de origen: la clave del
-    // proxy ya no está en Cache Storage y sin red daría placeholder.
-    setManifest((prev) =>
-      prev ? { ...prev, pages: prev.pages.map((p) => ({ ...p, url: sourceUrls.current[p.id] ?? p.url })) } : prev,
-    );
-  };
-
-  const downloadLabel = !download
-    ? "Descargar"
-    : download.state === "listo"
-      ? "Descargado · Borrar"
-      : download.state === "desactualizado"
-        ? "Desactualizado · Volver a descargar"
-        : download.state === "descargando"
-          ? `Descargando ${download.done}/${download.pages.length}`
-          : download.state === "error"
-            ? "Error · Reintentar"
-            : "Descargar";
-
   const onError = (p: ManifestPage) => {
     beacon(p.id, manifest.chapter.id, p.url);
     setAttempts((prev) => ({ ...prev, [p.id]: { tries: (prev[p.id]?.tries ?? 0) + 1, bust: prev[p.id]?.bust ?? 0 } }));
@@ -687,23 +588,6 @@ export function Reader() {
               </span>
             </span>
           </NextLink>
-          {/* Descarga (#34): solo con sesión, que es lo que exige el proxy. */}
-          {loggedIn ? (
-            <Button
-              variant="ghost"
-              size="lg"
-              isPending={downloading}
-              onPress={() =>
-                void (download?.state === "listo" ? setConfirmDelete(true) : startDownload())
-              }
-              data-testid="lector-descarga"
-              aria-label={`${downloadLabel}: Capítulo ${number}`}
-              className="max-sm:w-12 max-sm:px-0"
-            >
-              <Icon d={DOWNLOAD} />
-              <span className="max-sm:sr-only">{downloadLabel}</span>
-            </Button>
-          ) : null}
           <NextLink
             href="/"
             aria-label="Inicio"
@@ -929,35 +813,6 @@ export function Reader() {
           </Drawer.Dialog>
         </Drawer.Content>
       </Drawer.Backdrop>
-
-      <AlertDialog.Backdrop isOpen={confirmDelete} onOpenChange={setConfirmDelete}>
-        <AlertDialog.Container>
-          <AlertDialog.Dialog className="sm:max-w-[400px]">
-            <AlertDialog.Header>
-              <AlertDialog.Heading>¿Borrar esta Descarga?</AlertDialog.Heading>
-            </AlertDialog.Header>
-            <AlertDialog.Body>
-              <p>
-                {manifest.series.title}, Capítulo {number}. Sin ella necesitas conexión para leerlo.
-              </p>
-            </AlertDialog.Body>
-            <AlertDialog.Footer>
-              <Button slot="close" variant="tertiary">
-                Cancelar
-              </Button>
-              <Button
-                variant="danger"
-                onPress={() => {
-                  setConfirmDelete(false);
-                  void removeDownload();
-                }}
-              >
-                Borrar
-              </Button>
-            </AlertDialog.Footer>
-          </AlertDialog.Dialog>
-        </AlertDialog.Container>
-      </AlertDialog.Backdrop>
     </div>
   );
 }

@@ -3,6 +3,7 @@ import { expect, test } from "./support/db";
 import { lastEmailTo, linkFrom, signUp } from "./support/auth";
 import { startImageFixture, type ImageFixture } from "./support/images";
 import { seedSeries } from "./support/seed";
+import { descargarCapitulo } from "./support/descargar";
 
 // Precarga automática (#35, offline-pwa.md). Como downloads.spec.ts: la app
 // corriendo sobre el build, con el service worker permitido.
@@ -76,11 +77,7 @@ test("la Precarga automática está apagada y solo se ofrece tras la primera Des
     await expect(page.getByText("No has descargado ningún Capítulo")).toBeVisible();
     await expect(page.getByRole("switch", { name: "Precarga automática" })).toHaveCount(0);
 
-    await page.goto("/series/academia-de-la-ascension/capitulo/capitulo-1");
-    await page.getByTestId("lector-descarga").click();
-    await expect(page.getByTestId("lector-descarga")).toContainText("Descargado", {
-      timeout: 15_000,
-    });
+    await descargarCapitulo(page, "academia-de-la-ascension", "capitulo-1", 1);
 
     // Tras la primera Descarga manual aparece, apagada por defecto.
     await page.goto("/biblioteca#descargas");
@@ -101,11 +98,7 @@ test("pulsar el interruptor de la Precarga automática la enciende y recuerda el
     await entrar(page);
     await page.goto("/");
     await waitForServiceWorker(page);
-    await page.goto("/series/academia-de-la-ascension/capitulo/capitulo-1");
-    await page.getByTestId("lector-descarga").click();
-    await expect(page.getByTestId("lector-descarga")).toContainText("Descargado", {
-      timeout: 15_000,
-    });
+    await descargarCapitulo(page, "academia-de-la-ascension", "capitulo-1", 1);
 
     await page.goto("/biblioteca#descargas");
     const ajuste = page.getByRole("switch", { name: "Precarga automática" });
@@ -221,8 +214,10 @@ test("si el almacenamiento está lleno la Descarga se rechaza con un mensaje cla
       Cache.prototype.put = () =>
         Promise.reject(new DOMException("Quota exceeded", "QuotaExceededError"));
     });
-    await page.goto("/series/academia-de-la-ascension/capitulo/capitulo-1");
-    await page.getByTestId("lector-descarga").click();
+    await page.goto("/series/academia-de-la-ascension");
+    await page.getByRole("button", { name: "Seleccionar", exact: true }).click();
+    await page.getByRole("checkbox", { name: /Capítulo 1$/ }).check({ force: true });
+    await page.getByTestId("descarga-barra").getByRole("button", { name: "Descargar (1)" }).click();
 
     const aviso = page.getByText("No hay espacio en este dispositivo");
     await expect(aviso).toBeVisible({ timeout: 15_000 });

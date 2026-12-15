@@ -3,6 +3,7 @@ import { expect, test } from "./support/db";
 import { lastEmailTo, linkFrom, signUp } from "./support/auth";
 import { startImageFixture, type ImageFixture } from "./support/images";
 import { seedSeries } from "./support/seed";
+import { descargarCapitulo } from "./support/descargar";
 
 // Las Descargas viven en el service worker (Cache Storage) y solo se registra
 // en producción: este archivo los permite, como pwa-offline.spec.ts.
@@ -84,13 +85,7 @@ test("descargar un Capítulo guarda sus Páginas en Cache Storage y su manifiest
     await entrar(page);
     await page.goto("/");
     await waitForServiceWorker(page);
-    await page.goto("/series/academia-de-la-ascension/capitulo/capitulo-1");
-
-    const boton = page.getByTestId("lector-descarga");
-    await expect(boton).toBeVisible();
-    await boton.click();
-    // Estado final: listo. El botón pasa a ofrecer el borrado.
-    await expect(boton).toContainText("Descargado", { timeout: 15_000 });
+    await descargarCapitulo(page, "academia-de-la-ascension", "capitulo-1", 1);
 
     const keys = await cachedPages(page);
     for (const p of pages) {
@@ -129,11 +124,7 @@ test("un Capítulo descargado se lee sin conexión desde el shell", async ({ pag
     await entrar(page);
     await page.goto("/");
     await waitForServiceWorker(page);
-    await page.goto("/series/academia-de-la-ascension/capitulo/capitulo-1");
-    await page.getByTestId("lector-descarga").click();
-    await expect(page.getByTestId("lector-descarga")).toContainText("Descargado", {
-      timeout: 15_000,
-    });
+    await descargarCapitulo(page, "academia-de-la-ascension", "capitulo-1", 1);
 
     // Sin red y con el fixture de imágenes apagado: lo único que puede servir
     // las Páginas es Cache Storage.
@@ -166,11 +157,7 @@ test.describe("sin service worker (next dev, o antes de que tome el control)", (
     try {
       await serieConCapitulo(images);
       await entrar(page);
-      await page.goto("/series/academia-de-la-ascension/capitulo/capitulo-1");
-      const boton = page.getByTestId("lector-descarga");
-      await expect(boton).toBeVisible();
-      await boton.click();
-      await expect(boton).toContainText("Descargado", { timeout: 15_000 });
+      await descargarCapitulo(page, "academia-de-la-ascension", "capitulo-1", 1);
 
       // Sin SW, la ruta del proxy es el proxy real. Se corta (como una Fuente
       // caída: 502) y el fixture se apaga: solo Cache Storage puede servir.
@@ -178,7 +165,7 @@ test.describe("sin service worker (next dev, o antes de que tome el control)", (
       await page.route("**/api/offline/pages/**", (route) =>
         route.fulfill({ status: 502, json: { error: "La Fuente no entregó la Página" } }),
       );
-      await page.reload();
+      await page.goto("/series/academia-de-la-ascension/capitulo/capitulo-1");
       await expect(page.getByTestId("lector-posicion")).toContainText("Capítulo 1 · 1/6");
       expect(await page.evaluate(() => Boolean(navigator.serviceWorker?.controller))).toBe(false);
       await page.waitForFunction(
@@ -235,11 +222,7 @@ test("la sección Descargas de la Biblioteca muestra uso y borra la Descarga", a
     await entrar(page);
     await page.goto("/");
     await waitForServiceWorker(page);
-    await page.goto("/series/academia-de-la-ascension/capitulo/capitulo-1");
-    await page.getByTestId("lector-descarga").click();
-    await expect(page.getByTestId("lector-descarga")).toContainText("Descargado", {
-      timeout: 15_000,
-    });
+    await descargarCapitulo(page, "academia-de-la-ascension", "capitulo-1", 1);
 
     await page.goto("/biblioteca#descargas");
     await expect(page.getByRole("heading", { level: 2, name: "Descargas" })).toBeVisible();
@@ -279,11 +262,7 @@ test("un Capítulo descargado se lee cache-first incluso online", async ({ page,
     await entrar(page);
     await page.goto("/");
     await waitForServiceWorker(page);
-    await page.goto("/series/academia-de-la-ascension/capitulo/capitulo-1");
-    await page.getByTestId("lector-descarga").click();
-    await expect(page.getByTestId("lector-descarga")).toContainText("Descargado", {
-      timeout: 15_000,
-    });
+    await descargarCapitulo(page, "academia-de-la-ascension", "capitulo-1", 1);
 
     // Con red activa, el origen de las imágenes se bloquea: si alguna Página
     // se pidiera al hotlink fallaría. Solo Cache Storage puede servirlas.
@@ -318,11 +297,7 @@ test("si la Fuente cambia las Páginas el Capítulo queda desactualizado y se si
     await entrar(page);
     await page.goto("/");
     await waitForServiceWorker(page);
-    await page.goto("/series/academia-de-la-ascension/capitulo/capitulo-1");
-    await page.getByTestId("lector-descarga").click();
-    await expect(page.getByTestId("lector-descarga")).toContainText("Descargado", {
-      timeout: 15_000,
-    });
+    await descargarCapitulo(page, "academia-de-la-ascension", "capitulo-1", 1);
 
     // La Fuente añade una Página: el re-sync crea una fila con id nuevo que
     // no está en Cache Storage. Apuntarla al proxy daría un miss irrecuperable.
@@ -334,10 +309,8 @@ test("si la Fuente cambia las Páginas el Capítulo queda desactualizado y se si
       },
     });
 
+    // El lector revalida con red y sigue sirviendo la copia local: 6 Páginas, ninguna rota.
     await page.goto("/series/academia-de-la-ascension/capitulo/capitulo-1");
-    const boton = page.getByTestId("lector-descarga");
-    await expect(boton).toContainText("Desactualizado", { timeout: 15_000 });
-    // Se sigue leyendo la copia local: 6 Páginas, ninguna rota.
     await expect(page.getByTestId("lector-posicion")).toContainText("Capítulo 1 · 1/6");
     await page.waitForFunction(
       () =>
@@ -349,10 +322,17 @@ test("si la Fuente cambia las Páginas el Capítulo queda desactualizado y se si
     );
     await expect(page.getByText("No se pudo cargar la Página", { exact: false })).toHaveCount(0);
 
-    // Volver a descargar parte del manifiesto fresco: ahora son 7 Páginas.
-    await boton.click();
-    await expect(boton).toContainText("Descargado", { timeout: 15_000 });
-    await expect(page.getByTestId("lector-posicion")).toContainText("Capítulo 1 · 1/7");
+    // Ahora la Serie lo marca Desactualizado y se vuelve a descargar por selección.
+    await page.goto("/series/academia-de-la-ascension");
+    await expect(page.getByTestId("capitulo-estado-capitulo-1")).toContainText("Desactualizado", {
+      timeout: 15_000,
+    });
+    await page.getByRole("button", { name: "Seleccionar", exact: true }).click();
+    await page.getByRole("checkbox", { name: /Capítulo 1$/ }).check({ force: true });
+    await page.getByTestId("descarga-barra").getByRole("button", { name: "Descargar (1)" }).click();
+    await expect(page.getByTestId("capitulo-estado-capitulo-1")).toContainText("Descargado", {
+      timeout: 20_000,
+    });
     expect((await cachedPages(page)).length).toBe(7);
 
     // El uso total cuenta las 7 Páginas, no solo la nueva.
@@ -370,11 +350,7 @@ test("cerrar sesión purga las Descargas y el manifiesto", async ({ page }) => {
     await entrar(page);
     await page.goto("/");
     await waitForServiceWorker(page);
-    await page.goto("/series/academia-de-la-ascension/capitulo/capitulo-1");
-    await page.getByTestId("lector-descarga").click();
-    await expect(page.getByTestId("lector-descarga")).toContainText("Descargado", {
-      timeout: 15_000,
-    });
+    await descargarCapitulo(page, "academia-de-la-ascension", "capitulo-1", 1);
     expect((await cachedPages(page)).length).toBe(6);
 
     await page.goto("/ajustes");
