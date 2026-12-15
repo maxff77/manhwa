@@ -6,6 +6,13 @@ import { notFound } from "next/navigation";
 import { Fragment } from "react";
 
 import { ChapterMenu } from "@/components/chapter-menu";
+import {
+  ChapterPick,
+  ChapterState,
+  SelectButton,
+  SelectionBar,
+  SelectionProvider,
+} from "@/components/chapter-selection";
 import { CollectionPicker } from "@/components/collection-picker";
 import { FollowButton } from "@/components/follow-button";
 import { SiteHeader } from "@/components/site-header";
@@ -274,13 +281,21 @@ export default async function SeriesPage({
             </section>
           ) : null}
 
+          <SelectionProvider
+            slug={serie.slug}
+            chapters={chapters.map((c) => ({ id: c.id, externalId: c.externalId, number: c.number }))}
+          >
           <section aria-labelledby="capitulos-title" className="flex min-w-0 flex-col gap-5">
             <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
               <h2 id="capitulos-title" className="text-xl font-semibold tracking-tight">
                 Capítulos{" "}
                 <span className="text-sm font-normal text-muted tabular-nums">{chapters.length}</span>
               </h2>
-              {chapters.length > 1 ? <SortToggle slug={serie.slug} oldestFirst={oldestFirst} /> : null}
+              <div className="flex items-center gap-2">
+                {/* Descargar exige sesión: sin ella no se ofrece Seleccionar. */}
+                {readIds && chapters.length > 0 ? <SelectButton /> : null}
+                {chapters.length > 1 ? <SortToggle slug={serie.slug} oldestFirst={oldestFirst} /> : null}
+              </div>
             </div>
 
             {chapters.length === 0 ? (
@@ -374,6 +389,12 @@ export default async function SeriesPage({
                                   </span>
                                 </NextLink>
                                 {readIds ? (
+                                  <>
+                                    <ChapterState id={chapter.id} externalId={chapter.externalId} />
+                                    <ChapterPick id={chapter.id} number={chapter.number} label={`Capítulo ${number}`} />
+                                  </>
+                                ) : null}
+                                {readIds ? (
                                   <ChapterMenu
                                     slug={serie.slug}
                                     externalId={chapter.externalId}
@@ -393,6 +414,8 @@ export default async function SeriesPage({
               </ol>
             )}
           </section>
+          {readIds ? <SelectionBar /> : null}
+          </SelectionProvider>
         </div>
       </main>
     </div>
