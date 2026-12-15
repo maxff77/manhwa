@@ -52,7 +52,7 @@ Mismo endpoint que la búsqueda. Parámetros:
         "id": "cuid",
         "slug": "academia-de-la-ascension",
         "title": "Academia de la Ascensión",
-        "coverUrl": "https://media.imagesolymp.xyz/comics/covers/11/x.webp",
+        "coverUrl": "/api/covers/academia-de-la-ascension",
         "status": "ONGOING",
         "type": "MANHWA",
         "latestChapter": { "number": 201, "publishedAt": "2026-11-07T13:36:00.000Z" }

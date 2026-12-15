@@ -24,7 +24,7 @@ Operate. El visitante viene a completar una tarea —encontrar una Serie, leer u
 
 Una plataforma web en español, instalable como PWA, que ingiere el Catálogo de Olympus y ofrece catálogo navegable, búsqueda sin tildes ni mayúsculas, lector webtoon, cuentas, Biblioteca, Progreso sincronizado, Alertas Web Push y lectura offline.
 
-El éxito de v1 es que un lector pueda pasar de descubrir una Serie a leer un Capítulo nuevo sin fricción, y retomar la lectura en otro dispositivo exactamente donde la dejó. La plataforma **no republica contenido**: la lectura online sirve las Páginas por hotlink desde el CDN de la Fuente.
+El éxito de v1 es que un lector pueda pasar de descubrir una Serie a leer un Capítulo nuevo sin fricción, y retomar la lectura en otro dispositivo exactamente donde la dejó. La plataforma **no republica contenido**: la lectura online sirve las Páginas desde nuestro dominio con un proxy de streaming que no guarda nada.
 
 ## Positioning
 
@@ -33,7 +33,7 @@ La capa de lectura y organización que Olympus no da: un Catálogo con búsqueda
 ## Operating Context
 
 - El contenido vive en Olympus (`olympusxyz.com`); la plataforma lo ingiere y lo sirve en su propio catálogo. La identidad externa de una Serie vive en `SeriesSource.externalId`.
-- La lectura online usa el CDN de Olympus por hotlink; no hay caché propia de imágenes en v1.
+- Todas las imágenes (Páginas y portadas) salen de nuestro origen por proxy de streaming; no hay caché propia de imágenes en v1 y la CSP no admite hosts de Olympus.
 - La audiencia lee sobre todo en el móvil, en vertical, y quiere poder hacerlo en el metro o sin datos.
 - v1 se dimensiona para 100 concurrentes, con Postgres propio y scripts de ingesta y alertas disparados por timers systemd. Sin colas, réplicas ni multi-región.
 - El Catálogo de Olympus tiene 896 Series (medido el 2026-11-24); el anti-bot de Olympus bloquea una parte de las peticiones, así que el backfill debe ser reanudable.

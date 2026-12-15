@@ -41,7 +41,7 @@ export interface DownloadRecord {
 const DB_NAME = "manhwa-downloads";
 const STORE = "chapters";
 export const PAGES_CACHE = "offline-pages";
-/** Clave estable por Página: un cambio de IMAGE_MODE no invalida lo descargado. */
+/** Clave estable por Página: un cambio futuro del modo de servido no invalida lo descargado. */
 export const pageKey = (id: string) => `/api/offline/pages/${id}`;
 
 function openDb(): Promise<IDBDatabase> {

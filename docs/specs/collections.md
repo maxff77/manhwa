@@ -135,7 +135,7 @@ Ruta `/compartida/<shareId>`, fuera de `/biblioteca`. Pública, sin sesión.
 - **No identifica al dueño**: ni @usuario ni nombre visible, tampoco en los metadatos.
 - Ningún control de edición. Los huecos de Series no disponibles se ocultan.
 - **Invitación discreta al pie**: sin sesión, «Crea tus propias Colecciones en Suki» con «Crear cuenta» (registro) y «Explorar el Catálogo»; con sesión, «Crear una Colección» (Biblioteca). También con la Colección vacía, que dice «Esta Colección aún no tiene Series.».
-- **Vista previa del enlace**: título = nombre de la Colección, descripción «N Series en Suki» e imagen = portada de la primera Serie visible, servida por hotlink desde la Fuente como el resto de portadas. Si esa Serie no tiene portada, no hay imagen: no se toma la de la siguiente. No se genera ni se cachea ninguna imagen propia (PRODUCT.md prohíbe republicar imágenes en v1).
+- **Vista previa del enlace**: título = nombre de la Colección, descripción «N Series en Suki» e imagen = portada de la primera Serie visible, servida desde nuestro dominio (`/api/covers/<slug>`) como el resto de portadas. Si esa Serie no tiene portada, no hay imagen: no se toma la de la siguiente. No se genera ni se cachea ninguna imagen propia: el proxy solo reenvía en streaming (PRODUCT.md prohíbe republicar imágenes en v1).
 - Barra normal de la app (Catálogo, Entrar, tema) para que quien llega pueda navegar.
 - **Por petición, sin caché** (`force-dynamic`): el Progreso del dueño cambia mientras lee y una respuesta con datos de un Usuario no debe quedar en caché compartida.
 - `shareId` inexistente o desactivado → `404`.
@@ -183,4 +183,4 @@ Los cinco son sub-issues de #31 con los bloqueos como dependencias nativas de Gi
 - **Borrado lógico parcial**: una Serie que Olympus retire del catálogo no se marca sola; el hueco solo aparece tras una fusión de duplicados. El marcador es correcto pero poco frecuente hasta que exista el job.
 - **Arrastre en listas de 100**: el PATCH manda la pertenencia completa en cada soltado. Aceptado con el tope de 100; si molesta, migrar a un endpoint de movimiento por posición.
 - **Mazo de 100 Series**: se recorre de una en una; la tira de miniaturas es el índice y no se puede quitar. Cada tarjeta lleva `content-visibility: auto` para que las lejanas no pinten su desenfoque; el coste en un móvil modesto no está medido.
-- **Vista previa sin imagen**: no está verificado que el CDN de Olympus sirva la portada a los rastreadores de las apps de mensajería. Si no lo hace, la vista previa sale sin imagen y nada se rompe.
+- **Vista previa sin imagen**: no está verificado que `/api/covers/<slug>` (nuestro proxy, pública) se sirva a los rastreadores de las apps de mensajería. Si no lo hace, la vista previa sale sin imagen y nada se rompe.

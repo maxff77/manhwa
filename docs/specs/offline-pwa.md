@@ -61,15 +61,15 @@ Por eso **las Descargas usan un proxy propio de solo streaming**:
 
 - `GET /api/offline/pages/<pageId>` valida el `pageId` contra la DB, resuelve `sourceUrl` y reenvía los bytes. No acepta URLs como parámetro (no es un proxy abierto) y no cachea en servidor.
 - La respuesta es del mismo origen: el service worker la guarda como 200 normal, con su tamaño real y sin padding.
-- La **lectura online sigue por hotlink** (`docs/specs/image-pipeline.md`). El proxy solo atiende Descargas y no cambia el contrato del lector.
-- Clave de Cache Storage: `/api/offline/pages/<pageId>`, estable por Página. Un cambio de `IMAGE_MODE=hotlink|r2` no invalida lo descargado.
+- La **lectura online** pasa por su propio proxy de streaming, `/api/pages/<pageId>` (`docs/specs/image-pipeline.md`). El proxy de Descargas (`/api/offline/pages/<pageId>`) solo atiende Descargas y exige sesión.
+- Clave de Cache Storage: `/api/offline/pages/<pageId>`, estable por Página. Un cambio futuro del modo de servido (caché R2) no invalida lo descargado.
 - Un Capítulo descargado se sirve **cache-first incluso online**; la revalidación decide si quedó desactualizado.
 
 ## Service worker y metadata
 
 - **Serwist 9.5.x** (línea mantenida a 2026-11-14): `@serwist/next` con webpack, `@serwist/turbopack` si Next 16 usa Turbopack.
 - Las rutas internas del service worker llevan prefijo `~`: `/~offline` (página «Sin conexión») y `/~reader` (shell del lector). El prefijo marca que el SW las precachea y las sirve como fallback; el Usuario no las navega directamente.
-- El service worker **no responde ninguna petición de otro origen**: ni regla propia ni las del `defaultCache` de Serwist. Medido (#32): `respondWith(fetch(request))` sobre un `<img>` no-cors de otro origen falla con `net::ERR_FAILED` y la petición nunca sale, lo que rompía el hotlink de portadas y Páginas (`image-pipeline.md`). Sin `respondWith` el navegador hace la petición original y cargan.
+- El service worker **no responde ninguna petición de otro origen**: ni regla propia ni las del `defaultCache` de Serwist. Medido (#32): `respondWith(fetch(request))` sobre un `<img>` no-cors de otro origen falla con `net::ERR_FAILED` y la petición nunca sale, lo que rompía el hotlink que entonces usaban portadas y Páginas. Desde #59 las imágenes salen de nuestro origen (`image-pipeline.md`); la regla sigue valiendo para cualquier otro origen.
 - Estrategias:
   - app shell: precache;
   - Páginas descargadas: cache-first;
@@ -108,7 +108,7 @@ Por eso **las Descargas usan un proxy propio de solo streaming**:
 
 ## Riesgos abiertos
 
-- El proxy de Descargas expone la IP del VPS a Olympus y consume su ancho de banda. Verificado: las imágenes responden 200 sin Referer y con UA de bot, pero el anti-bot de las páginas no garantiza el futuro del CDN.
+- Los proxies de imágenes (Descargas, Páginas y portadas) exponen la IP del VPS a Olympus y consumen su ancho de banda. Verificado: las imágenes responden 200 sin Referer y con UA de bot, pero el anti-bot de las páginas no garantiza el futuro del CDN.
 - En iOS, la supervivencia de las Descargas depende de que el Usuario instale la app; el aviso puede ignorarse.
 - La evicción de automáticas puede borrar una precarga que el Usuario esperaba leer; se mitiga priorizando las no leídas y avisando en Descargas.
 
