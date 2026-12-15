@@ -5,7 +5,7 @@ import type { AlertPayload, PushSender } from "@/ingest/alerts";
 
 /**
  * Emisor real de Web Push (#33). VAPID desde el entorno; TTL 24 h y urgencia
- * normal (alerts.md §Notificación). El icono es el de la app.
+ * normal (alerts.md §Envío del aviso). El icono es el de la app.
  *
  * `web-push` lanza `WebPushError` con `statusCode`: el job borra la
  * suscripción ante 404/410 y conserva el resto.

@@ -1,7 +1,7 @@
 import type { PrismaClient } from "../generated/prisma/client";
 import { SourceError, type SourceAdapter } from "../sources/types";
 
-/** Payload de la Alerta (alerts.md §Notificación). */
+/** Payload de la Alerta (alerts.md §Envío del aviso). */
 export interface AlertPayload {
   title: string;
   body: string;
@@ -167,10 +167,13 @@ export async function pollAlerts(
       });
     }
 
-    // Un aviso por Serie por pasada, pero el conjunto de Capítulos es POR
-    // Seguimiento: quien empezó a seguir después del primero no recibe un
-    // cuerpo que nombre Capítulos que ya conocía (alerts.md §Línea base).
-    // Los Seguimientos con el mismo conjunto comparten payload y envío.
+    // El conjunto de Capítulos es POR Seguimiento: quien empezó a seguir
+    // después del primero no recibe un cuerpo que nombre Capítulos que ya
+    // conocía (alerts.md §Línea base). Los Seguimientos con el mismo conjunto
+    // comparten payload y envío, así que una pasada puede emitir dos payloads
+    // distintos de la misma Serie (alerts.md §Envío del aviso).
+    // La lista de Seguimientos es la foto que trajo la selección de vencidos:
+    // quien empiece a seguir a mitad de pasada lo ve la siguiente.
     const grupos = new Map<string, { chapters: typeof inserted; userIds: string[] }>();
     for (const follow of serie.follows) {
       const mine = inserted.filter((c) => follow.createdAt < c.createdAt);

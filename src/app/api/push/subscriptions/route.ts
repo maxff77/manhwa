@@ -2,6 +2,27 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { getSession } from "@/lib/session";
 
+/** Cuerpo JSON ya validado como objeto, o la respuesta 400 que lo rechaza. */
+type Body = { ok: true; value: Record<string, unknown> } | { ok: false; error: NextResponse };
+
+const bad = (error: string): Body => ({
+  ok: false,
+  error: NextResponse.json({ error }, { status: 400 }),
+});
+
+async function readBody(request: Request): Promise<Body> {
+  let body: unknown;
+  try {
+    body = await request.json();
+  } catch {
+    return bad("JSON inválido");
+  }
+  if (typeof body !== "object" || body === null || Array.isArray(body)) {
+    return bad("cuerpo inválido");
+  }
+  return { ok: true, value: body as Record<string, unknown> };
+}
+
 /**
  * Suscripción Web Push del dispositivo (#33). El endpoint lo genera el
  * navegador y es único: el mismo dispositivo cambia de Usuario al iniciar
@@ -13,8 +34,8 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "sesión requerida" }, { status: 401 });
   }
   const body = await readBody(request);
-  if (body instanceof NextResponse) return body;
-  const { endpoint, keys } = body as Record<string, unknown>;
+  if (!body.ok) return body.error;
+  const { endpoint, keys } = body.value;
   const k = keys as Record<string, unknown> | undefined;
   if (
     typeof endpoint !== "string" ||
@@ -50,8 +71,8 @@ export async function DELETE(request: Request) {
     return NextResponse.json({ error: "sesión requerida" }, { status: 401 });
   }
   const body = await readBody(request);
-  if (body instanceof NextResponse) return body;
-  const { endpoint } = body as Record<string, unknown>;
+  if (!body.ok) return body.error;
+  const { endpoint } = body.value;
   if (typeof endpoint !== "string") {
     return NextResponse.json({ error: "endpoint requerido" }, { status: 400 });
   }
@@ -59,16 +80,4 @@ export async function DELETE(request: Request) {
     where: { endpoint, userId: session.user.id },
   });
   return new NextResponse(null, { status: 204 });
-}
-
-async function readBody(request: Request): Promise<unknown | NextResponse> {
-  try {
-    const body: unknown = await request.json();
-    if (typeof body !== "object" || body === null || Array.isArray(body)) {
-      return NextResponse.json({ error: "cuerpo inválido" }, { status: 400 });
-    }
-    return body;
-  } catch {
-    return NextResponse.json({ error: "JSON inválido" }, { status: 400 });
-  }
 }

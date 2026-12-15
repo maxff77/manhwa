@@ -45,9 +45,11 @@ Solo se alerta a los Seguimientos con `createdAt < chapter.createdAt`: el Capít
 
 La UI de Seguimiento vive en la página de la Serie, que sincroniza la lista completa antes de permitir seguir; por eso los Capítulos ya publicados suelen estar en la DB antes del `Follow` y no generan alerta.
 
-## Notificación
+El job lee los Seguimientos una sola vez, al seleccionar las Series vencidas, y agrupa sobre esa foto. Quien empiece a seguir a mitad de una pasada entra en la siguiente.
 
-- **Agrupación**: un push por Serie por pasada. Si hay varios Capítulos nuevos, un solo aviso; sin digest entre Series.
+## Envío del aviso
+
+- **Agrupación**: un payload por conjunto de Capítulos nuevos dentro de la Serie y la pasada. Los Seguimientos con el mismo conjunto comparten envío; quien siguió más tarde recibe solo los Capítulos descubiertos después de su Seguimiento, así que una pasada puede emitir dos payloads distintos de la misma Serie (cada uno a sus destinatarios). Cada aviso cubre una sola Serie: nunca se agrupan Capítulos de Series distintas en un mismo mensaje.
 - **Texto**: título = título de la Serie. Cuerpo = `Capítulo <n>` si es uno; si son varios y los números son consecutivos, `N capítulos nuevos (<a>–<b>)`; si no son consecutivos, `N capítulos nuevos`.
 - **Destino del toque**: un Capítulo → su lector; varios → página de la Serie.
 - **Payload**:
@@ -101,9 +103,9 @@ Environment=SOURCE_ADAPTER=olympus
 
 Las claves VAPID (`VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT`) y `DATABASE_URL` llegan por el `.env` del proyecto: el script carga `dotenv/config`. Generarlas una vez con `npx web-push generate-vapid-keys`.
 
-El emisor lee las claves en el envío, no al arrancar: sin ellas cada envío falla, se registra como `push-failed` y la pasada sigue (los Capítulos quedan detectados). La app no envía Alertas, así que su arranque no depende de estas claves.
+El emisor lee las claves en el envío, no al arrancar: sin ellas cada envío falla, se registra como `push-failed` y la pasada sigue (los Capítulos quedan detectados). Solo el job envía Alertas; el arranque de la aplicación web no depende de estas claves.
 
-La clave pública la sirve la app en `GET /api/push/vapid` en tiempo de ejecución; el cliente la pide ahí para suscribirse. No se duplica en una variable `NEXT_PUBLIC_*`: esas se hornean al construir y un build sin la clave dejaría al navegador sin poder suscribirse aunque el servidor la tuviera.
+El endpoint `GET /api/push/vapid` sirve la clave pública en tiempo de ejecución; el cliente la pide ahí para suscribirse. No se duplica en una variable `NEXT_PUBLIC_*`: esas se hornean al construir y un build sin la clave dejaría al navegador sin poder suscribirse aunque el servidor la tuviera.
 
 ```ini
 # /etc/systemd/system/manhwa-alerts.timer

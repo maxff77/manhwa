@@ -67,6 +67,43 @@ test("desde Ajustes se cierra la sesión de este dispositivo y la barra vuelve a
   expect(await request.get("/api/auth/get-session").then((r) => r.json())).not.toBeNull();
 });
 
+test("cerrar sesión da de baja la suscripción push del dispositivo (alerts.md §Suscripciones)", async ({ page, request }) => {
+  await verifiedUser(request, ANA);
+  const user = await prisma.user.findUniqueOrThrow({ where: { email: ANA.email } });
+  await entrar(page);
+
+  // La baja lee el endpoint del navegador (`getRegistration()` →
+  // `pushManager.getSubscription()`). El arnés bloquea los SW y Chromium
+  // headless no tiene servicio push real, así que nunca habría suscripción que
+  // dar de baja. Se sustituye ese par de APIs por la suscripción sembrada: lo
+  // que se prueba es que el cliente pide el DELETE ANTES del signOut.
+  const endpoint = "https://push.example/ana-portatil";
+  await prisma.pushSubscription.create({
+    data: { userId: user.id, endpoint, p256dh: "clave-publica", auth: "secreto" },
+  });
+
+  await page.goto("/ajustes");
+  await page.evaluate((ep) => {
+    Object.defineProperty(navigator.serviceWorker, "getRegistration", {
+      configurable: true,
+      value: async () => ({
+        pushManager: {
+          getSubscription: async () => ({ endpoint: ep, unsubscribe: async () => true }),
+        },
+      }),
+    });
+  }, endpoint);
+
+  await page.getByRole("button", { name: "Cerrar sesión", exact: true }).click();
+  await expect(page).toHaveURL(/\/$/);
+
+  // El unsubscribe va ANTES del signOut: después el DELETE respondería 401 y
+  // el endpoint seguiría apuntando a esta cuenta.
+  await expect
+    .poll(() => prisma.pushSubscription.count({ where: { userId: user.id } }))
+    .toBe(0);
+});
+
 test("Ajustes ofrece reintentar las Alertas y explica por qué este navegador no las admite", async ({ page, request }) => {
   await verifiedUser(request, ANA);
   await entrar(page);
@@ -74,13 +111,14 @@ test("Ajustes ofrece reintentar las Alertas y explica por qué este navegador no
   await page.goto("/ajustes");
   const alertas = page.getByRole("region", { name: "Alertas" });
   await expect(alertas).toBeVisible();
-  // El arnés sirve la clave pública VAPID, así que el cliente llega hasta
-  // `pushManager.subscribe()`. Ahí Chromium headless rechaza: no hay servicio
-  // push real (FCM/APNs) aunque el permiso sea «granted». El reintento acaba
-  // en aviso, nunca en un éxito falso. Lo probado es que el control existe,
-  // recorre el camino real y da feedback.
+  // Este archivo hereda el arnés de la app: binario headless por defecto y sin
+  // `permissions: ["notifications"]`, así que `Notification.requestPermission()`
+  // responde «denied» y el cliente corta ANTES de registrar el SW. Se afirma el
+  // motivo exacto, no solo «hay un aviso»: así el test dice qué rama recorrió.
   await alertas.getByRole("button", { name: "Activar Alertas en este dispositivo" }).click();
-  await expect(alertas.getByRole("alert")).toBeVisible();
+  await expect(alertas.getByRole("alert")).toContainText(
+    "Este navegador tiene bloqueadas las Alertas",
+  );
 });
 
 test("desde Ajustes se cierra una sesión concreta y esta sigue viva", async ({ page, request }) => {

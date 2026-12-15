@@ -9,7 +9,7 @@ import { ErrorAlert, PasswordField } from "@/components/auth-parts";
 import { authClient } from "@/lib/auth-client";
 import { purgeDownloads } from "@/lib/downloads";
 import { purgeProgressQueue } from "@/lib/progress-queue";
-import { subscribeToPush, unsubscribeFromPush, type PushResult } from "@/lib/push-client";
+import { pushMessage, subscribeToPush, unsubscribeFromPush } from "@/lib/push-client";
 
 /** Traduce los códigos de Better Auth a mensajes del producto (#27, #28). */
 function mensaje(code: string | undefined): string {
@@ -43,20 +43,6 @@ function codeOf(error: { code?: string; status: number }): string | undefined {
 const PROVIDER: Record<string, string> = { credential: "Contraseña", google: "Google", discord: "Discord" };
 
 type Notice = { tone: "success" | "danger"; text: string } | null;
-
-/** Por qué este dispositivo no puede recibir Alertas (#33, alerts.md §Permiso). */
-function pushMessage(result: PushResult): string {
-  switch (result.kind) {
-    case "ios-install":
-      return "En iPhone o iPad instala Suki en la pantalla de inicio: Compartir → Añadir a pantalla de inicio. Luego vuelve a intentarlo.";
-    case "denied":
-      return "Este navegador tiene bloqueadas las Alertas. Permítelas en los ajustes del sitio y vuelve a intentarlo.";
-    case "no-key":
-      return "Las Alertas aún no están configuradas en este servidor.";
-    default:
-      return "Este navegador no admite Alertas Web Push.";
-  }
-}
 
 /** Aviso junto a la acción que lo provocó, no arriba del todo. */
 function Feedback({ notice }: { notice: Notice }) {

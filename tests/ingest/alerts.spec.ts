@@ -533,6 +533,42 @@ test("quien siguió entre dos Capítulos nuevos recibe solo el suyo, no el conju
   ]);
 });
 
+test("quien empieza a seguir durante una pasada no recibe los Capítulos ya insertados", async () => {
+  const { serie } = await serieSeguida({ followedAt: new Date("2026-11-01T00:00:00.000Z") });
+  const otra = await prisma.user.create({
+    data: { id: "otra-lectora", name: "Bea", email: "bea@example.com" },
+  });
+  // Medido: el job lee los Seguimientos UNA vez al seleccionar las Series
+  // vencidas (`include.series.follows`) y agrupa sobre esa foto. Un Seguimiento
+  // creado a mitad de la pasada —aquí, desde el emisor falso— no entra en ella:
+  // lo ve la siguiente. Lo que sí se prueba es que Bea no recibe los Capítulos
+  // que se insertaron antes de seguir (alerts.md §Línea base).
+  let beaYaSigue = false;
+  const { sent } = fakePush();
+  const send: PushSender = async (subscription, payload) => {
+    sent.push({ subscription: { endpoint: subscription.endpoint }, payload });
+    if (!beaYaSigue) {
+      beaYaSigue = true;
+      await prisma.follow.create({ data: { userId: otra.id, seriesId: serie.id } });
+      await prisma.pushSubscription.create({
+        data: { userId: otra.id, endpoint: "https://push.example/bea", p256dh: "k", auth: "a" },
+      });
+    }
+  };
+  const { value } = deps(
+    fixtures([
+      { externalId: "capitulo-221", number: 221 },
+      { externalId: "capitulo-222", number: 222 },
+    ]),
+    send,
+  );
+  await pollAlerts(value);
+
+  expect(sent.map((s) => s.subscription.endpoint)).toEqual(["https://push.example/ana"]);
+  expect(sent[0].payload.body).toBe("2 capítulos nuevos (221–222)");
+  expect(sent[0].payload.tag).toBe(`series-${serie.id}`);
+});
+
 test("la cadencia lleva jitter de ±20 %: dos Series iguales no se agendan al mismo instante", async () => {
   const sourceRow = await ensureSource(prisma, "fake");
   const user = await prisma.user.create({

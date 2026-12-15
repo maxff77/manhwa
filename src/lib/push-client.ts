@@ -12,7 +12,34 @@ export type PushResult =
   | { kind: "denied" }
   | { kind: "unsupported" }
   | { kind: "ios-install" }
-  | { kind: "no-key" };
+  | { kind: "no-key" }
+  | { kind: "failed" };
+
+/** Suscripción del navegador tal como la entrega `PushSubscription.toJSON()`. */
+interface BrowserSubscription {
+  endpoint?: string | null;
+  keys?: { p256dh?: string; auth?: string };
+}
+
+/**
+ * Por qué este dispositivo no puede recibir Alertas (#33, alerts.md §Permiso).
+ * Un solo texto para la página de la Serie y para Ajustes: dos copias se
+ * desincronizaban al retocar una.
+ */
+export function pushMessage(result: Exclude<PushResult, { kind: "subscribed" }>): string {
+  switch (result.kind) {
+    case "ios-install":
+      return "En iPhone o iPad instala Suki en la pantalla de inicio: Compartir → Añadir a pantalla de inicio. Luego vuelve a intentarlo.";
+    case "denied":
+      return "Este navegador tiene bloqueadas las Alertas. Permítelas en los ajustes del sitio y vuelve a intentarlo.";
+    case "no-key":
+      return "Las Alertas aún no están configuradas en este servidor.";
+    case "failed":
+      return "No se pudo activar. Inténtalo de nuevo.";
+    default:
+      return "Este navegador no admite Alertas Web Push.";
+  }
+}
 
 function urlBase64ToUint8Array(base64: string): Uint8Array<ArrayBuffer> {
   const padding = "=".repeat((4 - (base64.length % 4)) % 4);
@@ -108,12 +135,15 @@ export async function subscribeToPush(): Promise<PushResult> {
       userVisibleOnly: true,
       applicationServerKey: urlBase64ToUint8Array(key),
     }));
-  const json = subscription.toJSON();
-  await fetch("/api/push/subscriptions", {
+  const json = subscription.toJSON() as BrowserSubscription;
+  // Sin comprobar la respuesta, un 401/500 se reportaba como «subscribed» y el
+  // dispositivo nunca recibía nada. El alta en el servidor es el resultado.
+  const saved = await fetch("/api/push/subscriptions", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ endpoint: json.endpoint, keys: json.keys }),
   });
+  if (!saved.ok) return { kind: "failed" };
   return { kind: "subscribed" };
 }
 

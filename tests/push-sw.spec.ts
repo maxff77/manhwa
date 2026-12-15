@@ -133,7 +133,7 @@ test("un push muestra la Alerta con el título de la Serie, su cuerpo y su tag",
   const cdp = await context.newCDPSession(page);
   const id = await registrationId(cdp, origin);
 
-  // Payload exacto que envía el poller (alerts.md §Notificación).
+  // Payload exacto que envía el poller (alerts.md §Envío del aviso).
   await deliverUntilShown(cdp, page, origin, id, {
     title: "Academia de la Ascensión",
     body: "Capítulo 221",
@@ -152,11 +152,18 @@ test("un push muestra la Alerta con el título de la Serie, su cuerpo y su tag",
     },
   ]);
 
-  // Tocar la Alerta abre el Capítulo. Chromium no expone un comando CDP para
-  // notificationclick (medido: dispatchNotificationEvent no existe), así que
-  // se dispara el evento dentro del worker con la notificación viva y se
-  // espera la promesa que el handler pasa a waitUntil.
+  // Tocar la Alerta con una pestaña abierta la navega al Capítulo.
   const [worker] = context.serviceWorkers();
+  await clickNotification(worker);
+  await page.waitForURL(`**/series/${serie.slug}/capitulo/capitulo-221`, { timeout: 15_000 });
+});
+
+/**
+ * Dispara `notificationclick` dentro del worker con la notificación viva y
+ * espera la promesa que el handler pasa a `waitUntil`. Chromium no expone un
+ * comando CDP para este evento (medido: `dispatchNotificationEvent` no existe).
+ */
+async function clickNotification(worker: import("@playwright/test").Worker) {
   const outcome = await worker.evaluate(async () => {
     const scope = self as unknown as ServiceWorkerGlobalScope;
     const [notification] = await scope.registration.getNotifications();
@@ -179,7 +186,66 @@ test("un push muestra la Alerta con el título de la Serie, su cuerpo y su tag",
     }
   });
   expect(outcome).toEqual({ ok: true });
-  await page.waitForURL(`**/series/${serie.slug}/capitulo/capitulo-221`, { timeout: 15_000 });
+}
+
+test("tocar la Alerta sin ninguna pestaña abierta abre una nueva con la URL del payload", async ({
+  page,
+  context,
+}) => {
+  const serie = await seedSeries();
+  await waitForServiceWorker(page);
+  const origin = new URL(page.url()).origin;
+  const cdp = await context.newCDPSession(page);
+  const id = await registrationId(cdp, origin);
+
+  await deliverUntilShown(cdp, page, origin, id, {
+    title: serie.title,
+    body: "Capítulo 221",
+    url: `/series/${serie.slug}`,
+    tag: `series-${serie.id}`,
+  });
+
+  // La rama `openWindow` solo se alcanza sin clientes que enfocar. Se cierra la
+  // pestaña: el SW sigue vivo (registration propia) y `matchAll` queda vacío.
+  const [worker] = context.serviceWorkers();
+  await page.close();
+
+  // Chromium headless rechaza `clients.openWindow()` con «Not allowed to open a
+  // window» cuando el gesto no viene de una Alerta real del SO — el mismo límite
+  // medido para `focus()`. El navegador no llega a abrir nada, así que afirmar el
+  // rechazo solo probaría el bloqueo del arnés. Lo que sí se puede probar es que
+  // el handler LLAMÓ `openWindow` con la URL del payload: se envuelve el método,
+  // se registra la llamada y se delega en el original.
+  const outcome = await worker.evaluate(async () => {
+    const scope = self as unknown as ServiceWorkerGlobalScope;
+    const [notification] = await scope.registration.getNotifications();
+    if (!notification) return { error: "sin Alerta viva" };
+    const opened: string[] = [];
+    const originalOpen = scope.clients.openWindow.bind(scope.clients);
+    scope.clients.openWindow = async (url: string) => {
+      opened.push(url);
+      return originalOpen(url);
+    };
+    const event = new ExtendableEvent("notificationclick");
+    Object.defineProperty(event, "notification", { value: notification });
+    // Caja, no variable: TS estrecha `pending` a null tras la inicialización y
+    // no ve la asignación dentro del callback, así que el guard lo dejaba `never`.
+    const captured: { promise?: Promise<unknown> } = {};
+    const originalWait = event.waitUntil.bind(event);
+    event.waitUntil = (promise: Promise<unknown>) => {
+      captured.promise = promise;
+      return originalWait(promise);
+    };
+    scope.dispatchEvent(event);
+    if (!captured.promise) return { error: "el handler no llamó waitUntil" };
+    // El rechazo del navegador es esperado; lo que se afirma es la llamada.
+    await captured.promise.catch(() => {});
+    scope.clients.openWindow = originalOpen;
+    return { opened };
+  });
+  expect(outcome).toEqual({
+    opened: [new URL(`/series/${serie.slug}`, origin).href],
+  });
 });
 
 test("una segunda Alerta de la misma Serie reemplaza a la anterior por el tag", async ({
