@@ -14,7 +14,10 @@ export async function descargarCapitulo(
   await page.goto(`/series/${slug}`);
   await page.getByRole("button", { name: "Seleccionar", exact: true }).click();
   // El input de HeroUI queda oculto bajo su etiqueta: se pulsa sin la comprobación de solapado.
-  await page.getByRole("checkbox", { name: new RegExp(`Capítulo ${number}$`) }).check({ force: true });
+  // La barra fija puede tapar la casilla si queda al borde de la ventana: se centra antes de pulsar.
+  const casilla = page.getByRole("checkbox", { name: new RegExp(`Capítulo ${number}$`) });
+  await casilla.evaluate((el) => el.scrollIntoView({ block: "center" }));
+  await casilla.check({ force: true });
   await page.getByTestId("descarga-barra").getByRole("button", { name: "Descargar (1)" }).click();
   await expect(page.getByTestId(`capitulo-estado-${externalId}`)).toContainText("Descargado", {
     timeout: 20_000,

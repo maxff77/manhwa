@@ -328,7 +328,10 @@ test("si la Fuente cambia las Páginas el Capítulo queda desactualizado y se si
       timeout: 15_000,
     });
     await page.getByRole("button", { name: "Seleccionar", exact: true }).click();
-    await page.getByRole("checkbox", { name: /Capítulo 1$/ }).check({ force: true });
+    // La barra fija puede tapar la casilla al borde de la ventana: se centra antes de pulsar.
+    const casilla = page.getByRole("checkbox", { name: /Capítulo 1$/ });
+    await casilla.evaluate((el) => el.scrollIntoView({ block: "center" }));
+    await casilla.check({ force: true });
     await page.getByTestId("descarga-barra").getByRole("button", { name: "Descargar (1)" }).click();
     await expect(page.getByTestId("capitulo-estado-capitulo-1")).toContainText("Descargado", {
       timeout: 20_000,

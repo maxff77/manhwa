@@ -7,7 +7,8 @@ import { seedSeries } from "./support/seed";
 // Descargar Capítulos por selección desde la Serie (#51, padre #50). Mismo
 // seam que downloads.spec.ts: la app corriendo sobre el build, con el service
 // worker permitido y la sesión viviendo en la pestaña.
-test.use({ serviceWorkers: "allow" });
+// Alto de ventana: con la fila de atajos la primera casilla queda bajo la barra fija a 720 px.
+test.use({ serviceWorkers: "allow", viewport: { width: 1280, height: 900 } });
 
 const PASSWORD = "contrasena-larga-123";
 const SERIE = "/series/academia-de-la-ascension";
@@ -294,6 +295,131 @@ test("Descargas agrupa por Serie y Borrar todo de esta Serie pide confirmación 
     await expect(grupo).toHaveCount(0);
     await expect(otra.getByTestId("descarga-otra-capitulo-1")).toBeVisible();
     expect(await cached()).toBe(1);
+  } finally {
+    await images.close();
+  }
+});
+
+test("el atajo Todos marca todos los Capítulos de la Serie", async ({ page }) => {
+  const images = await startImageFixture();
+  try {
+    await serieConCapitulos(images, 4);
+    await entrar(page);
+    await page.goto(SERIE);
+    await page.getByRole("button", { name: "Seleccionar", exact: true }).click();
+    const barra = page.getByTestId("descarga-barra");
+    await expect(barra.getByRole("button", { name: "Descargar (0)" })).toBeDisabled();
+
+    await page.getByRole("button", { name: "Todos", exact: true }).click();
+    await expect(barra.getByRole("button", { name: "Descargar (4)" })).toBeEnabled();
+    for (const n of [1, 2, 3, 4]) {
+      await expect(page.getByRole("checkbox", { name: new RegExp(`Capítulo ${n}$`) })).toBeChecked();
+    }
+  } finally {
+    await images.close();
+  }
+});
+
+test("el atajo Los que no he leído marca solo los pendientes de leer", async ({ page }) => {
+  const images = await startImageFixture();
+  try {
+    const { chapters } = await serieConCapitulos(images, 4);
+    await entrar(page);
+    const user = await prisma.user.findUniqueOrThrow({ where: { email: "ana@example.com" } });
+    // Capítulos 1 y 3 Leídos: quedan pendientes el 2 y el 4.
+    for (const index of [0, 2]) {
+      await prisma.chapterRead.create({ data: { userId: user.id, chapterId: chapters[index].id } });
+    }
+    await page.goto(SERIE);
+    await page.getByRole("button", { name: "Seleccionar", exact: true }).click();
+    const barra = page.getByTestId("descarga-barra");
+
+    await page.getByRole("button", { name: "Los que no he leído", exact: true }).click();
+    await expect(barra.getByRole("button", { name: "Descargar (2)" })).toBeEnabled();
+    await expect(page.getByRole("checkbox", { name: /Capítulo 2$/ })).toBeChecked();
+    await expect(page.getByRole("checkbox", { name: /Capítulo 4$/ })).toBeChecked();
+    await expect(page.getByRole("checkbox", { name: /Capítulo 1$/ })).not.toBeChecked();
+    await expect(page.getByRole("checkbox", { name: /Capítulo 3$/ })).not.toBeChecked();
+  } finally {
+    await images.close();
+  }
+});
+
+test("el atajo Del Capítulo donde voy en adelante marca desde el Progreso hasta el final", async ({ page }) => {
+  const images = await startImageFixture();
+  try {
+    const { serie, chapters } = await serieConCapitulos(images, 5);
+    await entrar(page);
+    const user = await prisma.user.findUniqueOrThrow({ where: { email: "ana@example.com" } });
+    // El Usuario va por el Capítulo 3.
+    await prisma.progress.create({
+      data: { userId: user.id, seriesId: serie.id, chapterId: chapters[2].id, page: 1 },
+    });
+    await page.goto(SERIE);
+    await page.getByRole("button", { name: "Seleccionar", exact: true }).click();
+    const barra = page.getByTestId("descarga-barra");
+
+    await page.getByRole("button", { name: "Del Capítulo donde voy en adelante", exact: true }).click();
+    await expect(barra.getByRole("button", { name: "Descargar (3)" })).toBeEnabled();
+    for (const n of [3, 4, 5]) {
+      await expect(page.getByRole("checkbox", { name: new RegExp(`Capítulo ${n}$`) })).toBeChecked();
+    }
+    for (const n of [1, 2]) {
+      await expect(page.getByRole("checkbox", { name: new RegExp(`Capítulo ${n}$`) })).not.toBeChecked();
+    }
+  } finally {
+    await images.close();
+  }
+});
+
+test("el atajo Rango marca de un Capítulo a otro con la lista invertida", async ({ page }) => {
+  const images = await startImageFixture();
+  try {
+    await serieConCapitulos(images, 6);
+    await entrar(page);
+    // Orden Antiguos: la lista va 1..6, así que el Rango se prueba también al revés (Recientes).
+    for (const url of [SERIE, `${SERIE}?orden=antiguos`]) {
+      await page.goto(url);
+      await page.getByRole("button", { name: "Seleccionar", exact: true }).click();
+      const barra = page.getByTestId("descarga-barra");
+      await page.getByRole("button", { name: "Rango", exact: true }).click();
+      // Se toca primero el final y luego el inicio: el Rango sigue el número, no la posición.
+      await page.getByRole("checkbox", { name: /Capítulo 5$/ }).check({ force: true });
+      await page.getByRole("checkbox", { name: /Capítulo 2$/ }).check({ force: true });
+      await expect(barra.getByRole("button", { name: "Descargar (4)" })).toBeEnabled();
+      for (const n of [2, 3, 4, 5]) {
+        await expect(page.getByRole("checkbox", { name: new RegExp(`Capítulo ${n}$`) })).toBeChecked();
+      }
+      for (const n of [1, 6]) {
+        await expect(page.getByRole("checkbox", { name: new RegExp(`Capítulo ${n}$`) })).not.toBeChecked();
+      }
+      await barra.getByRole("button", { name: "Cancelar" }).click();
+    }
+  } finally {
+    await images.close();
+  }
+});
+
+test("la pulsación larga en un Capítulo entra al modo con ese Capítulo marcado", async ({ page }) => {
+  const images = await startImageFixture();
+  try {
+    await serieConCapitulos(images, 3);
+    await entrar(page);
+    await page.goto(SERIE);
+    await expect(page.getByTestId("descarga-barra")).toHaveCount(0);
+
+    // Pulsación táctil sostenida sobre el Capítulo 2 (el móvil es el caso de uso).
+    const enlace = page.getByTestId("capitulo-capitulo-2");
+    await enlace.dispatchEvent("pointerdown", { pointerType: "touch", isPrimary: true });
+    await page.waitForTimeout(800);
+    await enlace.dispatchEvent("pointerup", { pointerType: "touch", isPrimary: true });
+
+    const barra = page.getByTestId("descarga-barra");
+    await expect(barra.getByRole("button", { name: "Descargar (1)" })).toBeEnabled();
+    await expect(page.getByRole("checkbox", { name: /Capítulo 2$/ })).toBeChecked();
+    await expect(page.getByRole("checkbox", { name: /Capítulo 1$/ })).not.toBeChecked();
+    // Soltar no abre el Capítulo: seguimos en la Serie.
+    await expect(page).toHaveURL(new RegExp(`${SERIE}$`));
   } finally {
     await images.close();
   }

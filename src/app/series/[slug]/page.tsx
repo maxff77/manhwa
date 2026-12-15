@@ -7,11 +7,13 @@ import { Fragment } from "react";
 
 import { ChapterMenu } from "@/components/chapter-menu";
 import {
+  ChapterItem,
   ChapterPick,
   ChapterState,
   SelectButton,
   SelectionBar,
   SelectionProvider,
+  SelectionShortcuts,
 } from "@/components/chapter-selection";
 import { CollectionPicker } from "@/components/collection-picker";
 import { FollowButton } from "@/components/follow-button";
@@ -83,7 +85,7 @@ export default async function SeriesPage({
   // Leídos del Usuario (#41). Sin sesión la lista se ve como siempre: sin señal ni menú.
   const session = await getSession();
   // Seguimiento del Usuario (#30): el estado del botón se resuelve aquí, no en el cliente.
-  const [readRows, follow, picker] = session
+  const [readRows, follow, picker, progress] = session
     ? await Promise.all([
         prisma.chapterRead.findMany({
           where: { userId: session.user.id, chapter: { seriesId: serie.id } },
@@ -96,8 +98,13 @@ export default async function SeriesPage({
         // Colecciones del Usuario para el panel (#45, #49): mini-mazo, recuento
         // visible y si ya llevan esta Serie.
         loadCollectionCards(session.user.id, serie.id),
+        // Progreso del Usuario: el atajo «Del Capítulo donde voy» marca desde ahí.
+        prisma.progress.findUnique({
+          where: { userId_seriesId: { userId: session.user.id, seriesId: serie.id } },
+          select: { chapterId: true },
+        }),
       ])
-    : [[], null, []];
+    : [[], null, [], null];
   const readIds = session ? new Set(readRows.map((row) => row.chapterId)) : null;
   // Anteriores aún no Leídos de cada Capítulo: `chapters` va por número ascendente.
   const unreadBefore = new Map<string, number>();
@@ -298,6 +305,14 @@ export default async function SeriesPage({
               </div>
             </div>
 
+            {readIds && chapters.length > 0 ? (
+              <SelectionShortcuts
+                chapters={chapters.map((c) => ({ id: c.id, externalId: c.externalId, number: c.number }))}
+                readIds={[...readIds]}
+                progressId={progress?.chapterId ?? null}
+              />
+            ) : null}
+
             {chapters.length === 0 ? (
               <Card className="max-w-xl">
                 <Card.Header>
@@ -345,7 +360,7 @@ export default async function SeriesPage({
                                 ? "text-muted"
                                 : "text-surface-foreground";
                             return (
-                              <li key={chapter.id} className={`relative ${tone}`}>
+                              <ChapterItem key={chapter.id} number={chapter.number} className={`relative ${tone}`}>
                                 <NextLink
                                   href={chapterHref(chapter.externalId)}
                                   data-testid={`capitulo-${chapter.externalId}`}
@@ -403,7 +418,7 @@ export default async function SeriesPage({
                                     unreadBefore={unreadBefore.get(chapter.id) ?? 0}
                                   />
                                 ) : null}
-                              </li>
+                              </ChapterItem>
                             );
                           })}
                         </ul>

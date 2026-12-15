@@ -28,7 +28,14 @@ type Selection = {
   /** Avance total de la cola en curso, o null si no hay descarga. */
   running: { done: number; total: number } | null;
   toggle: (number: number) => void;
+  /** Atajos: reemplazan la selección por los números dados. */
+  selectNumbers: (numbers: number[]) => void;
+  /** Atajo Rango: null fuera de él; `anchor` es el Capítulo inicial ya tocado. */
+  range: { anchor: number | null } | null;
+  toggleRange: () => void;
   enter: () => void;
+  /** Pulsación larga: entra al modo con ese Capítulo ya marcado. */
+  enterWith: (number: number) => void;
   exit: () => void;
   start: () => void;
 };
@@ -58,6 +65,7 @@ export function SelectionProvider({
   const [selected, setSelected] = useState<ReadonlySet<number>>(() => new Set());
   const [records, setRecords] = useState<ReadonlyMap<string, DownloadRecord>>(() => new Map());
   const [running, setRunning] = useState<{ done: number; total: number } | null>(null);
+  const [range, setRange] = useState<{ anchor: number | null } | null>(null);
   const cancelled = useRef(false);
 
   // El estado por Capítulo se lee del dispositivo, no de la Fuente (#51).
@@ -76,6 +84,7 @@ export function SelectionProvider({
 
   const exit = () => {
     setActive(false);
+    setRange(null);
     setSelected(new Set());
   };
 
@@ -138,13 +147,43 @@ export function SelectionProvider({
     pending,
     records,
     running,
-    toggle: (number) =>
+    range,
+    toggleRange: () => setRange((r) => (r ? null : { anchor: null })),
+    toggle: (number) => {
+      if (range) {
+        if (range.anchor === null) {
+          setRange({ anchor: number });
+          setSelected((prev) => new Set(prev).add(number));
+        } else {
+          // Por número de Capítulo, no por posición: igual con Recientes o Antiguos.
+          const lo = Math.min(range.anchor, number);
+          const hi = Math.max(range.anchor, number);
+          setSelected((prev) => {
+            const next = new Set(prev);
+            for (const c of chapters) if (c.number >= lo && c.number <= hi) next.add(c.number);
+            return next;
+          });
+          setRange(null);
+        }
+        return;
+      }
       setSelected((prev) => {
         const next = new Set(prev);
         if (!next.delete(number)) next.add(number);
         return next;
-      }),
+      });
+    },
+    // Un atajo sale del Rango en curso: si no, el siguiente toque seguiría siendo un ancla.
+    selectNumbers: (numbers) => {
+      setRange(null);
+      setSelected(new Set(numbers));
+    },
     enter: () => setActive(true),
+    enterWith: (number) => {
+      setActive(true);
+      setRange(null);
+      setSelected(new Set([number]));
+    },
     exit: () => {
       cancelled.current = true;
       exit();
@@ -163,6 +202,111 @@ export function SelectButton() {
     <Button size="sm" variant="secondary" onPress={enter}>
       Seleccionar
     </Button>
+  );
+}
+
+const HOLD_MS = 500;
+
+/**
+ * Casilla de un Capítulo en la lista. Fuera del modo, mantener pulsado (táctil o
+ * lápiz) entra al modo con este Capítulo marcado y la suelta no abre el Capítulo.
+ * ponytail: el ratón no lo dispara; en escritorio se usa «Seleccionar».
+ */
+export function ChapterItem({
+  number,
+  className,
+  children,
+}: {
+  number: number;
+  className?: string;
+  children: React.ReactNode;
+}) {
+  const { active, enterWith } = useSelection();
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const fired = useRef(false);
+  const stop = () => {
+    if (timer.current) clearTimeout(timer.current);
+    timer.current = null;
+  };
+  useEffect(() => stop, []);
+  return (
+    <li
+      className={className}
+      onPointerDown={(event) => {
+        fired.current = false;
+        if (active || event.pointerType === "mouse") return;
+        stop();
+        timer.current = setTimeout(() => {
+          fired.current = true;
+          enterWith(number);
+        }, HOLD_MS);
+      }}
+      onPointerUp={stop}
+      onPointerCancel={stop}
+      onPointerLeave={stop}
+      // El menú contextual del móvil no debe saltar sobre una pulsación larga.
+      onContextMenu={(event) => {
+        if (fired.current) event.preventDefault();
+      }}
+      // La suelta de una pulsación larga no debe abrir el Capítulo (el enlace recibe el click).
+      onClickCapture={(event) => {
+        if (!fired.current) return;
+        fired.current = false;
+        event.preventDefault();
+        event.stopPropagation();
+      }}
+    >
+      {children}
+    </li>
+  );
+}
+
+/** Atajos del modo de selección (#54): marcan por número de Capítulo, nunca por posición. */
+export function SelectionShortcuts({
+  chapters,
+  readIds,
+  progressId,
+}: {
+  chapters: ChapterInfo[];
+  /** `id` de los Capítulos Leídos del Usuario (viene del servidor). */
+  readIds: string[];
+  /** `id` del Capítulo donde va el Usuario (su Progreso), o null si no tiene. */
+  progressId: string | null;
+}) {
+  const { active, selectNumbers, range, toggleRange } = useSelection();
+  if (!active) return null;
+  const read = new Set(readIds);
+  const current = chapters.find((c) => c.id === progressId);
+  return (
+    <div role="group" aria-label="Atajos de selección" className="flex flex-wrap gap-2">
+      <Button size="sm" variant="secondary" onPress={() => selectNumbers(chapters.map((c) => c.number))}>
+        Todos
+      </Button>
+      <Button
+        size="sm"
+        variant="secondary"
+        onPress={() => selectNumbers(chapters.filter((c) => !read.has(c.id)).map((c) => c.number))}
+      >
+        Los que no he leído
+      </Button>
+      {current ? (
+        <Button
+          size="sm"
+          variant="secondary"
+          onPress={() => selectNumbers(chapters.filter((c) => c.number >= current.number).map((c) => c.number))}
+        >
+          Del Capítulo donde voy en adelante
+        </Button>
+      ) : null}
+      <Button size="sm" variant={range ? "primary" : "secondary"} aria-pressed={range !== null} onPress={toggleRange}>
+        Rango
+      </Button>
+      {range ? (
+        <p role="status" className="w-full text-sm text-muted">
+          {range.anchor === null ? "Toca el Capítulo inicial" : "Toca el Capítulo final"}
+        </p>
+      ) : null}
+    </div>
   );
 }
 
@@ -229,6 +373,9 @@ export function SelectionBar() {
   if (!active) return null;
   const count = pending;
   return (
+    <>
+    {/* La barra es fija: sin este hueco tapa los últimos Capítulos y no se pueden alcanzar. */}
+    <div aria-hidden="true" className="h-20 lg:col-span-full" />
     <div
       data-testid="descarga-barra"
       className="fixed inset-x-0 bottom-0 z-30 border-t border-separator bg-overlay pb-[env(safe-area-inset-bottom)] shadow-overlay"
@@ -247,5 +394,6 @@ export function SelectionBar() {
         </Button>
       </div>
     </div>
+    </>
   );
 }
