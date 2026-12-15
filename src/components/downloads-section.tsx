@@ -69,8 +69,8 @@ type Confirming = { kind: "one"; row: DownloadRecord } | { kind: "series"; group
  */
 export function DownloadsSection() {
   const [rows, setRows] = useState<DownloadRecord[] | null>(null);
-  /** Clave de lo que se está borrando: un `chapterId` o `serie:<slug>`. */
-  const [removing, setRemoving] = useState<string | null>(null);
+  /** Lo que se está borrando ahora: un Capítulo o todas las Descargas de una Serie. */
+  const [removing, setRemoving] = useState<Confirming | null>(null);
   /** Una manual nunca se borra sin confirmación (offline-pwa.md). */
   const [confirming, setConfirming] = useState<Confirming | null>(null);
   /** Precarga automática (#35): apagada por defecto; se lee del dispositivo al montar. */
@@ -95,7 +95,7 @@ export function DownloadsSection() {
 
   const remove = async (target: Confirming) => {
     const doomed = target.kind === "one" ? [target.row] : target.group.rows;
-    setRemoving(target.kind === "one" ? target.row.chapterId : `serie:${target.group.slug}`);
+    setRemoving(target);
     // Uno a uno: lo que falla se queda en la lista en vez de aparentar que se borró.
     const gone = new Set<string>();
     for (const row of doomed) {
@@ -232,7 +232,9 @@ export function DownloadsSection() {
                 <Button
                   size="sm"
                   variant="ghost"
-                  isPending={removing === `serie:${group.slug}`}
+                  isPending={removing?.kind === "series" && removing.group.slug === group.slug}
+                  // Área táctil de 44 px sin cambiar el tamaño visual (DESIGN.md §Interaction).
+                  className="relative after:absolute after:-inset-y-1.5 after:inset-x-0"
                   onPress={() => setConfirming({ kind: "series", group })}
                   aria-label={`Borrar todo de esta Serie: ${group.title}`}
                 >
@@ -266,7 +268,7 @@ export function DownloadsSection() {
                     <Button
                       size="sm"
                       variant="ghost"
-                      isPending={removing === row.chapterId}
+                      isPending={removing?.kind === "one" && removing.row.chapterId === row.chapterId}
                       onPress={() => setConfirming({ kind: "one", row })}
                       aria-label={`Borrar la Descarga de ${row.seriesTitle}, Capítulo ${chapterNumber.format(row.number)}`}
                     >

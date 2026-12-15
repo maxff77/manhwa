@@ -113,6 +113,28 @@ async function waitForServiceWorker(page: import("@playwright/test").Page) {
   });
 }
 
+/** Siembra un registro en el manifiesto local de Descargas (IndexedDB). */
+async function seedDownload(
+  page: import("@playwright/test").Page,
+  record: Record<string, unknown>,
+) {
+  await page.evaluate(async (row) => {
+    const db = await new Promise<IDBDatabase>((resolve, reject) => {
+      const req = indexedDB.open("manhwa-downloads", 1);
+      req.onupgradeneeded = () => req.result.createObjectStore("chapters", { keyPath: "chapterId" });
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => reject(req.error);
+    });
+    await new Promise<void>((resolve, reject) => {
+      const tx = db.transaction("chapters", "readwrite");
+      tx.objectStore("chapters").put(row);
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error);
+    });
+    db.close();
+  }, record);
+}
+
 test("descarga en orden de lectura y una automática seleccionada pasa a manual", async ({
   page,
 }) => {
@@ -124,33 +146,19 @@ test("descarga en orden de lectura y una automática seleccionada pasa a manual"
     await waitForServiceWorker(page);
     // Una Precarga automática ya hecha del Capítulo 2, sembrada en el manifiesto local.
     const dos = chapters[1];
-    await page.evaluate(async (chapterId) => {
-      const db = await new Promise<IDBDatabase>((resolve, reject) => {
-        const req = indexedDB.open("manhwa-downloads", 1);
-        req.onupgradeneeded = () => req.result.createObjectStore("chapters", { keyPath: "chapterId" });
-        req.onsuccess = () => resolve(req.result);
-        req.onerror = () => reject(req.error);
-      });
-      await new Promise<void>((resolve, reject) => {
-        const tx = db.transaction("chapters", "readwrite");
-        tx.objectStore("chapters").put({
-          chapterId,
-          slug: "academia-de-la-ascension",
-          externalId: "capitulo-2",
-          seriesTitle: "Academia de la Ascensión",
-          number: 2,
-          pages: [],
-          state: "listo",
-          done: 0,
-          bytes: 0,
-          origin: "auto",
-          updatedAt: Date.now(),
-        });
-        tx.oncomplete = () => resolve();
-        tx.onerror = () => reject(tx.error);
-      });
-      db.close();
-    }, dos.id);
+    await seedDownload(page, {
+      chapterId: dos.id,
+      slug: "academia-de-la-ascension",
+      externalId: "capitulo-2",
+      seriesTitle: "Academia de la Ascensión",
+      number: 2,
+      pages: [],
+      state: "listo",
+      done: 0,
+      bytes: 0,
+      origin: "auto",
+      updatedAt: Date.now(),
+    });
 
     const asked: string[] = [];
     page.on("request", (request) => {
@@ -242,31 +250,18 @@ test("Descargas agrupa por Serie y Borrar todo de esta Serie pide confirmación 
     });
 
     // Otra Serie con una Descarga manual sembrada en el manifiesto local.
-    await page.evaluate(async () => {
-      const db = await new Promise<IDBDatabase>((resolve, reject) => {
-        const req = indexedDB.open("manhwa-downloads", 1);
-        req.onsuccess = () => resolve(req.result);
-        req.onerror = () => reject(req.error);
-      });
-      await new Promise<void>((resolve, reject) => {
-        const tx = db.transaction("chapters", "readwrite");
-        tx.objectStore("chapters").put({
-          chapterId: "otra-1",
-          slug: "otra-serie",
-          externalId: "otra-capitulo-1",
-          seriesTitle: "Otra Serie",
-          number: 1,
-          pages: [{ id: "otra-p1", position: 0 }],
-          state: "listo",
-          done: 0,
-          bytes: 0,
-          origin: "manual",
-          updatedAt: Date.now(),
-        });
-        tx.oncomplete = () => resolve();
-        tx.onerror = () => reject(tx.error);
-      });
-      db.close();
+    await seedDownload(page, {
+      chapterId: "otra-1",
+      slug: "otra-serie",
+      externalId: "otra-capitulo-1",
+      seriesTitle: "Otra Serie",
+      number: 1,
+      pages: [{ id: "otra-p1", position: 0 }],
+      state: "listo",
+      done: 0,
+      bytes: 0,
+      origin: "manual",
+      updatedAt: Date.now(),
     });
     const cached = () =>
       page.evaluate(async () => (await (await caches.open("offline-pages")).keys()).length);
