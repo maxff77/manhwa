@@ -1336,3 +1336,49 @@ test("el interruptor comparte, muestra la URL copiable y al desactivar mata el e
   await expect(page.getByTestId("enlace-compartido")).toBeVisible();
   expect(await page.getByTestId("enlace-compartido").inputValue()).not.toBe(url);
 });
+
+test("Biblioteca, vitrina, editor y vista compartida no contienen el host de origen y una Serie retirada o sin portada no los rompe (#62)", async ({ request }) => {
+  const user = await lectora(request);
+  const collection = await prisma.collection.create({
+    data: { userId: user.id, name: "Isekai", shareId: "enlace-contrato-62" },
+  });
+  const conPortada = await seedSeries({
+    slug: "con-portada",
+    title: "Con Portada",
+    titleNormalized: "con portada",
+    coverSourceUrl: "https://cdn.example/con-portada.jpg",
+  });
+  const retirada = await seedSeries({
+    slug: "retirada-62",
+    title: "Retirada 62",
+    titleNormalized: "retirada 62",
+    coverSourceUrl: "https://cdn.example/retirada-62.jpg",
+    deletedAt: new Date(),
+  });
+  const sinPortada = await seedSeries({
+    slug: "sin-portada",
+    title: "Sin Portada",
+    titleNormalized: "sin portada",
+  });
+  await prisma.collectionSeries.createMany({
+    data: [
+      { collectionId: collection.id, seriesId: conPortada.id, position: 1 },
+      { collectionId: collection.id, seriesId: retirada.id, position: 2 },
+      { collectionId: collection.id, seriesId: sinPortada.id, position: 3 },
+    ],
+  });
+
+  for (const path of [
+    "/biblioteca",
+    `/biblioteca/colecciones/${collection.id}`,
+    "/compartida/enlace-contrato-62",
+  ]) {
+    const response = await request.get(path);
+    expect(response.status(), path).toBe(200);
+    const html = await response.text();
+    expect(html, path).not.toContain("cdn.example");
+    expect(html, path).toContain("/api/covers/con-portada");
+    expect(html, path).not.toContain("/api/covers/retirada-62");
+    expect(html, path).not.toContain("/api/covers/sin-portada");
+  }
+});
