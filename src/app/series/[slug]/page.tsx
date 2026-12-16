@@ -16,6 +16,7 @@ import {
   SelectionShortcuts,
 } from "@/components/chapter-selection";
 import { CollectionPicker } from "@/components/collection-picker";
+import { CommentThread } from "@/components/comment-thread";
 import { FollowButton } from "@/components/follow-button";
 import { SiteHeader } from "@/components/site-header";
 import { Synopsis } from "@/components/synopsis";
@@ -432,6 +433,14 @@ export default async function SeriesPage({
           </section>
           {readIds ? <SelectionBar /> : null}
           </SelectionProvider>
+        </div>
+
+        <div className="mx-auto w-full max-w-6xl px-4 pb-16 sm:px-6">
+          <CommentThread
+            key={serie.id}
+            url={`/api/series/${serie.id}/comments`}
+            next={`/series/${serie.slug}`}
+          />
         </div>
       </main>
     </div>

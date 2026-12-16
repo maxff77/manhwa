@@ -4,6 +4,7 @@ import { Button, Drawer, Spinner } from "@heroui/react";
 import { buttonVariants } from "@heroui/styles";
 import NextLink from "next/link";
 import { type ImgHTMLAttributes, useCallback, useEffect, useRef, useState } from "react";
+import { CommentThread } from "@/components/comment-thread";
 import { ThemeToggle } from "@/components/theme-toggle";
 import {
   type DownloadRecord,
@@ -482,7 +483,9 @@ export function Reader() {
         if (leaving) return;
         const dy = y - lastY.current;
         lastY.current = y;
-        const atEdge = y < 80 || y + window.innerHeight > document.documentElement.scrollHeight - 240;
+        // El extremo es el fin del Capítulo, no el del documento: debajo va el Hilo (#70).
+        const end = document.querySelector("main");
+        const atEdge = y < 80 || (!!end && y + window.innerHeight > end.offsetTop + end.offsetHeight - 240);
         if (atEdge || dy < -6) setChrome(true);
         else if (dy > 6) setChrome(false);
         setCurrent(indexAt(y));
@@ -675,7 +678,7 @@ export function Reader() {
           );
         })}
 
-        <nav aria-label="Fin del Capítulo" className="mx-auto flex max-w-sm flex-col gap-3 px-4 pt-14 pb-28">
+        <nav aria-label="Fin del Capítulo" className="mx-auto flex max-w-sm flex-col gap-3 px-4 pt-14 pb-12">
           <p className="text-center text-sm text-muted">
             {nextChapter ? `Fin del Capítulo ${number}` : "Es el último Capítulo publicado"}
           </p>
@@ -719,6 +722,16 @@ export function Reader() {
           ) : null}
         </nav>
       </main>
+
+      {/* Fuera de <main>: tocar el Hilo no debe mostrar ni ocultar las barras. Sin id
+          (manifiesto reconstruido sin conexión) siempre hay uno: el de la Descarga. */}
+      <div className="mx-auto w-full max-w-3xl px-4 pb-28">
+        <CommentThread
+          key={manifest.chapter.id}
+          url={`/api/chapters/${manifest.chapter.id}/comments`}
+          next={`/series/${slug}/capitulo/${externalId}`}
+        />
+      </div>
 
       <nav
         aria-label="Capítulos"

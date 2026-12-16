@@ -47,6 +47,13 @@ const serwist = new Serwist({
         sameOrigin && (url.pathname.startsWith("/api/pages/") || url.pathname.startsWith("/api/covers/")),
       handler: new NetworkOnly(),
     },
+    // Hilos (#70): solo con red. La caché «apis» del default serviría Comentarios
+    // viejos, o los de otra sesión del mismo dispositivo.
+    {
+      matcher: ({ url, sameOrigin }) =>
+        sameOrigin && url.pathname.startsWith("/api/") && url.pathname.endsWith("/comments"),
+      handler: new NetworkOnly(),
+    },
     // Catálogo y Búsqueda: solo con red, sin fallback (offline-pwa.md).
     {
       matcher: ({ url, sameOrigin, request }) =>

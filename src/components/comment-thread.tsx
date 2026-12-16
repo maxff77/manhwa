@@ -1,0 +1,271 @@
+"use client";
+
+import { Avatar, Button, Chip, Spinner, TextArea, ToggleButton, ToggleButtonGroup } from "@heroui/react";
+import NextLink from "next/link";
+import { type FormEvent, useCallback, useEffect, useRef, useState } from "react";
+
+import { authClient } from "@/lib/auth-client";
+import { timeAgo } from "@/lib/format";
+
+interface CommentNode {
+  id: string;
+  body: string;
+  status: "VISIBLE" | "HIDDEN" | "DELETED";
+  createdAt: string;
+  author: { username: string | null; image: string | null; isModerator: boolean } | null;
+}
+
+type Sort = "new" | "best";
+
+const ERRORS: Record<string, string> = {
+  EMPTY_BODY: "Escribe algo antes de publicar.",
+  BODY_TOO_LONG: "El Comentario pasa de 2.000 caracteres. Acórtalo para publicarlo.",
+  USERNAME_REQUIRED: "Necesitas un @username para comentar.",
+};
+
+const segment = "data-[selected=true]:bg-accent data-[selected=true]:text-accent-foreground";
+
+/** Texto plano con spoilers `>!así!<`. Se pinta como nodos de texto: nada se interpreta como HTML. */
+function Body({ text }: { text: string }) {
+  return (
+    <p className="text-[0.9375rem] leading-relaxed break-words whitespace-pre-wrap">
+      {/* Con un grupo de captura, los trozos impares son los spoilers. */}
+      {text.split(/>!([\s\S]+?)!</).map((part, i) => (i % 2 ? <Spoiler key={i} text={part} /> : part))}
+    </p>
+  );
+}
+
+function Spoiler({ text }: { text: string }) {
+  const [open, setOpen] = useState(false);
+  // Sin revelar, el texto no está en el DOM: ni el lector de pantalla ni «buscar» lo adelantan.
+  return open ? (
+    <span className="rounded-sm bg-surface-tertiary px-1">{text}</span>
+  ) : (
+    <button
+      type="button"
+      onClick={() => setOpen(true)}
+      aria-label="Mostrar spoiler"
+      className="cursor-pointer rounded-sm bg-default px-2 text-sm font-medium outline-none focus-visible:status-focused"
+    >
+      Spoiler
+    </button>
+  );
+}
+
+function Item({ node, now }: { node: CommentNode; now: number }) {
+  const name = node.author?.username ? `@${node.author.username}` : "Usuario eliminado";
+  return (
+    <article id={`comentario-${node.id}`} className="flex scroll-mt-20 gap-3 py-4">
+      <Avatar size="sm" aria-hidden="true">
+        {node.author?.image ? <Avatar.Image alt="" src={node.author.image} referrerPolicy="no-referrer" /> : null}
+        <Avatar.Fallback>{(node.author?.username ?? "?").charAt(0).toUpperCase()}</Avatar.Fallback>
+      </Avatar>
+      <div className="flex min-w-0 flex-1 flex-col gap-1">
+        <p className="flex flex-wrap items-center gap-x-2 text-sm">
+          <span className="font-semibold break-all">{name}</span>
+          {node.author?.isModerator ? <Chip size="sm">MOD</Chip> : null}
+          <time dateTime={node.createdAt} className="text-xs text-muted">
+            {timeAgo(new Date(node.createdAt), now)}
+          </time>
+        </p>
+        {node.status === "HIDDEN" ? <p className="text-xs text-muted">Oculto por moderación</p> : null}
+        {node.status === "DELETED" ? (
+          <p className="text-sm text-muted">Comentario eliminado</p>
+        ) : (
+          <Body text={node.body} />
+        )}
+      </div>
+    </article>
+  );
+}
+
+function Composer({ url, onCreated }: { url: string; onCreated: (node: CommentNode) => void }) {
+  const [body, setBody] = useState("");
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState("");
+  const field = useRef<HTMLTextAreaElement>(null);
+
+  /** Envuelve la selección en el marcador y deja el cursor dentro. */
+  function spoiler() {
+    const el = field.current;
+    if (!el) return;
+    const { selectionStart: from, selectionEnd: to } = el;
+    el.setRangeText(`>!${body.slice(from, to)}!<`, from, to);
+    setBody(el.value);
+    el.focus();
+    el.setSelectionRange(from + 2, to + 2);
+  }
+
+  async function submit(event: FormEvent) {
+    event.preventDefault();
+    setPending(true);
+    setError("");
+    const res = await fetch(url, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ body }),
+    }).catch(() => null);
+    const data = await res?.json().catch(() => null);
+    setPending(false);
+    if (res?.status === 201) {
+      setBody("");
+      onCreated(data as CommentNode);
+    } else if (res?.status === 401) {
+      setError("Tu sesión caducó. Vuelve a entrar para publicar.");
+    } else {
+      setError(ERRORS[data?.error] ?? "No se pudo publicar el Comentario. Inténtalo de nuevo.");
+    }
+  }
+
+  return (
+    <form onSubmit={submit} className="flex flex-col gap-2">
+      <TextArea
+        ref={field}
+        aria-label="Tu Comentario"
+        placeholder="Escribe un Comentario"
+        rows={3}
+        fullWidth
+        value={body}
+        onChange={(event) => setBody(event.target.value)}
+      />
+      {error ? (
+        <p role="alert" className="text-sm text-danger">
+          {error}
+        </p>
+      ) : null}
+      <div className="flex items-center justify-between gap-2">
+        <Button type="button" variant="ghost" size="sm" className="focus-visible:status-focused" onPress={spoiler}>
+          Spoiler
+        </Button>
+        <Button type="submit" size="sm" isPending={pending} isDisabled={body.trim() === ""}>
+          Publicar
+        </Button>
+      </div>
+    </form>
+  );
+}
+
+/**
+ * El Hilo de una Serie o de un Capítulo (#70): el mismo componente en los dos
+ * sitios. `url` es su endpoint; `next`, a dónde volver tras Entrar. Quien lo
+ * monta le da `key={url}` para que un Hilo no herede el estado de otro.
+ */
+export function CommentThread({ url, next }: { url: string; next: string }) {
+  const [sort, setSort] = useState<Sort>("new");
+  const [items, setItems] = useState<CommentNode[]>([]);
+  const [cursor, setCursor] = useState<string | null>(null);
+  const [state, setState] = useState<"loading" | "ready" | "error">("loading");
+  const [signedIn, setSignedIn] = useState<boolean | null>(null);
+  /** Solo vale la última petición: cambiar de orden deja obsoletas las anteriores. */
+  const request = useRef(0);
+
+  const load = useCallback(
+    async (from: string | null) => {
+      const turn = ++request.current;
+      setState("loading");
+      const query = new URLSearchParams({ sort, ...(from ? { cursor: from } : {}) });
+      const res = await fetch(`${url}?${query}`).catch(() => null);
+      const data = res?.ok ? await res.json().catch(() => null) : null;
+      if (turn !== request.current) return;
+      if (!data) return setState("error");
+      setItems((prev) => {
+        if (!from) return data.items;
+        const seen = new Set(prev.map((n) => n.id));
+        return [...prev, ...(data.items as CommentNode[]).filter((n) => !seen.has(n.id))];
+      });
+      setCursor(data.nextCursor);
+      setState("ready");
+    },
+    [url, sort],
+  );
+
+  useEffect(() => {
+    setItems([]);
+    setCursor(null);
+    void load(null);
+  }, [load]);
+
+  useEffect(() => {
+    void authClient
+      .getSession()
+      // Si no se puede saber (sin conexión) no se ofrece ni el editor ni Entrar.
+      .then(({ data, error }) => setSignedIn(error ? null : Boolean(data)))
+      .catch(() => setSignedIn(null));
+  }, []);
+
+  const now = Date.now();
+
+  return (
+    <section aria-labelledby="comentarios-title" className="flex w-full max-w-2xl flex-col gap-4">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 id="comentarios-title" className="text-xl font-semibold tracking-tight">
+          Comentarios
+        </h2>
+        <ToggleButtonGroup
+          aria-label="Orden de los Comentarios"
+          size="sm"
+          selectionMode="single"
+          disallowEmptySelection
+          selectedKeys={[sort]}
+          onSelectionChange={(keys) => setSort([...keys][0] as Sort)}
+        >
+          <ToggleButton id="new" className={segment}>
+            Recientes
+          </ToggleButton>
+          <ToggleButton id="best" className={segment}>
+            Mejores
+          </ToggleButton>
+        </ToggleButtonGroup>
+      </div>
+
+      {signedIn ? (
+        <Composer
+          url={url}
+          onCreated={(node) => {
+            // Con «Mejores» un Comentario nuevo (0 Reacciones) no va el primero: se recarga el orden.
+            if (sort === "best") void load(null);
+            else setItems((prev) => [node, ...prev]);
+          }}
+        />
+      ) : signedIn === false ? (
+        <p className="text-sm text-muted">
+          <NextLink href={`/entrar?next=${next}`} className="font-medium text-foreground underline underline-offset-4">
+            Entrar
+          </NextLink>{" "}
+          para escribir un Comentario.
+        </p>
+      ) : null}
+
+      {items.length > 0 ? (
+        <ol className="divide-y divide-separator">
+          {items.map((node) => (
+            <li key={node.id}>
+              <Item node={node} now={now} />
+            </li>
+          ))}
+        </ol>
+      ) : state === "ready" ? (
+        <p className="text-sm text-muted">Aún no hay Comentarios. El primero puede ser el tuyo.</p>
+      ) : null}
+
+      {state === "loading" ? (
+        <div role="status" aria-label="Cargando Comentarios" className="flex justify-center py-4">
+          <Spinner />
+        </div>
+      ) : state === "error" ? (
+        <div className="flex flex-wrap items-center gap-3">
+          <p role="alert" className="text-sm text-muted">
+            No se pudieron cargar los Comentarios.
+          </p>
+          <Button variant="secondary" size="sm" onPress={() => load(cursor)}>
+            Reintentar
+          </Button>
+        </div>
+      ) : cursor ? (
+        <Button variant="secondary" className="self-center" onPress={() => load(cursor)}>
+          Ver más Comentarios
+        </Button>
+      ) : null}
+    </section>
+  );
+}

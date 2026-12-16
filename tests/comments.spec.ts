@@ -1,0 +1,160 @@
+import { prisma } from "../src/lib/db";
+import { expect, test } from "./support/db";
+import { verifiedUser } from "./support/auth";
+import { seedSeries } from "./support/seed";
+
+const ANA = { email: "ana@example.com", password: "contrasena-larga-123", username: "ana_lectora", name: "Ana Privada" };
+
+test("el Hilo de una Serie se lee sin sesión y publicar la exige (#70)", async ({ request, playwright, baseURL }) => {
+  const serie = await seedSeries();
+  const url = `/api/series/${serie.id}/comments`;
+  const anon = await playwright.request.newContext({ baseURL });
+  try {
+    const empty = await anon.get(url);
+    expect(empty.status()).toBe(200);
+    expect(await empty.json()).toEqual({ items: [], nextCursor: null });
+    expect((await anon.post(url, { data: { body: "hola" } })).status()).toBe(401);
+
+    await verifiedUser(request, ANA);
+    const created = await request.post(url, { data: { body: "  Gran Serie  " } });
+    expect(created.status()).toBe(201);
+
+    const { items } = await (await anon.get(url)).json();
+    expect(items).toHaveLength(1);
+    expect(items[0]).toMatchObject({ body: "Gran Serie", parentId: null, status: "VISIBLE" });
+    // Solo `@username` y avatar: ni `name` ni email.
+    expect(items[0].author).toEqual({ username: "ana_lectora", image: null, isModerator: false });
+  } finally {
+    await anon.dispose();
+  }
+});
+
+async function serieConCapitulo() {
+  const serie = await seedSeries();
+  const source = await prisma.source.create({ data: { slug: "fake", name: "Fuente falsa" } });
+  const chapter = await prisma.chapter.create({
+    data: { seriesId: serie.id, sourceId: source.id, externalId: "capitulo-1", number: 1 },
+  });
+  return { serie, chapter };
+}
+
+test("los Hilos de Serie y de Capítulo son independientes (#70)", async ({ request }) => {
+  const { serie, chapter } = await serieConCapitulo();
+  const serieUrl = `/api/series/${serie.id}/comments`;
+  const chapterUrl = `/api/chapters/${chapter.id}/comments`;
+  await verifiedUser(request, ANA);
+
+  expect((await request.post(serieUrl, { data: { body: "de la Serie" } })).status()).toBe(201);
+  expect((await request.post(chapterUrl, { data: { body: "del Capítulo" } })).status()).toBe(201);
+
+  const bodies = async (url: string) =>
+    (await (await request.get(url)).json()).items.map((item: { body: string }) => item.body);
+  expect(await bodies(serieUrl)).toEqual(["de la Serie"]);
+  expect(await bodies(chapterUrl)).toEqual(["del Capítulo"]);
+
+  expect((await request.get("/api/chapters/no-existe/comments")).status()).toBe(404);
+  expect((await request.post("/api/series/no-existe/comments", { data: { body: "x" } })).status()).toBe(404);
+});
+
+test("publicar valida el texto y exige @username (#70)", async ({ request }) => {
+  const serie = await seedSeries();
+  const url = `/api/series/${serie.id}/comments`;
+  await verifiedUser(request, ANA);
+
+  for (const [body, error] of [["   \n ", "EMPTY_BODY"], ["a".repeat(2001), "BODY_TOO_LONG"]]) {
+    const response = await request.post(url, { data: { body } });
+    expect(response.status()).toBe(400);
+    expect(await response.json()).toEqual({ error });
+  }
+
+  // Como una cuenta de OAuth antes de elegirlo.
+  await prisma.user.update({ where: { email: ANA.email }, data: { username: null } });
+  const response = await request.post(url, { data: { body: "hola" } });
+  expect(response.status()).toBe(409);
+  expect(await response.json()).toEqual({ error: "USERNAME_REQUIRED" });
+  expect(await prisma.comment.count()).toBe(0);
+});
+
+test("Recientes y Mejores paginan por cursor y rechazan una huella ajena (#70)", async ({ request }) => {
+  const { serie, chapter } = await serieConCapitulo();
+  const url = `/api/series/${serie.id}/comments`;
+  // Las Reacciones llegan con #74: aquí se siembran los conteos.
+  await prisma.comment.createMany({
+    data: [
+      { seriesId: serie.id, body: "uno", likeCount: 5, createdAt: new Date("2026-01-01") },
+      { seriesId: serie.id, body: "dos", likeCount: 0, createdAt: new Date("2026-01-02") },
+      { seriesId: serie.id, body: "tres", likeCount: 5, createdAt: new Date("2026-01-03") },
+    ],
+  });
+
+  const walk = async (sort: string) => {
+    const bodies: string[] = [];
+    let cursor: string | null = null;
+    do {
+      const response = await request.get(url, {
+        params: { sort, limit: 2, ...(cursor ? { cursor } : {}) },
+      });
+      expect(response.status()).toBe(200);
+      const page: { items: { body: string }[]; nextCursor: string | null } = await response.json();
+      bodies.push(...page.items.map((item) => item.body));
+      cursor = page.nextCursor;
+    } while (cursor);
+    return bodies;
+  };
+  expect(await walk("new")).toEqual(["tres", "dos", "uno"]);
+  expect(await walk("best")).toEqual(["tres", "uno", "dos"]);
+
+  const { nextCursor } = await (await request.get(url, { params: { limit: 2 } })).json();
+  const ajenas = [
+    request.get(url, { params: { sort: "best", cursor: nextCursor } }),
+    request.get(`/api/chapters/${chapter.id}/comments`, { params: { cursor: nextCursor } }),
+    request.get(url, { params: { cursor: "basura" } }),
+    request.get(url, { params: { sort: "otro" } }),
+    request.get(url, { params: { limit: 51 } }),
+  ];
+  for (const response of await Promise.all(ajenas)) expect(response.status()).toBe(400);
+});
+
+test("en la página de la Serie se publica, el spoiler se revela y el HTML es texto (#70)", async ({ page }) => {
+  const serie = await seedSeries();
+  await page.goto(`/series/${serie.slug}`);
+  const hilo = page.getByRole("region", { name: "Comentarios" });
+  await expect(hilo.getByText("Aún no hay Comentarios")).toBeVisible();
+  await expect(hilo.getByRole("link", { name: "Entrar" })).toHaveAttribute("href", `/entrar?next=/series/${serie.slug}`);
+
+  await verifiedUser(page.request, ANA);
+  await page.reload();
+  const texto = hilo.getByRole("textbox", { name: "Tu Comentario" });
+  await texto.fill("<script>alert(1)</script> ");
+  await hilo.getByRole("button", { name: "Spoiler" }).click();
+  await page.keyboard.type("muere al final");
+  await hilo.getByRole("button", { name: "Publicar" }).click();
+
+  await expect(hilo.getByRole("article")).toContainText("<script>alert(1)</script>");
+  await expect(hilo.getByRole("article")).toContainText("@ana_lectora");
+  await expect(texto).toHaveValue("");
+  await expect(hilo.getByRole("article")).not.toContainText("muere al final");
+  await hilo.getByRole("button", { name: "Mostrar spoiler" }).click();
+  await expect(hilo.getByRole("article")).toContainText("muere al final");
+});
+
+test("al final del lector se lee el Hilo del Capítulo, no el de la Serie (#70)", async ({ page }) => {
+  const { serie, chapter } = await serieConCapitulo();
+  // Sin vínculo con la Fuente el manifiesto da 404.
+  const source = await prisma.source.findUniqueOrThrow({ where: { slug: "fake" } });
+  await prisma.seriesSource.create({ data: { seriesId: serie.id, sourceId: source.id, externalId: "academia" } });
+  // Y sin ninguna Página persistida, 502: la Fuente falsa arranca vacía. La imagen no tiene que cargar.
+  await prisma.page.create({ data: { chapterId: chapter.id, position: 0, sourceUrl: "http://127.0.0.1:9/0.png" } });
+  await prisma.comment.createMany({
+    data: [
+      { seriesId: serie.id, body: "de la Serie" },
+      { seriesId: serie.id, chapterId: chapter.id, body: "del Capítulo" },
+    ],
+  });
+
+  await page.goto(`/series/${serie.slug}/capitulo/capitulo-1`);
+  const hilo = page.getByRole("region", { name: "Comentarios" });
+  await expect(hilo.getByRole("article")).toHaveCount(1);
+  await expect(hilo.getByRole("article")).toContainText("del Capítulo");
+  await expect(hilo.getByRole("article")).toContainText("Usuario eliminado");
+});
