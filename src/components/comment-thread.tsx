@@ -4,6 +4,7 @@ import { Avatar, Button, Chip, Spinner, TextArea, ToggleButton, ToggleButtonGrou
 import NextLink from "next/link";
 import { type FormEvent, useCallback, useEffect, useRef, useState } from "react";
 
+import { UsernameDialog } from "@/components/username-dialog";
 import { authClient } from "@/lib/auth-client";
 import { timeAgo } from "@/lib/format";
 
@@ -20,7 +21,6 @@ type Sort = "new" | "best";
 const ERRORS: Record<string, string> = {
   EMPTY_BODY: "Escribe algo antes de publicar.",
   BODY_TOO_LONG: "El Comentario pasa de 2.000 caracteres. Acórtalo para publicarlo.",
-  USERNAME_REQUIRED: "Necesitas un @username para comentar.",
 };
 
 const segment = "data-[selected=true]:bg-accent data-[selected=true]:text-accent-foreground";
@@ -84,6 +84,7 @@ function Composer({ url, onCreated }: { url: string; onCreated: (node: CommentNo
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
   const field = useRef<HTMLTextAreaElement>(null);
+  const [askUsername, setAskUsername] = useState(false);
 
   /** Envuelve la selección en el marcador y deja el cursor dentro. */
   function spoiler() {
@@ -112,36 +113,43 @@ function Composer({ url, onCreated }: { url: string; onCreated: (node: CommentNo
       onCreated(data as CommentNode);
     } else if (res?.status === 401) {
       setError("Tu sesión caducó. Vuelve a entrar para publicar.");
+    } else if (data?.error === "USERNAME_REQUIRED") {
+      // El borrador se queda: tras elegirlo basta con publicar.
+      setAskUsername(true);
     } else {
       setError(ERRORS[data?.error] ?? "No se pudo publicar el Comentario. Inténtalo de nuevo.");
     }
   }
 
   return (
-    <form onSubmit={submit} className="flex flex-col gap-2">
-      <TextArea
-        ref={field}
-        aria-label="Tu Comentario"
-        placeholder="Escribe un Comentario"
-        rows={3}
-        fullWidth
-        value={body}
-        onChange={(event) => setBody(event.target.value)}
-      />
-      {error ? (
-        <p role="alert" className="text-sm text-danger">
-          {error}
-        </p>
-      ) : null}
-      <div className="flex items-center justify-between gap-2">
-        <Button type="button" variant="ghost" size="sm" className="focus-visible:status-focused" onPress={spoiler}>
-          Spoiler
-        </Button>
-        <Button type="submit" size="sm" isPending={pending} isDisabled={body.trim() === ""}>
-          Publicar
-        </Button>
-      </div>
-    </form>
+    <>
+      {/* Fuera del <form>: los eventos de React cruzan el portal y su submit publicaría. */}
+      <UsernameDialog isOpen={askUsername} onOpenChange={setAskUsername} />
+      <form onSubmit={submit} className="flex flex-col gap-2">
+        <TextArea
+          ref={field}
+          aria-label="Tu Comentario"
+          placeholder="Escribe un Comentario"
+          rows={3}
+          fullWidth
+          value={body}
+          onChange={(event) => setBody(event.target.value)}
+        />
+        {error ? (
+          <p role="alert" className="text-sm text-danger">
+            {error}
+          </p>
+        ) : null}
+        <div className="flex items-center justify-between gap-2">
+          <Button type="button" variant="ghost" size="sm" className="focus-visible:status-focused" onPress={spoiler}>
+            Spoiler
+          </Button>
+          <Button type="submit" size="sm" isPending={pending} isDisabled={body.trim() === ""}>
+            Publicar
+          </Button>
+        </div>
+      </form>
+    </>
   );
 }
 

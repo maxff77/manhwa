@@ -7,39 +7,11 @@ import { useState, useTransition } from "react";
 import { closeSession } from "@/app/ajustes/actions";
 import { ErrorAlert, PasswordField } from "@/components/auth-parts";
 import { authClient } from "@/lib/auth-client";
+import { codeOf, mensaje } from "@/lib/auth-messages";
 import { purgeDownloadQueue } from "@/lib/download-queue";
 import { purgeDownloads } from "@/lib/downloads";
 import { purgeProgressQueue } from "@/lib/progress-queue";
 import { pushMessage, subscribeToPush, unsubscribeFromPush } from "@/lib/push-client";
-
-/** Traduce los códigos de Better Auth a mensajes del producto (#27, #28). */
-function mensaje(code: string | undefined): string {
-  switch (code) {
-    case "USERNAME_IS_ALREADY_TAKEN":
-      return "Ese nombre de usuario ya está en uso.";
-    case "USERNAME_IS_IMMUTABLE":
-      return "El nombre de usuario no se puede cambiar una vez elegido.";
-    case "INVALID_USERNAME":
-      return "Nombre de usuario no válido: 3–20 caracteres, empieza por letra, sin palabras reservadas.";
-    case "USERNAME_TOO_SHORT":
-    case "USERNAME_TOO_LONG":
-      return "El nombre de usuario mide entre 3 y 20 caracteres.";
-    case "INVALID_PASSWORD":
-      return "Contraseña incorrecta.";
-    case "SESSION_EXPIRED":
-      return "Tu sesión es demasiado antigua para borrar la cuenta. Vuelve a entrar e inténtalo de nuevo.";
-    case "CREDENTIAL_ACCOUNT_NOT_FOUND":
-      return "Esta cuenta no tiene contraseña; entra de nuevo para confirmar que eres tú.";
-    default:
-      if (code?.startsWith("TOO_MANY")) return "Demasiados intentos. Espera un minuto.";
-      return "No se pudo completar. Inténtalo de nuevo.";
-  }
-}
-
-/** El rate limit responde 429 sin código de dominio. */
-function codeOf(error: { code?: string; status: number }): string | undefined {
-  return error.code ?? (error.status === 429 ? "TOO_MANY" : undefined);
-}
 
 const PROVIDER: Record<string, string> = { credential: "Contraseña", google: "Google", discord: "Discord" };
 

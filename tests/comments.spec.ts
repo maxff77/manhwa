@@ -1,6 +1,8 @@
+import type { APIRequestContext } from "@playwright/test";
+
 import { prisma } from "../src/lib/db";
 import { expect, test } from "./support/db";
-import { verifiedUser } from "./support/auth";
+import { ORIGIN, verifiedUser } from "./support/auth";
 import { seedSeries } from "./support/seed";
 
 const ANA = { email: "ana@example.com", password: "contrasena-larga-123", username: "ana_lectora", name: "Ana Privada" };
@@ -138,13 +140,19 @@ test("en la página de la Serie se publica, el spoiler se revela y el HTML es te
   await expect(hilo.getByRole("article")).toContainText("muere al final");
 });
 
-test("al final del lector se lee el Hilo del Capítulo, no el de la Serie (#70)", async ({ page }) => {
+/** Lo mínimo para que el lector abra el Capítulo en vez de su error. */
+async function serieLegible() {
   const { serie, chapter } = await serieConCapitulo();
   // Sin vínculo con la Fuente el manifiesto da 404.
   const source = await prisma.source.findUniqueOrThrow({ where: { slug: "fake" } });
   await prisma.seriesSource.create({ data: { seriesId: serie.id, sourceId: source.id, externalId: "academia" } });
   // Y sin ninguna Página persistida, 502: la Fuente falsa arranca vacía. La imagen no tiene que cargar.
   await prisma.page.create({ data: { chapterId: chapter.id, position: 0, sourceUrl: "http://127.0.0.1:9/0.png" } });
+  return { serie, chapter };
+}
+
+test("al final del lector se lee el Hilo del Capítulo, no el de la Serie (#70)", async ({ page }) => {
+  const { serie, chapter } = await serieLegible();
   await prisma.comment.createMany({
     data: [
       { seriesId: serie.id, body: "de la Serie" },
@@ -158,3 +166,65 @@ test("al final del lector se lee el Hilo del Capítulo, no el de la Serie (#70)"
   await expect(hilo.getByRole("article")).toContainText("del Capítulo");
   await expect(hilo.getByRole("article")).toContainText("Usuario eliminado");
 });
+
+/** Como una cuenta de OAuth antes de elegirlo. */
+async function sinUsername(request: APIRequestContext) {
+  await verifiedUser(request, ANA);
+  await prisma.user.update({ where: { email: ANA.email }, data: { username: null } });
+}
+
+test("sin @username: se consulta la disponibilidad, se elige una vez y se publica (#71)", async ({ request }) => {
+  const serie = await seedSeries();
+  const url = `/api/series/${serie.id}/comments`;
+  await prisma.user.create({ data: { id: "bea", name: "Bea", email: "bea@example.com", username: "bea_lectora" } });
+  await sinUsername(request);
+  const disponible = (username: string) =>
+    request.post("/api/auth/is-username-available", { data: { username }, headers: ORIGIN });
+  const elegir = (username: string) => request.post("/api/auth/update-user", { data: { username }, headers: ORIGIN });
+
+  expect(await (await disponible("BEA_lectora")).json()).toEqual({ available: false });
+  expect(await (await disponible("ana_nueva")).json()).toEqual({ available: true });
+  for (const invalido of ["ab", "1ana", "admin"]) expect((await disponible(invalido)).status()).toBe(422);
+
+  expect((await elegir("bea_lectora")).ok()).toBe(false);
+  expect((await elegir("ana_nueva")).status()).toBe(200);
+  expect((await request.post(url, { data: { body: "hola" } })).status()).toBe(201);
+
+  const cambio = await elegir("otro_nombre");
+  expect(cambio.ok()).toBe(false);
+  expect((await cambio.json()).code).toBe("USERNAME_IS_IMMUTABLE");
+});
+
+for (const hilo_de of ["la Serie", "el Capítulo"]) {
+  test(`en el Hilo de ${hilo_de}, comentar sin @username abre el diálogo y después se publica (#71)`, async ({ page }) => {
+    const { serie } = await serieLegible();
+    await prisma.user.create({ data: { id: "bea", name: "Bea", email: "bea@example.com", username: "bea_lectora" } });
+    await sinUsername(page.request);
+    await page.goto(hilo_de === "la Serie" ? `/series/${serie.slug}` : `/series/${serie.slug}/capitulo/capitulo-1`);
+
+    const hilo = page.getByRole("region", { name: "Comentarios" });
+    const texto = hilo.getByRole("textbox", { name: "Tu Comentario" });
+    await texto.fill("mi primer comentario");
+    await hilo.getByRole("button", { name: "Publicar" }).click();
+
+    const dialogo = page.getByRole("dialog", { name: "Elige tu @username" });
+    const campo = dialogo.getByRole("textbox", { name: "Nombre de usuario" });
+    const guardar = dialogo.getByRole("button", { name: "Guardar" });
+
+    await campo.fill("bea_lectora");
+    await expect(dialogo.getByText("Ese nombre de usuario ya está en uso.")).toBeVisible();
+    await expect(guardar).toBeDisabled();
+    await campo.fill("admin");
+    await expect(dialogo.getByText("Nombre de usuario no válido")).toBeVisible();
+    await expect(guardar).toBeDisabled();
+    await campo.fill("ana_nueva");
+    await expect(dialogo.getByText("@ana_nueva está disponible.")).toBeVisible();
+    await guardar.click();
+
+    await expect(dialogo).toBeHidden();
+    // El borrador sigue ahí: solo falta publicar.
+    await expect(texto).toHaveValue("mi primer comentario");
+    await hilo.getByRole("button", { name: "Publicar" }).click();
+    await expect(hilo.getByRole("article")).toContainText("@ana_nueva");
+  });
+}
