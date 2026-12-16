@@ -130,11 +130,82 @@ export async function createComment(request: Request, thread: ThreadRef) {
   if ([...body].length > 2000) return fail("BODY_TOO_LONG", 400);
   if (!viewer.username) return fail("USERNAME_REQUIRED", 409);
 
-  const row = await prisma.comment.create({
-    data: { ...thread, authorId: viewer.id, body },
-    select: nodeSelect(viewer),
+  const result = await prisma.$transaction(async (tx) => {
+    // Un cerrojo por cuenta: sin él, dos envíos a la vez pasan los dos el conteo.
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${viewer.id}))`;
+    const wait = await secondsToWait(tx, viewer);
+    if (wait > 0) return { wait };
+    const row = await tx.comment.create({
+      data: { ...thread, authorId: viewer.id, body },
+      select: nodeSelect(viewer),
+    });
+    return { row };
   });
-  return NextResponse.json(toNode(row), { status: 201 });
+  if (!result.row) {
+    return NextResponse.json(
+      { error: "RATE_LIMITED" },
+      { status: 429, headers: { "Retry-After": String(result.wait) } },
+    );
+  }
+  return NextResponse.json(toNode(result.row), { status: 201 });
+}
+
+const DAY = 86_400;
+
+/** [segundos de la ventana, Comentarios que caben en ella]. */
+const LIMITS = {
+  standard: [[10, 1], [3600, 20], [DAY, 100]],
+  fresh: [[60, 1], [3600, 5], [DAY, 20]],
+};
+
+/**
+ * Cuánto le falta a la cuenta para poder publicar (#72); 0 si ya puede. Cuenta
+ * las filas recientes de `Comment`, también las eliminadas: borrar no da cupo.
+ */
+async function secondsToWait(tx: Prisma.TransactionClient, author: { id: string; createdAt: Date }) {
+  const now = Date.now();
+  const limits = now - author.createdAt.getTime() < DAY * 1000 ? LIMITS.fresh : LIMITS.standard;
+  const recent = await tx.comment.findMany({
+    where: { authorId: author.id, createdAt: { gt: new Date(now - DAY * 1000) } },
+    orderBy: { createdAt: "desc" },
+    take: Math.max(...limits.map(([, max]) => max)),
+    select: { createdAt: true },
+  });
+  // Una ventana está llena mientras su Comentario número `max` siga dentro.
+  const waits = limits.map(([seconds, max]) => {
+    const oldest = recent[max - 1];
+    return oldest ? Math.ceil((oldest.createdAt.getTime() + seconds * 1000 - now) / 1000) : 0;
+  });
+  return Math.max(0, ...waits);
+}
+
+/**
+ * El autor elimina su Comentario (#72): el cuerpo se borra de la base y sus
+ * Reportes abiertos quedan resueltos. Repetirlo no cambia nada.
+ */
+export async function deleteComment(id: string) {
+  const viewer = (await getSession())?.user;
+  if (!viewer) return fail("sesión requerida", 401);
+
+  const comment = await prisma.comment.findUnique({ where: { id }, select: { authorId: true, status: true } });
+  if (!comment) return fail("Comentario inexistente", 404);
+  if (comment.authorId !== viewer.id) return fail("FORBIDDEN", 403);
+
+  if (comment.status !== "DELETED") {
+    const now = new Date();
+    await prisma.$transaction([
+      // Condicional: si un Moderador eliminó entre la lectura y esta escritura, su cuerpo (auditoría) no se pisa.
+      prisma.comment.updateMany({
+        where: { id, status: { not: "DELETED" } },
+        data: { status: "DELETED", body: "", deletedById: viewer.id, deletedAt: now },
+      }),
+      prisma.commentReport.updateMany({
+        where: { commentId: id, status: "OPEN" },
+        data: { status: "RESOLVED", resolvedAt: now },
+      }),
+    ]);
+  }
+  return new NextResponse(null, { status: 204 });
 }
 
 /** Hilo de Serie; una Serie retirada (#44) no tiene. */

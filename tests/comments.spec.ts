@@ -47,6 +47,8 @@ test("los Hilos de Serie y de Capítulo son independientes (#70)", async ({ requ
   await verifiedUser(request, ANA);
 
   expect((await request.post(serieUrl, { data: { body: "de la Serie" } })).status()).toBe(201);
+  // Fuera de la ventana del límite de frecuencia (#72).
+  await prisma.comment.updateMany({ data: { createdAt: new Date("2026-01-01") } });
   expect((await request.post(chapterUrl, { data: { body: "del Capítulo" } })).status()).toBe(201);
 
   const bodies = async (url: string) =>
@@ -228,3 +230,123 @@ for (const hilo_de of ["la Serie", "el Capítulo"]) {
     await expect(hilo.getByRole("article")).toContainText("@ana_nueva");
   });
 }
+
+/** Comentarios ya publicados por Ana, cada uno hace `ago` segundos. */
+async function yaPublicados(seriesId: string, ago: number[]) {
+  const { id: authorId } = await prisma.user.findUniqueOrThrow({ where: { email: ANA.email } });
+  await prisma.comment.createMany({
+    data: ago.map((s) => ({ seriesId, authorId, body: "antes", createdAt: new Date(Date.now() - s * 1000) })),
+  });
+}
+
+// Cada caso llena una sola ventana; `libre` es cuánto falta para que salga de ella el más viejo.
+const repetir = (n: number, desde: number, paso: number) => Array.from({ length: n }, (_, i) => desde - i * paso);
+const LIMITES = [
+  { cuenta: "estándar", nueva: false, ventana: "10 s", ago: [4], libre: 6 },
+  { cuenta: "estándar", nueva: false, ventana: "hora", ago: repetir(20, 3000, 100), libre: 600 },
+  { cuenta: "estándar", nueva: false, ventana: "día", ago: repetir(100, 80000, 700), libre: 6400 },
+  { cuenta: "nueva", nueva: true, ventana: "60 s", ago: [30], libre: 30 },
+  { cuenta: "nueva", nueva: true, ventana: "hora", ago: repetir(5, 3000, 100), libre: 600 },
+  { cuenta: "nueva", nueva: true, ventana: "día", ago: repetir(20, 80000, 700), libre: 6400 },
+];
+
+for (const { cuenta, nueva, ventana, ago, libre } of LIMITES) {
+  test(`cuenta ${cuenta}: pasar el límite de ${ventana} devuelve 429 con Retry-After (#72)`, async ({ request }) => {
+    const serie = await seedSeries();
+    const url = `/api/series/${serie.id}/comments`;
+    await verifiedUser(request, ANA);
+    if (!nueva) {
+      await prisma.user.update({ where: { email: ANA.email }, data: { createdAt: new Date("2026-01-01") } });
+    }
+    await yaPublicados(serie.id, ago);
+
+    const response = await request.post(url, { data: { body: "otro" } });
+    expect(response.status()).toBe(429);
+    expect(await response.json()).toEqual({ error: "RATE_LIMITED" });
+    const espera = Number(response.headers()["retry-after"]);
+    expect(espera).toBeGreaterThan(libre - 5);
+    expect(espera).toBeLessThanOrEqual(libre);
+    expect(await prisma.comment.count()).toBe(ago.length);
+  });
+}
+
+test("en la página de la Serie el autor elimina su Comentario tras confirmar (#72)", async ({ page }) => {
+  const serie = await seedSeries();
+  await page.goto(`/series/${serie.slug}`);
+  await verifiedUser(page.request, ANA);
+  await page.reload();
+  const hilo = page.getByRole("region", { name: "Comentarios" });
+  await hilo.getByRole("textbox", { name: "Tu Comentario" }).fill("me arrepiento");
+  await hilo.getByRole("button", { name: "Publicar" }).click();
+  await expect(hilo.getByRole("article")).toContainText("me arrepiento");
+
+  await hilo.getByRole("button", { name: "Eliminar" }).click();
+  const dialogo = page.getByRole("alertdialog", { name: "¿Eliminar tu Comentario?" });
+  await dialogo.getByRole("button", { name: "Cancelar" }).click();
+  await expect(dialogo).toBeHidden();
+  await expect(hilo.getByRole("article")).toContainText("me arrepiento");
+
+  await hilo.getByRole("button", { name: "Eliminar" }).click();
+  await dialogo.getByRole("button", { name: "Eliminar" }).click();
+  await expect(hilo.getByRole("article")).toHaveCount(0);
+  await expect(hilo.getByText("Aún no hay Comentarios")).toBeVisible();
+  expect((await prisma.comment.findFirstOrThrow()).body).toBe("");
+});
+
+test("eliminar un Comentario no devuelve cupo del límite (#72)", async ({ request }) => {
+  const serie = await seedSeries();
+  const url = `/api/series/${serie.id}/comments`;
+  await verifiedUser(request, ANA);
+  const { id } = await (await request.post(url, { data: { body: "uno" } })).json();
+  expect((await request.delete(`/api/comments/${id}`)).status()).toBe(204);
+  expect((await request.post(url, { data: { body: "dos" } })).status()).toBe(429);
+});
+
+test("dos envíos a la vez no se saltan el límite (#72)", async ({ request }) => {
+  const serie = await seedSeries();
+  const url = `/api/series/${serie.id}/comments`;
+  await verifiedUser(request, ANA);
+
+  const responses = await Promise.all([1, 2, 3, 4].map(() => request.post(url, { data: { body: "a la vez" } })));
+  expect(responses.map((r) => r.status()).sort()).toEqual([201, 429, 429, 429]);
+});
+
+test("solo el autor elimina su Comentario y el cuerpo queda vacío (#72)", async ({ request, playwright, baseURL }) => {
+  const serie = await seedSeries();
+  const url = `/api/series/${serie.id}/comments`;
+  await verifiedUser(request, ANA);
+  const { id } = await (await request.post(url, { data: { body: "me arrepiento" } })).json();
+  // Las Respuestas llegan con #73: se siembra una para que quede la lápida.
+  await prisma.comment.create({ data: { seriesId: serie.id, parentId: id, body: "respuesta" } });
+
+  const anon = await playwright.request.newContext({ baseURL });
+  const bea = await playwright.request.newContext({ baseURL });
+  try {
+    await verifiedUser(bea, { ...ANA, email: "bea@example.com", username: "bea_lectora" });
+    const reporter = await prisma.user.findUniqueOrThrow({ where: { email: "bea@example.com" } });
+    await prisma.commentReport.create({ data: { commentId: id, reporterId: reporter.id, reason: "SPAM" } });
+    expect((await anon.delete(`/api/comments/${id}`)).status()).toBe(401);
+    const ajeno = await bea.delete(`/api/comments/${id}`);
+    expect(ajeno.status()).toBe(403);
+    expect(await ajeno.json()).toEqual({ error: "FORBIDDEN" });
+
+    expect((await request.delete(`/api/comments/${id}`)).status()).toBe(204);
+    expect((await request.delete(`/api/comments/${id}`)).status()).toBe(204);
+    expect((await request.delete("/api/comments/no-existe")).status()).toBe(404);
+
+    const { items } = await (await anon.get(url)).json();
+    expect(items[0]).toMatchObject({ id, status: "DELETED", body: "" });
+    // La API ya oculta el cuerpo de lo eliminado: que se haya borrado solo se ve en la base.
+    const row = await prisma.comment.findUniqueOrThrow({ where: { id } });
+    expect(row.body).toBe("");
+    expect(row.deletedById).toBe(row.authorId);
+    // Sus Reportes abiertos quedan resueltos; sin Moderador, `resolvedById` es NULL.
+    expect(await prisma.commentReport.findFirstOrThrow({ where: { commentId: id } })).toMatchObject({
+      status: "RESOLVED",
+      resolvedById: null,
+    });
+  } finally {
+    await anon.dispose();
+    await bea.dispose();
+  }
+});

@@ -1,6 +1,16 @@
 "use client";
 
-import { Avatar, Button, Chip, Spinner, TextArea, ToggleButton, ToggleButtonGroup } from "@heroui/react";
+import {
+  AlertDialog,
+  Avatar,
+  Button,
+  Chip,
+  Spinner,
+  TextArea,
+  ToggleButton,
+  ToggleButtonGroup,
+  toast,
+} from "@heroui/react";
 import NextLink from "next/link";
 import { type FormEvent, useCallback, useEffect, useRef, useState } from "react";
 
@@ -13,6 +23,7 @@ interface CommentNode {
   body: string;
   status: "VISIBLE" | "HIDDEN" | "DELETED";
   createdAt: string;
+  replyCount: number;
   author: { username: string | null; image: string | null; isModerator: boolean } | null;
 }
 
@@ -52,7 +63,38 @@ function Spoiler({ text }: { text: string }) {
   );
 }
 
-function Item({ node, now }: { node: CommentNode; now: number }) {
+function Item({
+  node,
+  now,
+  mine,
+  onDeleted,
+  onStale,
+}: {
+  node: CommentNode;
+  now: number;
+  /** Solo el autor ve «Eliminar» (#72); el servidor lo vuelve a comprobar. */
+  mine: boolean;
+  onDeleted: (id: string) => void;
+  /** Tras un fallo al eliminar: recarga el Hilo para mostrar el estado real. */
+  onStale: () => void;
+}) {
+  const [confirming, setConfirming] = useState(false);
+  const [pending, setPending] = useState(false);
+
+  async function remove() {
+    setPending(true);
+    const res = await fetch(`/api/comments/${node.id}`, { method: "DELETE" }).catch(() => null);
+    setPending(false);
+    if (res?.status === 204) {
+      setConfirming(false);
+      onDeleted(node.id);
+    } else {
+      toast.danger("No se pudo eliminar el Comentario. Inténtalo de nuevo.");
+      setConfirming(false);
+      onStale();
+    }
+  }
+
   const name = node.author?.username ? `@${node.author.username}` : "Usuario eliminado";
   return (
     <article id={`comentario-${node.id}`} className="flex scroll-mt-20 gap-3 py-4">
@@ -74,6 +116,38 @@ function Item({ node, now }: { node: CommentNode; now: number }) {
         ) : (
           <Body text={node.body} />
         )}
+        {mine && node.status !== "DELETED" ? (
+          <>
+            <Button
+              size="sm"
+              variant="ghost"
+              className="relative -ml-2 self-start text-muted after:absolute after:-inset-2.5 after:content-[''] focus-visible:status-focused"
+              onPress={() => setConfirming(true)}
+            >
+              Eliminar
+            </Button>
+            <AlertDialog.Backdrop isOpen={confirming} onOpenChange={setConfirming}>
+              <AlertDialog.Container>
+                <AlertDialog.Dialog className="sm:max-w-[400px]">
+                  <AlertDialog.Header>
+                    <AlertDialog.Heading>¿Eliminar tu Comentario?</AlertDialog.Heading>
+                  </AlertDialog.Header>
+                  <AlertDialog.Body>
+                    <p>El texto se borra y no se puede recuperar.</p>
+                  </AlertDialog.Body>
+                  <AlertDialog.Footer>
+                    <Button slot="close" variant="tertiary">
+                      Cancelar
+                    </Button>
+                    <Button variant="danger" isPending={pending} onPress={remove}>
+                      Eliminar
+                    </Button>
+                  </AlertDialog.Footer>
+                </AlertDialog.Dialog>
+              </AlertDialog.Container>
+            </AlertDialog.Backdrop>
+          </>
+        ) : null}
       </div>
     </article>
   );
@@ -111,6 +185,10 @@ function Composer({ url, onCreated }: { url: string; onCreated: (node: CommentNo
     if (res?.status === 201) {
       setBody("");
       onCreated(data as CommentNode);
+    } else if (res?.status === 429) {
+      const wait = Number(res.headers.get("Retry-After")) || 60;
+      const when = wait < 60 ? `${wait} s` : wait < 3600 ? `${Math.ceil(wait / 60)} min` : `${Math.ceil(wait / 3600)} h`;
+      setError(`Has publicado demasiado seguido. Podrás publicar de nuevo en ${when}.`);
     } else if (res?.status === 401) {
       setError("Tu sesión caducó. Vuelve a entrar para publicar.");
     } else if (data?.error === "USERNAME_REQUIRED") {
@@ -164,6 +242,7 @@ export function CommentThread({ url, next }: { url: string; next: string }) {
   const [cursor, setCursor] = useState<string | null>(null);
   const [state, setState] = useState<"loading" | "ready" | "error">("loading");
   const [signedIn, setSignedIn] = useState<boolean | null>(null);
+  const [me, setMe] = useState<string | null>(null);
   /** Solo vale la última petición: cambiar de orden deja obsoletas las anteriores. */
   const request = useRef(0);
 
@@ -197,7 +276,10 @@ export function CommentThread({ url, next }: { url: string; next: string }) {
     void authClient
       .getSession()
       // Si no se puede saber (sin conexión) no se ofrece ni el editor ni Entrar.
-      .then(({ data, error }) => setSignedIn(error ? null : Boolean(data)))
+      .then(({ data, error }) => {
+        setSignedIn(error ? null : Boolean(data));
+        setMe(data?.user.username ?? null);
+      })
       .catch(() => setSignedIn(null));
   }, []);
 
@@ -248,7 +330,20 @@ export function CommentThread({ url, next }: { url: string; next: string }) {
         <ol className="divide-y divide-separator">
           {items.map((node) => (
             <li key={node.id}>
-              <Item node={node} now={now} />
+              <Item
+                node={node}
+                now={now}
+                mine={me !== null && node.author?.username === me}
+                onStale={() => void load(null)}
+                onDeleted={(id) =>
+                  // Sin Respuestas el nodo desaparece; con ellas queda la lápida.
+                  setItems((prev) =>
+                    prev.flatMap((n) =>
+                      n.id !== id ? [n] : n.replyCount > 0 ? [{ ...n, status: "DELETED" as const, body: "" }] : [],
+                    ),
+                  )
+                }
+              />
             </li>
           ))}
         </ol>
