@@ -4,8 +4,8 @@ Spec del ticket [#11](https://github.com/maxff77/manhwa/issues/11). Cómo se com
 
 ## Alcance
 
-- **Entra**: hilo por Capítulo y por Serie, Respuestas anidadas sin límite de profundidad, «Me gusta», menciones `@username`, Notificaciones in-app, Reportes y moderación manual, bloqueo de comentarios por cuenta.
-- **No entra**: widget externo, push o email de Respuestas/Menciones, edición de Comentarios, perfiles públicos, más reacciones, imágenes/GIF, Markdown, moderación automática o con IA, bloqueo entre Usuarios, cambio de username.
+- **Entra**: hilo por Capítulo y por Serie, Respuestas anidadas sin límite de profundidad, «Me gusta», menciones `@username`, edición durante 15 minutos, una imagen adjunta por Comentario, Notificaciones in-app con push opcional de Respuestas y Menciones, Reportes y moderación manual, bloqueo de comentarios por cuenta.
+- **No entra**: widget externo, email de Respuestas/Menciones, historial de ediciones, perfiles públicos, más reacciones, GIF animados, Markdown, moderación automática o con IA, bloqueo entre Usuarios, cambio de username.
 - **Depende de**: `User.username` y `User.role`, definidos en `docs/specs/auth.md` (actualizada por este ticket).
 
 ## Superficie
@@ -30,7 +30,7 @@ Spec del ticket [#11](https://github.com/maxff77/manhwa/issues/11). Cómo se com
   - Un Comentario de Capítulo debe pertenecer a la Serie indicada.
 - **Visibilidad efectiva**: un Comentario se muestra si ningún ancestro está `HIDDEN`; los ancestros `DELETED` se muestran como lápida. El autor y los Moderadores ven además los Comentarios ocultos que les correspondan. Aplica a listas, ramas, permalinks y Notificaciones.
 - Presentación del árbol:
-  - La sangría se corta en el **nivel 4**. A partir de ahí se muestra «continuar este hilo», que abre esa rama como hilo propio (raíz = ese Comentario) y reinicia la sangría.
+  - La sangría se corta en el **nivel 4** en escritorio y en el **nivel 3** en pantallas menores de 640 px. A partir de ahí se muestra «continuar este hilo», que abre esa rama como hilo propio (raíz = ese Comentario) y reinicia la sangría.
   - Las ramas se cargan bajo demanda (§ API).
 - Orden de las Respuestas: **cronológico ascendente** en todos los niveles.
 - Orden del primer nivel: **Recientes** (defecto) o **Mejores** (`likeCount` descendente; desempate por fecha descendente y `id`).
@@ -54,7 +54,17 @@ Spec del ticket [#11](https://github.com/maxff77/manhwa/issues/11). Cómo se com
 - Saltos de línea conservados; se eliminan caracteres de control salvo `\n`. Sin HTML ni Markdown. Las URLs quedan como texto no clicable.
 - **Spoiler** `>!texto!<`, oculto hasta pulsarlo; el editor ofrece un botón que lo inserta. Los marcadores sin cerrar se muestran literales.
 - Render por tokens a componentes React; nunca `dangerouslySetInnerHTML`.
-- Sin edición. El autor puede eliminar; un Moderador también.
+- **Edición**: el autor edita su Comentario hasta 15 minutos después de `createdAt`; se guarda `editedAt` y la UI muestra «editado». Sin historial. Las Menciones nuevas notifican solo a los usernames que no estaban antes; a quien ya fue avisado no se le repite. Las Respuestas existentes no se tocan.
+- El autor puede eliminar; un Moderador también.
+
+### Imagen adjunta
+
+- Una por Comentario. JPEG, PNG o WebP, hasta 5 MB. Sin GIF animados.
+- El servidor la reencodea a WebP de hasta 1600 px por lado, lo que elimina el EXIF.
+- Se guarda en R2 y se sirve desde una ruta `/api` propia en nuestro dominio: la CSP `img-src 'self'` no cambia y la ruta no puede caer bajo la regla NetworkFirst por defecto de Serwist.
+- Solo cuentas con más de 24 h; máximo 10 imágenes al día por cuenta.
+- Casilla «Spoiler»: la imagen se ve borrosa hasta pulsarla.
+- Ocultar el Comentario oculta la imagen; restaurar la devuelve. Eliminar (autor o Moderador) borra el archivo de R2 y no se conserva para auditoría.
 
 ## Autenticación y límites
 
@@ -150,7 +160,9 @@ Spec del ticket [#11](https://github.com/maxff77/manhwa/issues/11). Cómo se com
 
 ## Notificaciones
 
-- Solo in-app. Sin push ni email en v1; el push existente es exclusivo de alertas de Capítulos.
+- In-app siempre. Sin email. Push opcional solo de `REPLY` y `MENTION`, nunca de «Me gusta»: interruptor propio en Ajustes, apagado por defecto, ofrecido una vez tras publicar el primer Comentario; reutiliza el permiso y la infraestructura de push de las Alertas. Sin permiso del navegador, solo funciona la campana.
+- La campana va en la zona derecha de la cabecera, antes del avatar, solo con sesión. Muestra un contador de no leídas sin cambiar la altura de la barra y abre un panel con la lista; no hay página aparte.
+- Los «Me gusta» no generan Notificación.
 - Tipos:
   - `REPLY`: al autor del Comentario padre.
   - `MENTION`: a cada username mencionado.
@@ -345,10 +357,10 @@ Además:
 
 ## Fuera de alcance v1
 
-- Push y email de Respuestas y Menciones.
+- Email de Respuestas y Menciones.
 - Perfiles públicos de Usuario y páginas de historial de Comentarios.
-- Edición de Comentarios con historial.
-- Reacciones múltiples, negativas o con emojis; imágenes y GIF.
+- Historial de ediciones.
+- Reacciones múltiples, negativas o con emojis; GIF animados.
 - Markdown enriquecido más allá del spoiler.
 - Moderación automática o con IA; auto-ocultar por umbral de Reportes.
 - Bloqueo o silenciamiento entre Usuarios.

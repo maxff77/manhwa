@@ -72,6 +72,14 @@ _Avoid_: discusión, foro
 Aporte público de un Usuario en el Hilo de una Serie o de un Capítulo.
 _Avoid_: mensaje, post, opinión
 
+**Edición**:
+Cambio que el autor hace al texto de su Comentario dentro de los 15 minutos siguientes a publicarlo; el Comentario queda marcado «editado». No guarda historial.
+_Avoid_: corrección, versión
+
+**Imagen adjunta**:
+Una imagen opcional de un Comentario, con marca opcional de spoiler (se ve borrosa hasta pulsarla). Solo la adjuntan cuentas con más de 24 h.
+_Avoid_: foto, archivo, GIF
+
 **Respuesta**:
 Comentario que cuelga de otro Comentario, a cualquier profundidad.
 _Avoid_: réplica
@@ -101,7 +109,7 @@ Comentario retirado de forma permanente; si tiene Respuestas, deja una lápida e
 _Avoid_: oculto, borrado
 
 **Notificación**:
-Aviso dentro de la app de una Respuesta o Mención recibida.
+Aviso dentro de la app de una Respuesta o Mención recibida. El Usuario puede activar además un push del mismo aviso; los «Me gusta» no generan Notificación.
 _Avoid_: alerta, push
 
 **Progreso**:
