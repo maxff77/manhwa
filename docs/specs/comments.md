@@ -4,8 +4,8 @@ Spec del ticket [#11](https://github.com/maxff77/manhwa/issues/11). Cómo se com
 
 ## Alcance
 
-- **Entra**: hilo por Capítulo y por Serie, Respuestas anidadas sin límite de profundidad, «Me gusta», menciones `@username`, edición durante 15 minutos, una imagen adjunta por Comentario, Notificaciones in-app con push opcional de Respuestas y Menciones, Reportes y moderación manual, bloqueo de comentarios por cuenta.
-- **No entra**: widget externo, email de Respuestas/Menciones, historial de ediciones, perfiles públicos, más reacciones, GIF animados, Markdown, moderación automática o con IA, bloqueo entre Usuarios, cambio de username.
+- **Entra**: hilo por Capítulo y por Serie, Respuestas anidadas sin límite de profundidad, Reacciones con emojis en Comentarios y sobre la Serie o el Capítulo, menciones `@username`, edición durante 15 minutos, una imagen adjunta por Comentario, Notificaciones in-app con push opcional de Respuestas y Menciones, Reportes y moderación manual, bloqueo de comentarios por cuenta.
+- **No entra**: widget externo, email de Respuestas/Menciones, historial de ediciones, perfiles públicos, reacciones negativas, GIF animados, Markdown, moderación automática o con IA, bloqueo entre Usuarios, cambio de username.
 - **Depende de**: `User.username` y `User.role`, definidos en `docs/specs/auth.md` (actualizada por este ticket).
 
 ## Superficie
@@ -37,9 +37,16 @@ Spec del ticket [#11](https://github.com/maxff77/manhwa/issues/11). Cómo se com
 
 ### Reacción
 
-- Un único «Me gusta» por Usuario y Comentario; toggle. Sin reacciones negativas ni set de emojis.
-- Permitida en el propio Comentario.
-- `Comment.likeCount` se mantiene denormalizado en la misma transacción que crea o borra la reacción.
+- Set fijo: 👍 ❤️ 😂 😮 😢. Sin reacciones negativas.
+- Una Reacción por Usuario y Comentario; se puede cambiar o quitar. Permitida en el propio Comentario.
+- `Comment.likeCount` es el total de Reacciones de cualquier tipo y ordena «Mejores». Se mantiene denormalizado en la misma transacción que crea o borra la Reacción; cambiar de emoji no lo mueve.
+- Donde esta spec dice «Me gusta», `likeCount` o `likedByMe`, se refiere a las Reacciones: el nodo devuelve además `reactions` (conteo por emoji) y `myReaction` (o `null`), que sustituye a `likedByMe`.
+
+### Reacción de Hilo
+
+- Barra encima del Hilo de la Serie y del Hilo de cada Capítulo, con el mismo set.
+- Una por Usuario en cada Serie y en cada Capítulo; se puede cambiar o quitar. Los conteos son públicos; reaccionar exige sesión.
+- Los conteos de la Serie y de sus Capítulos son independientes.
 
 ### Menciones
 
@@ -122,8 +129,10 @@ Spec del ticket [#11](https://github.com/maxff77/manhwa/issues/11). Cómo se com
 | `POST /api/chapters/[chapterId]/comments` `{ body }` | sesión | Crea Comentario de primer nivel |
 | `POST /api/comments/[commentId]/replies` `{ body }` | sesión | Crea Respuesta; el padre debe ser visible |
 | `GET /api/comments/[commentId]/replies?cursor=&limit=` | público | Respuestas directas, cronológicas ascendentes |
-| `PUT /api/comments/[commentId]/reaction` | sesión | Idempotente: deja el «Me gusta» |
-| `DELETE /api/comments/[commentId]/reaction` | sesión | Idempotente: lo quita |
+| `PUT /api/comments/[commentId]/reaction` `{ type }` | sesión | Idempotente: deja o cambia la Reacción |
+| `DELETE /api/comments/[commentId]/reaction` | sesión | Idempotente: la quita |
+| `GET /api/series/[seriesId]/reactions`, `GET /api/chapters/[chapterId]/reactions` | público | Conteos de la Reacción de Hilo y la propia si hay sesión |
+| `PUT` / `DELETE` en esas dos rutas | sesión | Deja, cambia o quita la Reacción de Hilo |
 | `DELETE /api/comments/[commentId]` | autor o Moderador | Elimina; el autor borra el cuerpo, el Moderador lo conserva |
 | `POST /api/comments/[commentId]/reports` `{ reason, note? }` | sesión | Reporta; no el propio; único por Usuario |
 | `PATCH /api/comments/[commentId]/moderation` `{ action: hide\|restore\|delete }` | Moderador | Acción de moderación |
@@ -137,7 +146,7 @@ Spec del ticket [#11](https://github.com/maxff77/manhwa/issues/11). Cómo se com
 | `POST /api/auth/is-username-available` `{ username }` | público | Disponibilidad, del plugin `username` de Better Auth |
 | `POST /api/auth/update-user` `{ username }` | sesión | Elige username si aún no tiene, con `immutableUsername: true` |
 
-- `PUT`/`DELETE` de reacción devuelven `{ likeCount, likedByMe }`.
+- `PUT`/`DELETE` de Reacción en un Comentario devuelven `{ likeCount, reactions, myReaction }`.
 - `POST` de Comentario o Respuesta → `201` con el nodo. `POST` de Reporte → `201 { "id", "status": "OPEN" }`.
 - `PATCH` de moderación, `PATCH` de Notificación y bloqueo/desbloqueo → `204`.
 - La cola de moderación devuelve `{ "items": [{ "id", "reason", "note", "createdAt", "comment": <nodo>, "reportCount": 3 }], "nextCursor": "..." }`.
@@ -317,6 +326,7 @@ model Notification {
 
 Además:
 
+- Pendiente de migración: `CommentReaction` suma el tipo de emoji, y la Reacción de Hilo necesita su propia tabla, única por Usuario y Serie o Capítulo.
 - `Series.comments Comment[]` y `Chapter.comments Comment[]`.
 - En `User`: `username String? @unique`, `role UserRole @default(USER)`, `commentsBlockedAt DateTime?`, `commentsBlockedReason String?` y las relaciones inversas de `Comment`, `CommentReaction`, `CommentReport` y `Notification`.
 
@@ -350,7 +360,7 @@ Además:
 - **Cursor de «Mejores»**: los likes cambian entre páginas y pueden repetir o saltar nodos; aceptado, igual que `sort=latest` en el catálogo.
 - **Username reciclado**: al borrar una cuenta su username queda libre; un `@username` viejo puede acabar resaltando a otra persona. No hay tabla de usernames retirados en v1.
 - **Sin auto-ocultar**: con pocos Moderadores, el spam puede permanecer visible hasta que alguien revise la cola. Los límites y el bloqueo de cuenta lo acotan.
-- **Notificaciones sin push**: las Respuestas y Menciones solo se ven al entrar; la participación puede quedar baja.
+- **Push opcional**: está apagado por defecto; quien no lo active solo ve las Respuestas y Menciones al entrar.
 - **Cuerpo conservado**: las eliminaciones de Moderador retienen el texto para auditoría; si aparece información personal, la purga es manual.
 - **Plugin de username**: `immutableUsername` y `displayUsername` se verifican contra Better Auth 1.7.23; si alguna opción no existe, la inmutabilidad y las palabras reservadas se aplican en el servidor.
 - **`username` nullable**: las cuentas creadas por OAuth existen sin username hasta que lo eligen; sin él no pueden comentar.
@@ -360,7 +370,7 @@ Además:
 - Email de Respuestas y Menciones.
 - Perfiles públicos de Usuario y páginas de historial de Comentarios.
 - Historial de ediciones.
-- Reacciones múltiples, negativas o con emojis; GIF animados.
+- Reacciones negativas o emojis fuera del set; GIF animados.
 - Markdown enriquecido más allá del spoiler.
 - Moderación automática o con IA; auto-ocultar por umbral de Reportes.
 - Bloqueo o silenciamiento entre Usuarios.

@@ -85,8 +85,12 @@ Comentario que cuelga de otro Comentario, a cualquier profundidad.
 _Avoid_: réplica
 
 **Reacción**:
-«Me gusta» que un Usuario deja en un Comentario; una por Usuario y Comentario.
-_Avoid_: voto, like, emoji
+Emoji de un set fijo (👍 ❤️ 😂 😮 😢) que un Usuario deja en un Comentario; una por Usuario y Comentario, se puede cambiar o quitar.
+_Avoid_: voto, like, me gusta
+
+**Reacción de Hilo**:
+Emoji del mismo set que un Usuario deja sobre una Serie o un Capítulo, encima de su Hilo; una por Usuario en cada Serie y en cada Capítulo.
+_Avoid_: voto, valoración, puntuación
 
 **Mención**:
 Referencia a otro Usuario por su `@username` dentro de un Comentario.
@@ -109,7 +113,7 @@ Comentario retirado de forma permanente; si tiene Respuestas, deja una lápida e
 _Avoid_: oculto, borrado
 
 **Notificación**:
-Aviso dentro de la app de una Respuesta o Mención recibida. El Usuario puede activar además un push del mismo aviso; los «Me gusta» no generan Notificación.
+Aviso dentro de la app de una Respuesta o Mención recibida. El Usuario puede activar además un push del mismo aviso; las Reacciones no generan Notificación.
 _Avoid_: alerta, push
 
 **Progreso**:
