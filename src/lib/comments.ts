@@ -12,8 +12,9 @@ type Viewer = { id: string; role?: string | null } | null;
 /**
  * Visibilidad de un Comentario para quien consulta: lo oculto solo lo ven su
  * autor y los Moderadores; lo eliminado queda como lápida si tiene Respuestas.
- * ponytail: vale para el primer nivel. La regla del ancestro oculto llega con las
- * ramas (#73), que se piden siempre a partir de un padre ya comprobado.
+ * El ancestro oculto lo resuelve `branchOpen`: las ramas se piden siempre a partir de un padre ya comprobado.
+ * ponytail: la lápida solo mira a los hijos directos; una cadena de eliminados sin Respuesta visible
+ * en el primer eslabón deja huérfano al nieto visible. Un CTE recursivo si llega a importar.
  */
 export function visibleWhere(viewer: Viewer): Prisma.CommentWhereInput {
   const shown: Prisma.CommentWhereInput[] = [{ status: "VISIBLE" }];
@@ -22,7 +23,7 @@ export function visibleWhere(viewer: Viewer): Prisma.CommentWhereInput {
   return { OR: [...shown, { status: "DELETED", replies: { some: { OR: shown } } }] };
 }
 
-const nodeSelect = (viewer: Viewer) =>
+const leafSelect = (viewer: Viewer) =>
   ({
     id: true,
     parentId: true,
@@ -35,9 +36,26 @@ const nodeSelect = (viewer: Viewer) =>
     _count: { select: { replies: { where: visibleWhere(viewer) } } },
   }) satisfies Prisma.CommentSelect;
 
-type Row = Prisma.CommentGetPayload<{ select: ReturnType<typeof nodeSelect> }>;
+/** Nodo con su vista previa: las 2 Respuestas directas más viejas que ve quien consulta. */
+const nodeSelect = (viewer: Viewer) =>
+  ({
+    ...leafSelect(viewer),
+    replies: {
+      where: visibleWhere(viewer),
+      orderBy: [{ createdAt: "asc" as const }, { id: "asc" as const }],
+      take: 2,
+      select: leafSelect(viewer),
+    },
+  }) satisfies Prisma.CommentSelect;
 
-function toNode({ author, _count, ...row }: Row) {
+type Leaf = Prisma.CommentGetPayload<{ select: ReturnType<typeof leafSelect> }>;
+type Row = Leaf & { replies: Leaf[] };
+
+function toNode({ replies, ...row }: Row) {
+  return { ...toLeaf(row), replies: replies.map(toLeaf) };
+}
+
+function toLeaf({ author, _count, ...row }: Leaf) {
   const deleted = row.status === "DELETED";
   return {
     ...row,
@@ -50,7 +68,7 @@ function toNode({ author, _count, ...row }: Row) {
     },
     likedByMe: false,
     replyCount: _count.replies,
-    replies: [],
+    replies: [] as never[],
   };
 }
 
@@ -67,6 +85,10 @@ function readCursor(cursor: string, fingerprint: string) {
   } catch {
     return null;
   }
+}
+
+function writeCursor(fingerprint: string, last: { likeCount: number; createdAt: Date; id: string }) {
+  return Buffer.from(JSON.stringify([fingerprint, last.likeCount, last.createdAt, last.id]), "utf8").toString("base64url");
 }
 
 export async function listThread(request: Request, thread: ThreadRef) {
@@ -104,20 +126,77 @@ export async function listThread(request: Request, thread: ThreadRef) {
   });
   const page = rows.slice(0, limit);
   const last = page.at(-1);
-  const nextCursor =
-    rows.length > limit && last
-      ? Buffer.from(
-          JSON.stringify([fingerprint, last.likeCount, last.createdAt, last.id]),
-          "utf8",
-        ).toString("base64url")
-      : null;
+  const nextCursor = rows.length > limit && last ? writeCursor(fingerprint, last) : null;
   return NextResponse.json(
     { items: page.map(toNode), nextCursor },
     { headers: { "Cache-Control": "no-store" } },
   );
 }
 
-export async function createComment(request: Request, thread: ThreadRef) {
+/**
+ * La rama de `id` se abre si ningún ancestro oculto se le esconde a quien consulta
+ * (docs/specs/comments.md, «visibilidad efectiva»). Un ancestro eliminado no estorba.
+ * ponytail: una consulta por nivel; un CTE recursivo si las ramas muy hondas pesan.
+ */
+async function branchOpen(viewer: Viewer, id: string) {
+  let at: string | null = id;
+  while (at) {
+    const node: { parentId: string | null; status: string; authorId: string | null } | null =
+      await prisma.comment.findUnique({ where: { id: at }, select: { parentId: true, status: true, authorId: true } });
+    if (!node) return false;
+    if (node.status === "HIDDEN" && viewer?.role !== "MODERATOR" && node.authorId !== viewer?.id) return false;
+    at = node.parentId;
+  }
+  return true;
+}
+
+/** Respuestas directas de un Comentario, de más vieja a más nueva (#73). */
+export async function listReplies(request: Request, parentId: string) {
+  const viewer: Viewer = (await getSession())?.user ?? null;
+  if (!(await branchOpen(viewer, parentId))) return fail("Comentario inexistente", 404);
+
+  const params = new URL(request.url).searchParams;
+  const limit = Number(params.get("limit") ?? 10);
+  if (!Number.isInteger(limit) || limit < 1 || limit > 50) return fail("limit fuera de 1..50", 400);
+
+  const fingerprint = `replies:${parentId}`;
+  const cursor = params.get("cursor");
+  let after: Prisma.CommentWhereInput = {};
+  if (cursor !== null) {
+    const last = readCursor(cursor, fingerprint);
+    if (!last) return fail("cursor inválido", 400);
+    after = {
+      OR: [{ createdAt: { gt: last.createdAt } }, { createdAt: last.createdAt, id: { gt: last.id } }],
+    };
+  }
+
+  const rows = await prisma.comment.findMany({
+    where: { parentId, AND: [visibleWhere(viewer), after] },
+    orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+    take: limit + 1,
+    select: nodeSelect(viewer),
+  });
+  const page = rows.slice(0, limit);
+  const last = page.at(-1);
+  const nextCursor = rows.length > limit && last ? writeCursor(fingerprint, last) : null;
+  return NextResponse.json(
+    { items: page.map(toNode), nextCursor },
+    { headers: { "Cache-Control": "no-store" } },
+  );
+}
+
+/** Dónde cae una Respuesta a `id`: el Hilo del padre. Un padre oculto o eliminado no la admite. */
+export async function replyThread(id: string): Promise<(ThreadRef & { parentId: string }) | null> {
+  const viewer: Viewer = (await getSession())?.user ?? null;
+  const parent = await prisma.comment.findUnique({
+    where: { id },
+    select: { seriesId: true, chapterId: true, status: true },
+  });
+  if (!parent || parent.status !== "VISIBLE" || !(await branchOpen(viewer, id))) return null;
+  return { seriesId: parent.seriesId, chapterId: parent.chapterId, parentId: id };
+}
+
+export async function createComment(request: Request, thread: ThreadRef & { parentId?: string }) {
   const viewer = (await getSession())?.user;
   if (!viewer) return fail("sesión requerida", 401);
 

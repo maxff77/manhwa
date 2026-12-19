@@ -24,7 +24,21 @@ interface CommentNode {
   status: "VISIBLE" | "HIDDEN" | "DELETED";
   createdAt: string;
   replyCount: number;
+  replies: CommentNode[];
   author: { username: string | null; image: string | null; isModerator: boolean } | null;
+}
+
+/** Nivel donde se corta la sangría (docs/specs/comments.md): 4 en escritorio, 3 bajo 640 px. */
+function useCut() {
+  const [narrow, setNarrow] = useState(false);
+  useEffect(() => {
+    const mq = window.matchMedia("(max-width: 639px)");
+    const sync = () => setNarrow(mq.matches);
+    sync();
+    mq.addEventListener("change", sync);
+    return () => mq.removeEventListener("change", sync);
+  }, []);
+  return narrow ? 3 : 4;
 }
 
 type Sort = "new" | "best";
@@ -63,23 +77,73 @@ function Spoiler({ text }: { text: string }) {
   );
 }
 
+/**
+ * Un Comentario y su rama (#73). `depth` es su nivel dentro de la raíz actual
+ * (1 = raíz); al llegar al corte, sus Respuestas se abren como hilo propio.
+ * ponytail: el estado de la rama vive en el nodo (props copiadas a estado, sin resincronizar;
+ * recargar el Hilo lo remonta). Un store por id si hace falta caché al volver de «continuar».
+ */
 function Item({
-  node,
+  node: initial,
+  depth,
+  cut,
   now,
-  mine,
-  onDeleted,
+  me,
+  signedIn,
+  autoOpen,
+  onContinue,
+  onRemoved,
   onStale,
 }: {
+  autoOpen?: boolean;
   node: CommentNode;
+  depth: number;
+  cut: number;
   now: number;
   /** Solo el autor ve «Eliminar» (#72); el servidor lo vuelve a comprobar. */
-  mine: boolean;
-  onDeleted: (id: string) => void;
+  me: string | null;
+  signedIn: boolean | null;
+  onContinue: (node: CommentNode) => void;
+  /** Sin Respuestas el nodo desaparece del padre; con ellas queda como lápida. */
+  onRemoved: (id: string, tombstone: boolean) => void;
   /** Tras un fallo al eliminar: recarga el Hilo para mostrar el estado real. */
   onStale: () => void;
 }) {
+  const [node, setNode] = useState(initial);
+  const [replies, setReplies] = useState<CommentNode[]>(initial.replies);
+  const [cursor, setCursor] = useState<string | null>(null);
+  // Con vista previa, el resto se pide al abrir: se parte de la página 1 ya vista.
+  const [loaded, setLoaded] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [replying, setReplying] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const [pending, setPending] = useState(false);
+  const mine = me !== null && node.author?.username === me;
+
+  async function more() {
+    setLoading(true);
+    // La primera vez, vista previa + 10 desde el principio; después, de 10 en 10 desde el cursor.
+    const query = new URLSearchParams(loaded && cursor ? { cursor } : { limit: String(replies.length + 10) });
+    const res = await fetch(`/api/comments/${node.id}/replies?${query}`).catch(() => null);
+    const data = res?.ok ? await res.json().catch(() => null) : null;
+    setLoading(false);
+    if (!data) return toast.danger("No se pudieron cargar las Respuestas.");
+    setReplies((prev) => {
+      const seen = new Set(prev.map((n) => n.id));
+      return [...prev, ...(data.items as CommentNode[]).filter((n) => !seen.has(n.id))];
+    });
+    setCursor(data.nextCursor);
+    setLoaded(true);
+  }
+
+  // Al abrir «continuar este hilo», la raíz trae sus Respuestas sin pedir otro clic.
+  useEffect(() => {
+    if (autoOpen && replies.length === 0 && node.replyCount > 0) void more();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const allShown = loaded ? cursor === null : replies.length >= node.replyCount;
+  const hidden = Math.max(0, node.replyCount - replies.length);
 
   async function remove() {
     setPending(true);
@@ -87,7 +151,8 @@ function Item({
     setPending(false);
     if (res?.status === 204) {
       setConfirming(false);
-      onDeleted(node.id);
+      if (node.replyCount > 0) setNode((n) => ({ ...n, status: "DELETED", body: "" }));
+      onRemoved(node.id, node.replyCount > 0);
     } else {
       toast.danger("No se pudo eliminar el Comentario. Inténtalo de nuevo.");
       setConfirming(false);
@@ -96,7 +161,7 @@ function Item({
   }
 
   const name = node.author?.username ? `@${node.author.username}` : "Usuario eliminado";
-  return (
+  const article = (
     <article id={`comentario-${node.id}`} className="flex scroll-mt-20 gap-3 py-4">
       <Avatar size="sm" aria-hidden="true">
         {node.author?.image ? <Avatar.Image alt="" src={node.author.image} referrerPolicy="no-referrer" /> : null}
@@ -116,6 +181,17 @@ function Item({
         ) : (
           <Body text={node.body} />
         )}
+        <div className="flex items-center gap-1">
+          {signedIn && node.status === "VISIBLE" ? (
+            <Button
+              size="sm"
+              variant="ghost"
+              className="relative -ml-2 self-start text-muted after:absolute after:-inset-2.5 after:content-[''] focus-visible:status-focused"
+              onPress={() => setReplying((open) => !open)}
+            >
+              Responder
+            </Button>
+          ) : null}
         {mine && node.status !== "DELETED" ? (
           <>
             <Button
@@ -148,12 +224,90 @@ function Item({
             </AlertDialog.Backdrop>
           </>
         ) : null}
+        </div>
       </div>
     </article>
   );
+
+  return (
+    <>
+      {article}
+      {replying ? (
+        <div className="ml-11 pb-2">
+          <Composer
+            url={`/api/comments/${node.id}/replies`}
+            label="Tu Respuesta"
+            onCreated={(reply) => {
+              setReplying(false);
+              // ponytail: con Respuestas más viejas sin cargar no se añade en local (saldría antes que ellas);
+              // llega con «Ver N Respuestas». Un orden de inserción por fecha si hace falta mostrarla ya.
+              if (allShown) setReplies((prev) => [...prev, reply]);
+              setNode((n) => ({ ...n, replyCount: n.replyCount + 1 }));
+            }}
+          />
+        </div>
+      ) : null}
+      {depth >= cut && node.replyCount > 0 ? (
+        <Button
+          size="sm"
+          variant="ghost"
+          className="ml-11 self-start text-muted focus-visible:status-focused"
+          onPress={() => onContinue(node)}
+        >
+          Continuar este hilo
+        </Button>
+      ) : (
+        <>
+          {replies.length > 0 ? (
+            <ol className="ml-4 border-l border-separator pl-3 sm:ml-6">
+              {replies.map((reply) => (
+                <li key={reply.id}>
+                  <Item
+                    node={reply}
+                    depth={depth + 1}
+                    cut={cut}
+                    now={now}
+                    me={me}
+                    signedIn={signedIn}
+                    onContinue={onContinue}
+                    onStale={onStale}
+                    onRemoved={(id, tombstone) => {
+                      if (!tombstone) {
+                        setReplies((prev) => prev.filter((n) => n.id !== id));
+                        setNode((n) => ({ ...n, replyCount: Math.max(0, n.replyCount - 1) }));
+                      }
+                    }}
+                  />
+                </li>
+              ))}
+            </ol>
+          ) : null}
+          {!allShown ? (
+            <Button
+              size="sm"
+              variant="ghost"
+              className="ml-11 self-start text-muted focus-visible:status-focused"
+              isPending={loading}
+              onPress={more}
+            >
+              {`Ver ${hidden > 0 ? hidden : "más"} ${hidden === 1 ? "Respuesta" : "Respuestas"}`}
+            </Button>
+          ) : null}
+        </>
+      )}
+    </>
+  );
 }
 
-function Composer({ url, onCreated }: { url: string; onCreated: (node: CommentNode) => void }) {
+function Composer({
+  url,
+  label = "Tu Comentario",
+  onCreated,
+}: {
+  url: string;
+  label?: string;
+  onCreated: (node: CommentNode) => void;
+}) {
   const [body, setBody] = useState("");
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
@@ -206,8 +360,8 @@ function Composer({ url, onCreated }: { url: string; onCreated: (node: CommentNo
       <form onSubmit={submit} className="flex flex-col gap-2">
         <TextArea
           ref={field}
-          aria-label="Tu Comentario"
-          placeholder="Escribe un Comentario"
+          aria-label={label}
+          placeholder={label === "Tu Respuesta" ? "Escribe una Respuesta" : "Escribe un Comentario"}
           rows={3}
           fullWidth
           value={body}
@@ -243,6 +397,9 @@ export function CommentThread({ url, next }: { url: string; next: string }) {
   const [state, setState] = useState<"loading" | "ready" | "error">("loading");
   const [signedIn, setSignedIn] = useState<boolean | null>(null);
   const [me, setMe] = useState<string | null>(null);
+  /** Rama abierta como hilo propio con «continuar este hilo»; null = el Hilo completo. */
+  const [root, setRoot] = useState<CommentNode | null>(null);
+  const cut = useCut();
   /** Solo vale la última petición: cambiar de orden deja obsoletas las anteriores. */
   const request = useRef(0);
 
@@ -326,23 +483,47 @@ export function CommentThread({ url, next }: { url: string; next: string }) {
         </p>
       ) : null}
 
-      {items.length > 0 ? (
+      {root ? (
+        <div className="flex flex-col">
+          <Button size="sm" variant="ghost" className="self-start text-muted" onPress={() => setRoot(null)}>
+            Volver al Hilo completo
+          </Button>
+          <Item
+            key={root.id}
+            node={root}
+            depth={1}
+            cut={cut}
+            now={now}
+            me={me}
+            signedIn={signedIn}
+            autoOpen
+            onContinue={setRoot}
+            onStale={() => void load(null)}
+            onRemoved={(_id, tombstone) => {
+              if (!tombstone) {
+                setRoot(null);
+                void load(null);
+              }
+            }}
+          />
+        </div>
+      ) : items.length > 0 ? (
         <ol className="divide-y divide-separator">
           {items.map((node) => (
             <li key={node.id}>
               <Item
                 node={node}
+                depth={1}
+                cut={cut}
                 now={now}
-                mine={me !== null && node.author?.username === me}
+                me={me}
+                signedIn={signedIn}
+                onContinue={setRoot}
                 onStale={() => void load(null)}
-                onDeleted={(id) =>
-                  // Sin Respuestas el nodo desaparece; con ellas queda la lápida.
-                  setItems((prev) =>
-                    prev.flatMap((n) =>
-                      n.id !== id ? [n] : n.replyCount > 0 ? [{ ...n, status: "DELETED" as const, body: "" }] : [],
-                    ),
-                  )
-                }
+                onRemoved={(id, tombstone) => {
+                  // Sin Respuestas el nodo desaparece; con ellas queda la lápida dentro del Item.
+                  if (!tombstone) setItems((prev) => prev.filter((n) => n.id !== id));
+                }}
               />
             </li>
           ))}

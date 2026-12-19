@@ -350,3 +350,180 @@ test("solo el autor elimina su Comentario y el cuerpo queda vacío (#72)", async
     await bea.dispose();
   }
 });
+
+test("las Respuestas de un Comentario salen de más vieja a más nueva, de 10 en 10 (#73)", async ({ request }) => {
+  const serie = await seedSeries();
+  const padre = await prisma.comment.create({ data: { seriesId: serie.id, body: "padre" } });
+  await prisma.comment.createMany({
+    data: Array.from({ length: 12 }, (_, i) => ({
+      seriesId: serie.id,
+      parentId: padre.id,
+      body: `r${String(i + 1).padStart(2, "0")}`,
+      createdAt: new Date(Date.UTC(2026, 0, 1, 0, i)),
+    })),
+  });
+  const url = `/api/comments/${padre.id}/replies`;
+
+  const first = await request.get(url);
+  expect(first.status()).toBe(200);
+  const page1: { items: { body: string; parentId: string }[]; nextCursor: string | null } = await first.json();
+  expect(page1.items.map((n) => n.body)).toEqual(Array.from({ length: 10 }, (_, i) => `r${String(i + 1).padStart(2, "0")}`));
+  expect(page1.items[0].parentId).toBe(padre.id);
+  expect(page1.nextCursor).not.toBeNull();
+
+  const page2 = await (await request.get(url, { params: { cursor: page1.nextCursor! } })).json();
+  expect(page2.items.map((n: { body: string }) => n.body)).toEqual(["r11", "r12"]);
+  expect(page2.nextCursor).toBeNull();
+
+  expect((await request.get("/api/comments/no-existe/replies")).status()).toBe(404);
+  expect((await request.get(url, { params: { cursor: "basura" } })).status()).toBe(400);
+});
+
+test("responder hereda el Hilo y el primer nivel trae las 2 Respuestas más viejas de vista previa (#73)", async ({ request }) => {
+  const { serie, chapter } = await serieConCapitulo();
+  const padre = await prisma.comment.create({
+    data: { seriesId: serie.id, chapterId: chapter.id, body: "padre", createdAt: new Date("2026-01-01") },
+  });
+  await prisma.comment.createMany({
+    data: [1, 2, 3].map((n) => ({
+      seriesId: serie.id,
+      chapterId: chapter.id,
+      parentId: padre.id,
+      body: `r${n}`,
+      createdAt: new Date(Date.UTC(2026, 0, 2, 0, n)),
+    })),
+  });
+  await verifiedUser(request, ANA);
+
+  const created = await request.post(`/api/comments/${padre.id}/replies`, { data: { body: "  r4  " } });
+  expect(created.status()).toBe(201);
+  expect(await created.json()).toMatchObject({ body: "r4", parentId: padre.id, status: "VISIBLE" });
+  const row = await prisma.comment.findFirstOrThrow({ where: { body: "r4" } });
+  expect(row).toMatchObject({ seriesId: serie.id, chapterId: chapter.id, parentId: padre.id });
+
+  const { items } = await (await request.get(`/api/chapters/${chapter.id}/comments`)).json();
+  expect(items).toHaveLength(1);
+  expect(items[0].replyCount).toBe(4);
+  expect(items[0].replies.map((n: { body: string }) => n.body)).toEqual(["r1", "r2"]);
+  expect(items[0].replies[0]).toMatchObject({ parentId: padre.id, replies: [] });
+
+  // Un padre oculto o eliminado, o inexistente, no admite Respuestas.
+  const oculto = await prisma.comment.create({ data: { seriesId: serie.id, body: "oculto", status: "HIDDEN" } });
+  const eliminado = await prisma.comment.create({ data: { seriesId: serie.id, body: "", status: "DELETED" } });
+  for (const id of [oculto.id, eliminado.id, "no-existe"]) {
+    expect((await request.post(`/api/comments/${id}/replies`, { data: { body: "x" } })).status()).toBe(404);
+  }
+});
+
+test("una Respuesta cuelga de otra a cualquier profundidad y un ancestro oculto esconde la rama (#73)", async ({ request, playwright, baseURL }) => {
+  const serie = await seedSeries();
+  const a = await prisma.comment.create({ data: { seriesId: serie.id, body: "a" } });
+  const b = await prisma.comment.create({ data: { seriesId: serie.id, parentId: a.id, body: "b" } });
+  await verifiedUser(request, ANA);
+
+  // Respuesta a una Respuesta: hereda el Hilo del padre.
+  const created = await request.post(`/api/comments/${b.id}/replies`, { data: { body: "c" } });
+  expect(created.status()).toBe(201);
+  const c = await created.json();
+  expect(c.parentId).toBe(b.id);
+
+  const anon = await playwright.request.newContext({ baseURL });
+  try {
+    expect((await anon.get(`/api/comments/${b.id}/replies`)).status()).toBe(200);
+    // Ocultar el abuelo esconde toda su rama al público.
+    await prisma.comment.update({ where: { id: a.id }, data: { status: "HIDDEN" } });
+    expect((await anon.get(`/api/comments/${b.id}/replies`)).status()).toBe(404);
+    expect((await anon.get(`/api/comments/${a.id}/replies`)).status()).toBe(404);
+    expect((await request.post(`/api/comments/${b.id}/replies`, { data: { body: "d" } })).status()).toBe(404);
+  } finally {
+    await anon.dispose();
+  }
+
+  // Un ancestro eliminado se queda como lápida y no cierra la rama.
+  await prisma.comment.update({ where: { id: a.id }, data: { status: "DELETED", body: "" } });
+  await prisma.comment.deleteMany({ where: { id: c.id } });
+  await prisma.comment.updateMany({ data: { createdAt: new Date("2026-01-01") } });
+  expect((await request.get(`/api/comments/${b.id}/replies`)).status()).toBe(200);
+  expect((await request.post(`/api/comments/${b.id}/replies`, { data: { body: "e" } })).status()).toBe(201);
+});
+
+test("en la página de la Serie se responde, se carga el resto de 10 en 10 y la lápida conserva las Respuestas (#73)", async ({ page }) => {
+  const serie = await seedSeries();
+  await page.goto(`/series/${serie.slug}`);
+  await verifiedUser(page.request, ANA);
+  const { id: authorId } = await prisma.user.findUniqueOrThrow({ where: { email: ANA.email } });
+  const padre = await prisma.comment.create({ data: { seriesId: serie.id, authorId, body: "padre", createdAt: new Date("2026-01-01") } });
+  await prisma.comment.createMany({
+    data: Array.from({ length: 13 }, (_, i) => ({
+      seriesId: serie.id,
+      parentId: padre.id,
+      body: `resp${String(i + 1).padStart(2, "0")}`,
+      createdAt: new Date(Date.UTC(2026, 0, 2, 0, i)),
+    })),
+  });
+  await page.reload();
+  const hilo = page.getByRole("region", { name: "Comentarios" });
+
+  // Vista previa de 2; el resto se pide de 10 en 10.
+  await expect(hilo.getByRole("article")).toHaveCount(3);
+  await expect(hilo.getByRole("article").nth(1)).toContainText("resp01");
+  await hilo.getByRole("button", { name: /Ver .*Respuesta/ }).click();
+  await expect(hilo.getByRole("article")).toHaveCount(13);
+  await hilo.getByRole("button", { name: /Ver .*Respuesta/ }).click();
+  await expect(hilo.getByRole("article")).toHaveCount(14);
+
+  // Responder abre un editor bajo el Comentario y la Respuesta aparece al final de la rama.
+  await hilo.getByRole("article").first().getByRole("button", { name: "Responder" }).click();
+  await hilo.getByRole("textbox", { name: "Tu Respuesta" }).fill("mi respuesta");
+  // Hay dos editores (el del Hilo y el de la Respuesta): se publica desde el de la Respuesta.
+  await hilo
+    .locator("form")
+    .filter({ has: page.getByRole("textbox", { name: "Tu Respuesta" }) })
+    .getByRole("button", { name: "Publicar" })
+    .click();
+  await expect(hilo.getByRole("article").last()).toContainText("mi respuesta");
+
+  // Eliminar el padre con Respuestas deja la lápida y conserva las Respuestas.
+  await hilo.getByRole("article").first().getByRole("button", { name: "Eliminar" }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Eliminar" }).click();
+  await expect(hilo.getByRole("article").first()).toContainText("Comentario eliminado");
+  await expect(hilo.getByRole("article").last()).toContainText("mi respuesta");
+});
+
+for (const { nombre, ancho, corte } of [
+  { nombre: "escritorio", ancho: 1280, corte: 4 },
+  { nombre: "móvil", ancho: 390, corte: 3 },
+]) {
+  test(`en ${nombre} la sangría se corta en el nivel ${corte} con «continuar este hilo» (#73)`, async ({ page }) => {
+    await page.setViewportSize({ width: ancho, height: 900 });
+    const serie = await seedSeries();
+    let parentId: string | null = null;
+    for (let nivel = 1; nivel <= 6; nivel++) {
+      const row: { id: string } = await prisma.comment.create({
+        data: { seriesId: serie.id, parentId, body: `nivel ${nivel}`, createdAt: new Date(Date.UTC(2026, 0, 1, 0, nivel)) },
+      });
+      parentId = row.id;
+    }
+    await page.goto(`/series/${serie.slug}`);
+    const hilo = page.getByRole("region", { name: "Comentarios" });
+    await expect(hilo.getByRole("article").first()).toContainText("nivel 1");
+    // La vista previa trae el nivel 2 y, al abrir una rama, también la vista previa de sus hijos:
+    // solo se pulsa «Ver respuesta» cuando el nivel siguiente aún no está en pantalla.
+    for (let nivel = 3; nivel <= corte; nivel++) {
+      const articulo = hilo.getByRole("article").filter({ hasText: `nivel ${nivel}` });
+      if ((await articulo.count()) === 0) {
+        await hilo.getByRole("button", { name: /Ver .*Respuesta/ }).click();
+      }
+      await expect(articulo).toBeVisible();
+    }
+    await expect(hilo.getByRole("article").filter({ hasText: `nivel ${corte}` })).toBeVisible();
+    await expect(hilo.getByRole("article").filter({ hasText: `nivel ${corte + 1}` })).toHaveCount(0);
+    const continuar = hilo.getByRole("button", { name: "Continuar este hilo" });
+    await expect(continuar).toBeVisible();
+
+    // La rama se abre como hilo propio y reinicia la sangría.
+    await continuar.click();
+    await expect(hilo.getByRole("article").first()).toContainText(`nivel ${corte}`);
+    await expect(hilo.getByRole("article").filter({ hasText: `nivel ${corte + 1}` })).toBeVisible();
+  });
+}
