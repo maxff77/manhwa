@@ -41,6 +41,15 @@ enum CommentStatus {
   DELETED
 }
 
+/// 👍 ❤️ 😂 😮 😢 (src/lib/reactions.ts).
+enum ReactionType {
+  LIKE
+  LOVE
+  LAUGH
+  WOW
+  SAD
+}
+
 enum CommentReportReason {
   SPAM
   ABUSE
@@ -406,10 +415,12 @@ model Comment {
   @@map("comments")
 }
 
-/// «Me gusta» de un Usuario a un Comentario. Uno por Usuario y Comentario.
+/// Reacción de un Usuario a un Comentario. Una por Usuario y Comentario.
+/// Un trigger mantiene `Comment.likeCount` (total de Reacciones).
 model CommentReaction {
   commentId String
   userId    String
+  type      ReactionType @default(LIKE)
   createdAt DateTime @default(now())
 
   comment Comment @relation(fields: [commentId], references: [id], onDelete: Cascade)

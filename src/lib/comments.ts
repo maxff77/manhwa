@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 
 import type { Prisma } from "@/generated/prisma/client";
 import { prisma } from "@/lib/db";
+import { REACTIONS, type ReactionSummary, type ReactionType } from "@/lib/reactions";
 import { getSession } from "@/lib/session";
 
 /** Un Hilo: el de la Serie (`chapterId` null) o el de un Capítulo (docs/specs/comments.md). */
@@ -66,10 +67,33 @@ function toLeaf({ author, _count, ...row }: Leaf) {
       image: author.image,
       isModerator: author.role === "MODERATOR",
     },
-    likedByMe: false,
+    reactions: {} as Partial<Record<ReactionType, number>>,
+    myReaction: null as ReactionType | null,
     replyCount: _count.replies,
     replies: [] as never[],
   };
+}
+
+/** Conteo por emoji de unos Comentarios y la Reacción de quien consulta. */
+async function reactionsOf(ids: string[], viewer: Viewer) {
+  const where = { commentId: { in: ids } };
+  const [counts, mine] = await Promise.all([
+    prisma.commentReaction.groupBy({ by: ["commentId", "type"], where, _count: { _all: true } }),
+    viewer ? prisma.commentReaction.findMany({ where: { ...where, userId: viewer.id } }) : [],
+  ]);
+  return (id: string): ReactionSummary => ({
+    reactions: Object.fromEntries(counts.filter((c) => c.commentId === id).map((c) => [c.type, c._count._all])),
+    myReaction: mine.find((r) => r.commentId === id)?.type ?? null,
+  });
+}
+
+/** Nodos de un Hilo o de una rama con sus Reacciones; lo eliminado no las muestra. */
+async function toNodes(rows: Row[], viewer: Viewer) {
+  const nodes = rows.map(toNode);
+  const all = nodes.flatMap((n) => [n, ...n.replies]).filter((n) => n.status !== "DELETED");
+  const summaryFor = await reactionsOf(all.map((n) => n.id), viewer);
+  for (const node of all) Object.assign(node, summaryFor(node.id));
+  return nodes;
 }
 
 const fail = (error: string, status: number) => NextResponse.json({ error }, { status });
@@ -128,7 +152,7 @@ export async function listThread(request: Request, thread: ThreadRef) {
   const last = page.at(-1);
   const nextCursor = rows.length > limit && last ? writeCursor(fingerprint, last) : null;
   return NextResponse.json(
-    { items: page.map(toNode), nextCursor },
+    { items: await toNodes(page, viewer), nextCursor },
     { headers: { "Cache-Control": "no-store" } },
   );
 }
@@ -180,7 +204,7 @@ export async function listReplies(request: Request, parentId: string) {
   const last = page.at(-1);
   const nextCursor = rows.length > limit && last ? writeCursor(fingerprint, last) : null;
   return NextResponse.json(
-    { items: page.map(toNode), nextCursor },
+    { items: await toNodes(page, viewer), nextCursor },
     { headers: { "Cache-Control": "no-store" } },
   );
 }
@@ -305,3 +329,42 @@ export async function chapterThread(chapterId: string): Promise<ThreadRef | null
 }
 
 export const threadNotFound = () => fail("Hilo inexistente", 404);
+
+/**
+ * Deja, cambia (`type`) o quita (null) la Reacción propia (#74). Idempotente.
+ * Lo oculto o eliminado, y las ramas cerradas, no la admiten.
+ */
+export async function setReaction(request: Request | null, commentId: string) {
+  const viewer = (await getSession())?.user;
+  if (!viewer) return fail("sesión requerida", 401);
+
+  let type: ReactionType | null = null;
+  if (request) {
+    const payload: unknown = await request.json().catch(() => null);
+    const raw = (payload as { type?: unknown } | null)?.type;
+    if (typeof raw !== "string" || !Object.hasOwn(REACTIONS, raw)) return fail("type desconocido", 400);
+    type = raw as ReactionType;
+  }
+
+  const comment = await prisma.comment.findUnique({ where: { id: commentId }, select: { status: true } });
+  if (comment?.status !== "VISIBLE" || !(await branchOpen(viewer, commentId))) {
+    return fail("Comentario inexistente", 404);
+  }
+
+  const key = { commentId, userId: viewer.id };
+  if (type) {
+    // ON CONFLICT DO NOTHING + update: repetir la petición a la vez no duplica ni falla.
+    await prisma.$transaction([
+      prisma.commentReaction.createMany({ data: { ...key, type }, skipDuplicates: true }),
+      prisma.commentReaction.updateMany({ where: key, data: { type } }),
+    ]);
+  } else {
+    await prisma.commentReaction.deleteMany({ where: key });
+  }
+
+  const [{ likeCount }, summaryFor] = await Promise.all([
+    prisma.comment.findUniqueOrThrow({ where: { id: commentId }, select: { likeCount: true } }),
+    reactionsOf([commentId], viewer),
+  ]);
+  return NextResponse.json({ likeCount, ...summaryFor(commentId) });
+}

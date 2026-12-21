@@ -326,7 +326,7 @@ model Notification {
 
 Además:
 
-- Pendiente de migración: `CommentReaction` suma el tipo de emoji, y la Reacción de Hilo necesita su propia tabla, única por Usuario y Serie o Capítulo.
+- `CommentReaction.type` guarda el emoji (enum `ReactionType`) y un trigger de la base mantiene `likeCount`. Pendiente de migración: la Reacción de Hilo necesita su propia tabla, única por Usuario y Serie o Capítulo.
 - `Series.comments Comment[]` y `Chapter.comments Comment[]`.
 - En `User`: `username String? @unique`, `role UserRole @default(USER)`, `commentsBlockedAt DateTime?`, `commentsBlockedReason String?` y las relaciones inversas de `Comment`, `CommentReaction`, `CommentReport` y `Notification`.
 

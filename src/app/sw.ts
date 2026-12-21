@@ -51,7 +51,9 @@ const serwist = new Serwist({
     // viejos, o los de otra sesión del mismo dispositivo.
     {
       matcher: ({ url, sameOrigin }) =>
-        sameOrigin && url.pathname.startsWith("/api/") && url.pathname.endsWith("/comments"),
+        sameOrigin &&
+        url.pathname.startsWith("/api/") &&
+        (url.pathname.endsWith("/comments") || url.pathname.startsWith("/api/comments/")),
       handler: new NetworkOnly(),
     },
     // Catálogo y Búsqueda: solo con red, sin fallback (offline-pwa.md).

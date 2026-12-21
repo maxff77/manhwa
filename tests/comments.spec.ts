@@ -527,3 +527,129 @@ for (const { nombre, ancho, corte } of [
     await expect(hilo.getByRole("article").filter({ hasText: `nivel ${corte + 1}` })).toBeVisible();
   });
 }
+
+test("reaccionar es idempotente, se cambia y se quita, sin mover el total al cambiar (#74)", async ({ request, playwright, baseURL }) => {
+  const serie = await seedSeries();
+  const { id } = await prisma.comment.create({ data: { seriesId: serie.id, body: "uno" } });
+  const url = `/api/comments/${id}/reaction`;
+  await verifiedUser(request, ANA);
+
+  const put = async (type: string) => (await request.put(url, { data: { type } })).json();
+  expect(await put("LIKE")).toEqual({ likeCount: 1, reactions: { LIKE: 1 }, myReaction: "LIKE" });
+  expect(await put("LIKE")).toEqual({ likeCount: 1, reactions: { LIKE: 1 }, myReaction: "LIKE" });
+  expect(await put("SAD")).toEqual({ likeCount: 1, reactions: { SAD: 1 }, myReaction: "SAD" });
+
+  const anon = await playwright.request.newContext({ baseURL });
+  try {
+    expect((await anon.put(url, { data: { type: "LIKE" } })).status()).toBe(401);
+    expect((await anon.delete(url)).status()).toBe(401);
+    const { items } = await (await anon.get(`/api/series/${serie.id}/comments`)).json();
+    expect(items[0]).toMatchObject({ likeCount: 1, reactions: { SAD: 1 }, myReaction: null });
+  } finally {
+    await anon.dispose();
+  }
+  const mine = await (await request.get(`/api/series/${serie.id}/comments`)).json();
+  expect(mine.items[0]).toMatchObject({ reactions: { SAD: 1 }, myReaction: "SAD" });
+
+  for (const _ of [1, 2]) {
+    const removed = await request.delete(url);
+    expect(removed.status()).toBe(200);
+    expect(await removed.json()).toEqual({ likeCount: 0, reactions: {}, myReaction: null });
+  }
+
+  // Sin reacciones negativas ni tipos fuera del set.
+  expect((await request.put(url, { data: { type: "DISLIKE" } })).status()).toBe(400);
+  // Borrar la cuenta arrastra sus Reacciones y el total baja con ellas.
+  await request.put(url, { data: { type: "WOW" } });
+  expect((await prisma.comment.findUniqueOrThrow({ where: { id } })).likeCount).toBe(1);
+
+  // Lo oculto, lo eliminado y lo inexistente no admiten Reacciones.
+  await prisma.comment.update({ where: { id }, data: { status: "DELETED" } });
+  for (const target of [url, "/api/comments/no-existe/reaction"]) {
+    expect((await request.put(target, { data: { type: "LIKE" } })).status()).toBe(404);
+  }
+  await prisma.user.delete({ where: { email: ANA.email } });
+  expect((await prisma.comment.findUniqueOrThrow({ where: { id } })).likeCount).toBe(0);
+});
+
+test("Reacciones a la vez no descuadran el total (#74)", async ({ request }) => {
+  const serie = await seedSeries();
+  const { id } = await prisma.comment.create({ data: { seriesId: serie.id, body: "uno" } });
+  await verifiedUser(request, ANA);
+  const url = `/api/comments/${id}/reaction`;
+
+  const responses = await Promise.all([1, 2, 3, 4].map(() => request.put(url, { data: { type: "LOVE" } })));
+  expect(responses.map((r) => r.status())).toEqual([200, 200, 200, 200]);
+  expect((await prisma.comment.findUniqueOrThrow({ where: { id } })).likeCount).toBe(1);
+});
+
+test("en la página de la Serie se reacciona, se cambia y se quita; sin sesión solo se ven los conteos (#74)", async ({ page }) => {
+  const serie = await seedSeries();
+  const { id } = await prisma.comment.create({ data: { seriesId: serie.id, body: "uno" } });
+  await prisma.user.create({ data: { id: "bea", name: "Bea", email: "bea@example.com", username: "bea_lectora" } });
+  await prisma.commentReaction.create({ data: { commentId: id, userId: "bea", type: "LOVE" } });
+  await page.goto(`/series/${serie.slug}`);
+  const comentario = page.getByRole("region", { name: "Comentarios" }).getByRole("article");
+  await expect(comentario.getByLabel("Reacciones")).toHaveText("❤️ 1");
+  await expect(comentario.getByRole("radio")).toHaveCount(0);
+
+  await verifiedUser(page.request, ANA);
+  await page.reload();
+  const boton = (name: string) => comentario.getByRole("radio", { name, exact: true });
+  await boton("❤️ 1").click();
+  await expect(boton("❤️ 2")).toBeChecked();
+  await boton("😂").click();
+  await expect(boton("😂 1")).toBeChecked();
+  await expect(boton("❤️ 1")).not.toBeChecked();
+
+  await page.reload();
+  await expect(boton("😂 1")).toBeChecked();
+  await boton("😂 1").click();
+  await expect(boton("😂")).not.toBeChecked();
+  expect(await prisma.commentReaction.count()).toBe(1);
+});
+
+test("una Reacción hecha tras responder sigue ahí al continuar el hilo y al volver (#74)", async ({ page }) => {
+  const serie = await seedSeries();
+  let parentId: string | null = null;
+  for (let nivel = 1; nivel <= 5; nivel++) {
+    const row: { id: string } = await prisma.comment.create({
+      data: { seriesId: serie.id, parentId, body: `nivel ${nivel}`, createdAt: new Date(Date.UTC(2026, 0, 1, 0, nivel)) },
+    });
+    parentId = row.id;
+  }
+  await page.goto(`/series/${serie.slug}`);
+  await verifiedUser(page.request, ANA);
+  await page.reload();
+  const hilo = page.getByRole("region", { name: "Comentarios" });
+  const nivel4 = hilo.getByRole("article").filter({ hasText: "nivel 4" });
+  await expect(hilo.getByRole("article").filter({ hasText: "nivel 2" })).toBeVisible();
+  for (const nivel of [3, 4]) {
+    const articulo = hilo.getByRole("article").filter({ hasText: `nivel ${nivel}` });
+    if ((await articulo.count()) === 0) await hilo.getByRole("button", { name: /Ver .*Respuesta/ }).click();
+    await expect(articulo).toBeVisible();
+  }
+
+  await nivel4.getByRole("button", { name: "Responder" }).click();
+  await hilo.getByRole("textbox", { name: "Tu Respuesta" }).fill("otra");
+  await hilo
+    .locator("form")
+    .filter({ has: page.getByRole("textbox", { name: "Tu Respuesta" }) })
+    .getByRole("button", { name: "Publicar" })
+    .click();
+  await expect(hilo.getByRole("textbox", { name: "Tu Respuesta" })).toHaveCount(0);
+  await nivel4.getByRole("radio", { name: "👍", exact: true }).click();
+  const marcada = nivel4.getByRole("radio", { name: "👍 1", exact: true });
+  await expect(marcada).toBeChecked();
+
+  await hilo.getByRole("button", { name: "Continuar este hilo" }).click();
+  await expect(marcada).toBeChecked();
+  await hilo.getByRole("button", { name: "Volver al Hilo completo" }).click();
+  // Al volver, las ramas se montan de nuevo desde la vista previa.
+  for (const nivel of [3, 4]) {
+    const articulo = hilo.getByRole("article").filter({ hasText: `nivel ${nivel}` });
+    if ((await articulo.count()) === 0) await hilo.getByRole("button", { name: /Ver .*Respuesta/ }).first().click();
+    await expect(articulo).toBeVisible();
+  }
+  await expect(marcada).toBeChecked();
+});

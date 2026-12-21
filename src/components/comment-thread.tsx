@@ -17,6 +17,7 @@ import { type FormEvent, useCallback, useEffect, useRef, useState } from "react"
 import { UsernameDialog } from "@/components/username-dialog";
 import { authClient } from "@/lib/auth-client";
 import { timeAgo } from "@/lib/format";
+import { REACTIONS, type ReactionSummary, type ReactionType } from "@/lib/reactions";
 
 interface CommentNode {
   id: string;
@@ -24,6 +25,8 @@ interface CommentNode {
   status: "VISIBLE" | "HIDDEN" | "DELETED";
   createdAt: string;
   replyCount: number;
+  reactions: ReactionSummary["reactions"];
+  myReaction: ReactionSummary["myReaction"];
   replies: CommentNode[];
   author: { username: string | null; image: string | null; isModerator: boolean } | null;
 }
@@ -74,6 +77,67 @@ function Spoiler({ text }: { text: string }) {
     >
       Spoiler
     </button>
+  );
+}
+
+/** Reacciones de un Comentario (#74): botones para quien puede reaccionar, solo conteos para el resto. */
+function Reactions({
+  node,
+  canReact,
+  onChange,
+}: {
+  node: CommentNode;
+  canReact: boolean;
+  onChange: (summary: ReactionSummary) => void;
+}) {
+  const busy = useRef(false);
+  const types = Object.keys(REACTIONS) as ReactionType[];
+  const label = (type: ReactionType) => `${REACTIONS[type]}${node.reactions[type] ? ` ${node.reactions[type]}` : ""}`;
+
+  async function react(type: ReactionType | undefined) {
+    if (busy.current) return;
+    busy.current = true;
+    const res = await fetch(`/api/comments/${node.id}/reaction`, {
+      method: type ? "PUT" : "DELETE",
+      headers: { "Content-Type": "application/json" },
+      body: type ? JSON.stringify({ type }) : undefined,
+    }).catch(() => null);
+    const data = res?.ok ? await res.json().catch(() => null) : null;
+    busy.current = false;
+    if (!data) return toast.danger("No se pudo guardar tu Reacción. Recarga la página e inténtalo de nuevo.");
+    onChange(data);
+  }
+
+  if (!canReact) {
+    const used = types.filter((type) => node.reactions[type]);
+    return used.length > 0 ? (
+      <ul aria-label="Reacciones" className="flex gap-3 text-sm text-muted tabular-nums">
+        {used.map((type) => (
+          <li key={type}>{label(type)}</li>
+        ))}
+      </ul>
+    ) : null;
+  }
+  return (
+    <ToggleButtonGroup
+      aria-label="Reacciones"
+      size="sm"
+      isDetached
+      className="flex-wrap"
+      selectionMode="single"
+      selectedKeys={node.myReaction ? [node.myReaction] : []}
+      onSelectionChange={(keys) => void react([...keys][0] as ReactionType | undefined)}
+    >
+      {types.map((type) => (
+        <ToggleButton
+          key={type}
+          id={type}
+          className={`${segment} relative tabular-nums after:absolute after:inset-x-0 after:-inset-y-2 after:content-['']`}
+        >
+          {label(type)}
+        </ToggleButton>
+      ))}
+    </ToggleButtonGroup>
   );
 }
 
@@ -181,6 +245,17 @@ function Item({
         ) : (
           <Body text={node.body} />
         )}
+        {node.status !== "DELETED" ? (
+          <Reactions
+            node={node}
+            canReact={signedIn === true && node.status === "VISIBLE"}
+            onChange={(summary) => {
+              // También en el objeto del padre: es el que se usa al remontar la rama.
+              Object.assign(initial, summary);
+              setNode((n) => ({ ...n, ...summary }));
+            }}
+          />
+        ) : null}
         <div className="flex items-center gap-1">
           {signedIn && node.status === "VISIBLE" ? (
             <Button
@@ -252,7 +327,7 @@ function Item({
           size="sm"
           variant="ghost"
           className="ml-11 self-start text-muted focus-visible:status-focused"
-          onPress={() => onContinue(node)}
+          onPress={() => onContinue(Object.assign(initial, node))}
         >
           Continuar este hilo
         </Button>
@@ -424,6 +499,8 @@ export function CommentThread({ url, next }: { url: string; next: string }) {
   );
 
   useEffect(() => {
+    // La rama abierta aparte es del Hilo anterior: conservarla mostraría Reacciones viejas al volver.
+    setRoot(null);
     setItems([]);
     setCursor(null);
     void load(null);
