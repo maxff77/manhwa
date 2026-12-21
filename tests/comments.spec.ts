@@ -653,3 +653,64 @@ test("una Reacción hecha tras responder sigue ahí al continuar el hilo y al vo
   }
   await expect(marcada).toBeChecked();
 });
+
+test("solo el autor edita, y solo durante 15 minutos (#75)", async ({ request, playwright, baseURL }) => {
+  const serie = await seedSeries();
+  const url = `/api/series/${serie.id}/comments`;
+  await verifiedUser(request, ANA);
+  const { id } = await (await request.post(url, { data: { body: "con errata" } })).json();
+  const one = `/api/comments/${id}`;
+  const publishedAgo = (seconds: number) =>
+    prisma.comment.update({ where: { id }, data: { createdAt: new Date(Date.now() - seconds * 1000) } });
+
+  const anon = await playwright.request.newContext({ baseURL, extraHTTPHeaders: ORIGIN });
+  try {
+    expect((await anon.patch(one, { data: { body: "x" } })).status()).toBe(401);
+    await verifiedUser(anon, { email: "beto@example.com", password: ANA.password, username: "beto", name: "Beto" });
+    expect((await anon.patch(one, { data: { body: "x" } })).status()).toBe(403);
+  } finally {
+    await anon.dispose();
+  }
+
+  expect((await request.patch(one, { data: { body: "  " } })).status()).toBe(400);
+  expect((await request.patch("/api/comments/no-existe", { data: { body: "x" } })).status()).toBe(404);
+
+  await publishedAgo(14 * 60);
+  const edited = await request.patch(one, { data: { body: "  sin errata  " } });
+  expect(edited.status()).toBe(200);
+  expect(await edited.json()).toEqual({ body: "sin errata", editedAt: expect.any(String) });
+  const { items } = await (await request.get(url)).json();
+  expect(items[0]).toMatchObject({ body: "sin errata", editedAt: expect.any(String) });
+
+  // Lo oculto por un Moderador no se reescribe.
+  await prisma.comment.update({ where: { id }, data: { status: "HIDDEN" } });
+  expect((await request.patch(one, { data: { body: "otra cosa" } })).status()).toBe(404);
+  await prisma.comment.update({ where: { id }, data: { status: "VISIBLE" } });
+
+  await publishedAgo(15 * 60 + 1);
+  const late = await request.patch(one, { data: { body: "tarde" } });
+  expect(late.status()).toBe(403);
+  expect(await late.json()).toEqual({ error: "EDIT_WINDOW_CLOSED" });
+  expect((await prisma.comment.findUniqueOrThrow({ where: { id } })).body).toBe("sin errata");
+});
+
+test("en la página de la Serie el autor edita su Comentario y queda «editado» (#75)", async ({ page }) => {
+  const serie = await seedSeries();
+  await verifiedUser(page.request, ANA);
+  await page.request.post(`/api/series/${serie.id}/comments`, { data: { body: "con errata" } });
+
+  await page.goto(`/series/${serie.slug}`);
+  const hilo = page.getByRole("region", { name: "Comentarios" });
+  await hilo.getByRole("button", { name: "Editar" }).click();
+  await hilo.getByRole("textbox", { name: "Editar tu Comentario" }).fill("sin errata");
+  // El editor de edición también inserta el spoiler.
+  await hilo.getByRole("article").getByRole("button", { name: "Spoiler" }).click();
+  await expect(hilo.getByRole("textbox", { name: "Editar tu Comentario" })).toHaveValue(/>!.*!</);
+  await hilo.getByRole("textbox", { name: "Editar tu Comentario" }).fill("sin errata");
+  await hilo.getByRole("button", { name: "Guardar" }).click();
+
+  await expect(hilo.getByText("sin errata")).toBeVisible();
+  await expect(hilo.getByText("editado", { exact: true })).toBeVisible();
+  await page.reload();
+  await expect(hilo.getByText("editado", { exact: true })).toBeVisible();
+});

@@ -104,6 +104,7 @@ Spec del ticket [#11](https://github.com/maxff77/manhwa/issues/11). Cómo se com
   "body": "Texto con @ana y >!spoiler!<",
   "status": "VISIBLE",
   "createdAt": "2026-11-16T12:00:00.000Z",
+  "editedAt": null,
   "author": { "username": "pedro", "image": null, "isModerator": false },
   "likeCount": 3,
   "likedByMe": false,
@@ -133,6 +134,7 @@ Spec del ticket [#11](https://github.com/maxff77/manhwa/issues/11). Cómo se com
 | `DELETE /api/comments/[commentId]/reaction` | sesión | Idempotente: la quita |
 | `GET /api/series/[seriesId]/reactions`, `GET /api/chapters/[chapterId]/reactions` | público | Conteos de la Reacción de Hilo y la propia si hay sesión |
 | `PUT` / `DELETE` en esas dos rutas | sesión | Deja, cambia o quita la Reacción de Hilo |
+| `PATCH /api/comments/[commentId]` `{ body }` | autor | Edita dentro de los 15 minutos; devuelve `{ body, editedAt }`; fuera de plazo `403 EDIT_WINDOW_CLOSED` |
 | `DELETE /api/comments/[commentId]` | autor o Moderador | Elimina; el autor borra el cuerpo, el Moderador lo conserva |
 | `POST /api/comments/[commentId]/reports` `{ reason, note? }` | sesión | Reporta; no el propio; único por Usuario |
 | `PATCH /api/comments/[commentId]/moderation` `{ action: hide\|restore\|delete }` | Moderador | Acción de moderación |
@@ -243,6 +245,7 @@ model Comment {
   likeCount Int           @default(0)
   createdAt DateTime      @default(now())
   updatedAt DateTime      @updatedAt
+  editedAt  DateTime?
 
   moderatedById String?
   moderatedAt   DateTime?

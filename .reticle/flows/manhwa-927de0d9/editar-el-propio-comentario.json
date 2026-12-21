@@ -1,0 +1,161 @@
+{
+  "version": 2,
+  "name": "editar-el-propio-comentario",
+  "projectId": "manhwa-927de0d9",
+  "createdAt": 1797895849127,
+  "steps": [
+    {
+      "tool": "reticle_act_sequence",
+      "anchor": {
+        "kind": "role",
+        "role": "textbox",
+        "name": "Tu Comentario",
+        "within": [
+          "region"
+        ]
+      },
+      "steps": [
+        {
+          "tool": "reticle_act",
+          "anchor": {
+            "kind": "role",
+            "role": "textbox",
+            "name": "Tu Comentario",
+            "within": [
+              "region"
+            ]
+          },
+          "args": {
+            "value": "Comentario de prueba con errata"
+          },
+          "action": "fill",
+          "source": {
+            "file": "src/components/comment-thread.tsx",
+            "line": 523
+          }
+        },
+        {
+          "tool": "reticle_act",
+          "anchor": {
+            "kind": "role",
+            "role": "button",
+            "name": "Publicar",
+            "within": [
+              "region"
+            ]
+          },
+          "args": {},
+          "action": "click",
+          "source": {
+            "file": "src/components/comment-thread.tsx",
+            "line": 538
+          },
+          "expect": {
+            "kind": "net",
+            "method": "POST",
+            "urlContains": "/comments",
+            "status": 201
+          },
+          "writes": true
+        },
+        {
+          "tool": "reticle_act",
+          "anchor": {
+            "kind": "role",
+            "role": "button",
+            "name": "Editar",
+            "within": [
+              "listitem",
+              "list"
+            ]
+          },
+          "args": {},
+          "action": "click",
+          "source": {
+            "file": "src/components/comment-thread.tsx",
+            "line": 279
+          },
+          "expect": {
+            "kind": "element",
+            "query": {
+              "role": "textbox",
+              "name": "Editar tu Comentario"
+            }
+          }
+        },
+        {
+          "tool": "reticle_act",
+          "anchor": {
+            "kind": "role",
+            "role": "textbox",
+            "name": "Editar tu Comentario",
+            "within": [
+              "listitem",
+              "list"
+            ]
+          },
+          "args": {
+            "value": "Comentario de prueba sin errata"
+          },
+          "action": "fill",
+          "source": {
+            "file": "src/components/comment-thread.tsx",
+            "line": 439
+          }
+        },
+        {
+          "tool": "reticle_act",
+          "anchor": {
+            "kind": "role",
+            "role": "button",
+            "name": "Guardar",
+            "within": [
+              "listitem",
+              "list"
+            ]
+          },
+          "args": {},
+          "action": "click",
+          "source": {
+            "file": "src/components/comment-thread.tsx",
+            "line": 453
+          },
+          "expect": {
+            "kind": "allOf",
+            "predicates": [
+              {
+                "kind": "net",
+                "method": "PATCH",
+                "urlContains": "/api/comments/",
+                "status": 200
+              },
+              {
+                "kind": "text",
+                "contains": "Comentario de prueba sin errata"
+              },
+              {
+                "kind": "text",
+                "contains": "editado"
+              }
+            ]
+          },
+          "writes": true
+        }
+      ],
+      "timeoutMs": 20000,
+      "writes": true
+    }
+  ],
+  "startPath": "/series/el-hijo-menor-del-maestro-de-la-espada",
+  "intent": "An author can correct their own comment within 15 minutes. The thread shows the new text with the mark editado.",
+  "requires": [
+    {
+      "kind": "route",
+      "pathname": "/series/el-hijo-menor-del-maestro-de-la-espada"
+    }
+  ],
+  "author": {
+    "agent": "claude-code"
+  },
+  "intentId": "flow:editar-el-propio-comentario"
+}

@@ -16,6 +16,7 @@ import { type FormEvent, useCallback, useEffect, useRef, useState } from "react"
 
 import { UsernameDialog } from "@/components/username-dialog";
 import { authClient } from "@/lib/auth-client";
+import { EDIT_WINDOW_MS } from "@/lib/comment-edit";
 import { timeAgo } from "@/lib/format";
 import { REACTIONS, type ReactionSummary, type ReactionType } from "@/lib/reactions";
 
@@ -24,6 +25,7 @@ interface CommentNode {
   body: string;
   status: "VISIBLE" | "HIDDEN" | "DELETED";
   createdAt: string;
+  editedAt: string | null;
   replyCount: number;
   reactions: ReactionSummary["reactions"];
   myReaction: ReactionSummary["myReaction"];
@@ -49,6 +51,7 @@ type Sort = "new" | "best";
 const ERRORS: Record<string, string> = {
   EMPTY_BODY: "Escribe algo antes de publicar.",
   BODY_TOO_LONG: "El Comentario pasa de 2.000 caracteres. Acórtalo para publicarlo.",
+  EDIT_WINDOW_CLOSED: "Pasaron los 15 minutos para editar este Comentario.",
 };
 
 const segment = "data-[selected=true]:bg-accent data-[selected=true]:text-accent-foreground";
@@ -181,6 +184,7 @@ function Item({
   const [loading, setLoading] = useState(false);
   const [replying, setReplying] = useState(false);
   const [confirming, setConfirming] = useState(false);
+  const [editing, setEditing] = useState(false);
   const [pending, setPending] = useState(false);
   const mine = me !== null && node.author?.username === me;
 
@@ -224,6 +228,9 @@ function Item({
     }
   }
 
+  // El reloj es el del navegador: solo decide si se ofrece; el servidor manda.
+  const editable = mine && node.status === "VISIBLE" && now - Date.parse(node.createdAt) < EDIT_WINDOW_MS;
+
   const name = node.author?.username ? `@${node.author.username}` : "Usuario eliminado";
   const article = (
     <article id={`comentario-${node.id}`} className="flex scroll-mt-20 gap-3 py-4">
@@ -238,10 +245,27 @@ function Item({
           <time dateTime={node.createdAt} className="text-xs text-muted">
             {timeAgo(new Date(node.createdAt), now)}
           </time>
+          {node.editedAt && node.status !== "DELETED" ? <span className="text-xs text-muted">editado</span> : null}
         </p>
         {node.status === "HIDDEN" ? <p className="text-xs text-muted">Oculto por moderación</p> : null}
         {node.status === "DELETED" ? (
           <p className="text-sm text-muted">Comentario eliminado</p>
+        ) : editing ? (
+          <Editor
+            id={node.id}
+            initial={node.body}
+            onCancel={() => setEditing(false)}
+            onStale={() => {
+              setEditing(false);
+              onStale();
+            }}
+            onSaved={(saved) => {
+              // También en el objeto del padre, como las Reacciones.
+              Object.assign(initial, saved);
+              setNode((n) => ({ ...n, ...saved }));
+              setEditing(false);
+            }}
+          />
         ) : (
           <Body text={node.body} />
         )}
@@ -267,6 +291,16 @@ function Item({
               Responder
             </Button>
           ) : null}
+        {editable && !editing ? (
+          <Button
+            size="sm"
+            variant="ghost"
+            className="relative -ml-2 self-start text-muted after:absolute after:-inset-2.5 after:content-[''] focus-visible:status-focused"
+            onPress={() => setEditing(true)}
+          >
+            Editar
+          </Button>
+        ) : null}
         {mine && node.status !== "DELETED" ? (
           <>
             <Button
@@ -374,6 +408,87 @@ function Item({
   );
 }
 
+/** Envuelve la selección en el marcador de spoiler y deja el cursor dentro. */
+function wrapSpoiler(el: HTMLTextAreaElement | null, setBody: (body: string) => void) {
+  if (!el) return;
+  const { selectionStart: from, selectionEnd: to } = el;
+  el.setRangeText(`>!${el.value.slice(from, to)}!<`, from, to);
+  setBody(el.value);
+  el.focus();
+  el.setSelectionRange(from + 2, to + 2);
+}
+
+/** Editor en línea del propio Comentario (#75). */
+function Editor({
+  id,
+  initial,
+  onCancel,
+  onSaved,
+  onStale,
+}: {
+  id: string;
+  initial: string;
+  onCancel: () => void;
+  onSaved: (saved: { body: string; editedAt: string }) => void;
+  /** El Comentario ya no existe para quien edita: recarga el Hilo. */
+  onStale: () => void;
+}) {
+  const [body, setBody] = useState(initial);
+  const field = useRef<HTMLTextAreaElement>(null);
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState("");
+
+  async function submit(event: FormEvent) {
+    event.preventDefault();
+    setPending(true);
+    setError("");
+    const res = await fetch(`/api/comments/${id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ body }),
+    }).catch(() => null);
+    const data = await res?.json().catch(() => null);
+    setPending(false);
+    if (res?.ok && data) onSaved(data);
+    else if (res?.status === 404) {
+      toast.danger("Este Comentario ya no se puede editar.");
+      onStale();
+    }
+    else if (res?.status === 401) setError("Tu sesión caducó. Vuelve a entrar para guardar.");
+    else setError(ERRORS[data?.error] ?? "No se pudo guardar el cambio. Inténtalo de nuevo.");
+  }
+
+  return (
+    <form onSubmit={submit} className="flex flex-col gap-2">
+      <TextArea
+        ref={field}
+        aria-label="Editar tu Comentario"
+        rows={3}
+        fullWidth
+        autoFocus
+        value={body}
+        onChange={(event) => setBody(event.target.value)}
+      />
+      {error ? (
+        <p role="alert" className="text-sm text-danger">
+          {error}
+        </p>
+      ) : null}
+      <div className="flex justify-end gap-2">
+        <Button type="button" variant="ghost" size="sm" className="mr-auto" onPress={() => wrapSpoiler(field.current, setBody)}>
+          Spoiler
+        </Button>
+        <Button type="button" variant="ghost" size="sm" onPress={onCancel}>
+          Cancelar
+        </Button>
+        <Button type="submit" size="sm" isPending={pending} isDisabled={body.trim() === ""}>
+          Guardar
+        </Button>
+      </div>
+    </form>
+  );
+}
+
 function Composer({
   url,
   label = "Tu Comentario",
@@ -389,16 +504,7 @@ function Composer({
   const field = useRef<HTMLTextAreaElement>(null);
   const [askUsername, setAskUsername] = useState(false);
 
-  /** Envuelve la selección en el marcador y deja el cursor dentro. */
-  function spoiler() {
-    const el = field.current;
-    if (!el) return;
-    const { selectionStart: from, selectionEnd: to } = el;
-    el.setRangeText(`>!${body.slice(from, to)}!<`, from, to);
-    setBody(el.value);
-    el.focus();
-    el.setSelectionRange(from + 2, to + 2);
-  }
+  const spoiler = () => wrapSpoiler(field.current, setBody);
 
   async function submit(event: FormEvent) {
     event.preventDefault();

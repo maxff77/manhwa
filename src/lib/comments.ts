@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 
 import type { Prisma } from "@/generated/prisma/client";
+import { EDIT_WINDOW_MS } from "@/lib/comment-edit";
 import { prisma } from "@/lib/db";
 import { REACTIONS, type ReactionSummary, type ReactionType } from "@/lib/reactions";
 import { getSession } from "@/lib/session";
@@ -31,6 +32,7 @@ const leafSelect = (viewer: Viewer) =>
     body: true,
     status: true,
     createdAt: true,
+    editedAt: true,
     likeCount: true,
     // Solo `@username` y avatar salen de la base: ni `name` ni email.
     author: { select: { username: true, image: true, role: true } },
@@ -220,10 +222,8 @@ export async function replyThread(id: string): Promise<(ThreadRef & { parentId: 
   return { seriesId: parent.seriesId, chapterId: parent.chapterId, parentId: id };
 }
 
-export async function createComment(request: Request, thread: ThreadRef & { parentId?: string }) {
-  const viewer = (await getSession())?.user;
-  if (!viewer) return fail("sesión requerida", 401);
-
+/** El texto de un Comentario ya limpio, o la respuesta 400 que lo rechaza. */
+async function readBody(request: Request) {
   const payload: unknown = await request.json().catch(() => null);
   const raw = (payload as { body?: unknown } | null)?.body;
   if (typeof raw !== "string") return fail("body debe ser texto", 400);
@@ -231,6 +231,15 @@ export async function createComment(request: Request, thread: ThreadRef & { pare
   const body = raw.replace(/\r\n?/g, "\n").replace(/(?!\n)\p{Cc}/gu, "").trim();
   if (body === "") return fail("EMPTY_BODY", 400);
   if ([...body].length > 2000) return fail("BODY_TOO_LONG", 400);
+  return body;
+}
+
+export async function createComment(request: Request, thread: ThreadRef & { parentId?: string }) {
+  const viewer = (await getSession())?.user;
+  if (!viewer) return fail("sesión requerida", 401);
+
+  const body = await readBody(request);
+  if (typeof body !== "string") return body;
   if (!viewer.username) return fail("USERNAME_REQUIRED", 409);
 
   const result = await prisma.$transaction(async (tx) => {
@@ -309,6 +318,32 @@ export async function deleteComment(id: string) {
     ]);
   }
   return new NextResponse(null, { status: 204 });
+}
+
+/**
+ * El autor edita su Comentario dentro de los 15 minutos (#75). Sin historial.
+ * Lo oculto o eliminado, y las ramas cerradas, no se editan.
+ */
+export async function editComment(request: Request, id: string) {
+  const viewer = (await getSession())?.user;
+  if (!viewer) return fail("sesión requerida", 401);
+
+  const comment = await prisma.comment.findUnique({
+    where: { id },
+    select: { authorId: true, status: true, createdAt: true },
+  });
+  if (!comment) return fail("Comentario inexistente", 404);
+  if (comment.authorId !== viewer.id) return fail("FORBIDDEN", 403);
+  if (comment.status !== "VISIBLE" || !(await branchOpen(viewer, id))) return fail("Comentario inexistente", 404);
+  const editedAt = new Date();
+  if (editedAt.getTime() - comment.createdAt.getTime() > EDIT_WINDOW_MS) return fail("EDIT_WINDOW_CLOSED", 403);
+
+  const body = await readBody(request);
+  if (typeof body !== "string") return body;
+  // Condicional: si se ocultó o eliminó entre la lectura y esta escritura, no se toca.
+  const { count } = await prisma.comment.updateMany({ where: { id, status: "VISIBLE" }, data: { body, editedAt } });
+  if (count === 0) return fail("Comentario inexistente", 404);
+  return NextResponse.json({ body, editedAt });
 }
 
 /** Hilo de Serie; una Serie retirada (#44) no tiene. */
