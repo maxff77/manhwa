@@ -134,6 +134,7 @@ Spec del ticket [#11](https://github.com/maxff77/manhwa/issues/11). Cómo se com
 | `DELETE /api/comments/[commentId]/reaction` | sesión | Idempotente: la quita |
 | `GET /api/series/[seriesId]/reactions`, `GET /api/chapters/[chapterId]/reactions` | público | Conteos de la Reacción de Hilo y la propia si hay sesión |
 | `PUT` / `DELETE` en esas dos rutas | sesión | Deja, cambia o quita la Reacción de Hilo |
+| `GET /api/comments/[commentId]` | público | El nodo y `thread` (la URL de su Hilo), para el permalink |
 | `PATCH /api/comments/[commentId]` `{ body }` | autor | Edita dentro de los 15 minutos; devuelve `{ body, editedAt }`; fuera de plazo `403 EDIT_WINDOW_CLOSED` |
 | `DELETE /api/comments/[commentId]` | autor o Moderador | Elimina; el autor borra el cuerpo, el Moderador lo conserva |
 | `POST /api/comments/[commentId]/reports` `{ reason, note? }` | sesión | Reporta; no el propio; único por Usuario |
@@ -181,7 +182,7 @@ Spec del ticket [#11](https://github.com/maxff77/manhwa/issues/11). Cómo se com
 - Una fila por destinatario, Comentario y tipo (`@@unique`).
 - La campana muestra el contador de no leídas. La lista ordena por `createdAt DESC`; al pulsar, marca leída y navega al ancla.
 - Si el Comentario está oculto o eliminado, o tiene un ancestro oculto, la Notificación no se lista; la fila se conserva. `unreadCount` aplica la misma regla.
-- `GET /api/notifications` devuelve `{ "items": [{ "id", "type", "createdAt", "readAt", "url", "actor": { "username", "image" }, "excerpt" }], "nextCursor", "unreadCount" }`. `url` apunta al ancla del Comentario; `excerpt` son los primeros 120 caracteres del cuerpo.
+- `GET /api/notifications` devuelve `{ "items": [{ "id", "type", "createdAt", "readAt", "url", "actor": { "username", "image" }, "excerpt" }], "nextCursor", "unreadCount" }`. `url` apunta al ancla del Comentario; `excerpt` son los primeros 120 caracteres del cuerpo, con cada spoiler sustituido por `[spoiler]`.
 - No hay preferencias por Usuario: todas las Respuestas y Menciones notifican.
 
 ## Reportes y moderación

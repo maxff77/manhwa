@@ -642,6 +642,26 @@ export function CommentThread({ url, next }: { url: string; next: string }) {
       .catch(() => setSignedIn(null));
   }, []);
 
+  /** Permalink `#comentario-<id>` (#77): se abre como raíz, esté donde esté en el árbol. */
+  const [target, setTarget] = useState<string | null>(null);
+  useEffect(() => {
+    async function open() {
+      const id = /^#comentario-([\w-]+)$/.exec(window.location.hash)?.[1];
+      if (!id) return;
+      const res = await fetch(`/api/comments/${id}`).catch(() => null);
+      const data = res?.ok ? await res.json().catch(() => null) : null;
+      if (data?.thread !== url) return;
+      setRoot(data.node);
+      setTarget(id);
+    }
+    void open();
+    window.addEventListener("hashchange", open);
+    return () => window.removeEventListener("hashchange", open);
+  }, [url]);
+  useEffect(() => {
+    if (target) document.getElementById(`comentario-${target}`)?.scrollIntoView();
+  }, [target]);
+
   const now = Date.now();
 
   return (
@@ -688,7 +708,12 @@ export function CommentThread({ url, next }: { url: string; next: string }) {
 
       {root ? (
         <div className="flex flex-col">
-          <Button size="sm" variant="ghost" className="self-start text-muted" onPress={() => setRoot(null)}>
+          <Button size="sm" variant="ghost" className="self-start text-muted" onPress={() => {
+              // Sin quitar el hash, volver a pulsar la misma Notificación no lo reabriría (#77).
+              window.history.replaceState(null, "", window.location.pathname + window.location.search);
+              setTarget(null);
+              setRoot(null);
+            }}>
             Volver al Hilo completo
           </Button>
           <Item

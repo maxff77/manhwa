@@ -1,5 +1,6 @@
 import NextLink from "next/link";
 
+import { NotificationBell } from "@/components/notification-bell";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { getSession } from "@/lib/session";
 
@@ -69,6 +70,7 @@ export async function SiteHeader({
             )}
           </nav>
           <div className="nh-right">
+            {session ? <NotificationBell /> : null}
             {session ? (
               <NextLink href="/ajustes" className="nh-icon-link" aria-label={`Ajustes de ${session.user.username ?? session.user.name}`}>
                 <span className="nh-initial" aria-hidden="true">{(session.user.username ?? session.user.name ?? "?").slice(0, 1)}</span>

@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import type { Prisma } from "@/generated/prisma/client";
 import { EDIT_WINDOW_MS } from "@/lib/comment-edit";
 import { prisma } from "@/lib/db";
+import { notifyReply } from "@/lib/notifications";
 import { REACTIONS, type ReactionSummary, type ReactionType } from "@/lib/reactions";
 import { getSession } from "@/lib/session";
 
@@ -211,6 +212,21 @@ export async function listReplies(request: Request, parentId: string) {
   );
 }
 
+/** Un Comentario suelto, para su permalink (#77), con el Hilo al que pertenece. */
+export async function getComment(id: string) {
+  const viewer: Viewer = (await getSession())?.user ?? null;
+  if (!(await branchOpen(viewer, id))) return fail("Comentario inexistente", 404);
+  const row = await prisma.comment.findFirst({
+    where: { id, series: { deletedAt: null }, AND: [visibleWhere(viewer)] },
+    select: { ...nodeSelect(viewer), seriesId: true, chapterId: true },
+  });
+  if (!row) return fail("Comentario inexistente", 404);
+  const { seriesId, chapterId, ...rest } = row;
+  const [node] = await toNodes([rest], viewer);
+  const thread = chapterId ? `/api/chapters/${chapterId}/comments` : `/api/series/${seriesId}/comments`;
+  return NextResponse.json({ node, thread }, { headers: { "Cache-Control": "no-store" } });
+}
+
 /** Dónde cae una Respuesta a `id`: el Hilo del padre. Un padre oculto o eliminado no la admite. */
 export async function replyThread(id: string): Promise<(ThreadRef & { parentId: string }) | null> {
   const viewer: Viewer = (await getSession())?.user ?? null;
@@ -251,6 +267,7 @@ export async function createComment(request: Request, thread: ThreadRef & { pare
       data: { ...thread, authorId: viewer.id, body },
       select: nodeSelect(viewer),
     });
+    if (thread.parentId) await notifyReply(tx, thread.parentId, row.id, viewer.id);
     return { row };
   });
   if (!result.row) {

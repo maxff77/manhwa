@@ -366,6 +366,9 @@ export function Reader() {
       return !!last && (y >= last.offsetTop || y + window.innerHeight >= last.offsetTop + last.offsetHeight);
     };
     let atEnd = true;
+    // Visita por permalink de un Comentario (#77): `arriving` hasta volver a las Páginas.
+    const byPermalink = window.location.hash.startsWith("#comentario-");
+    let arriving = byPermalink;
     // ponytail: sin reintento si falla el PUT; la marca se corrige al recargar y la cola offline es #32.
     const markRead = () => {
       if (!loggedInRef.current || readRef.current.has(externalId)) return;
@@ -462,7 +465,17 @@ export function Reader() {
     // `y` viene del evento de scroll (síncrono); sin él se lee el DOM ahora.
     const save = (y = window.scrollY) => {
       if (restoring.current || leaving) return;
+      // Llegar al Hilo por el permalink no es leer: no se guarda nada.
+      const main = document.querySelector("main");
+      if (arriving && main && y + window.innerHeight > main.offsetTop + main.offsetHeight) {
+        atEnd = true;
+        startPage = pages.length - 1;
+        return;
+      }
+      arriving = false;
       const page = indexAt(y);
+      // Al volver desde el Hilo, se lee a partir de lo más arriba a lo que se suba.
+      if (byPermalink && !pastStart) startPage = Math.min(startPage, page);
       const off = Math.max(0, y - (figures.current[page]?.offsetTop ?? 0));
       live = { page, off };
       idbPut(readerDb.current, "pos", chapterId, { page, off });
