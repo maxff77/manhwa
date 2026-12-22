@@ -11,7 +11,7 @@ import {
   toast,
 } from "@heroui/react";
 import NextLink from "next/link";
-import { type FormEvent, Fragment, type ReactNode, useCallback, useEffect, useRef, useState } from "react";
+import { createContext, type FormEvent, Fragment, type ReactNode, useCallback, useContext, useEffect, useRef, useState } from "react";
 
 import { MentionField, ParticipantsUrl } from "@/components/mention-field";
 import { ReportButton } from "@/components/report-dialog";
@@ -55,8 +55,12 @@ const ERRORS: Record<string, string> = {
   EMPTY_BODY: "Escribe algo antes de publicar.",
   BODY_TOO_LONG: "El Comentario pasa de 2.000 caracteres. Acórtalo para publicarlo.",
   TOO_MANY_MENTIONS: "Puedes mencionar hasta 5 Usuarios distintos por Comentario.",
+  COMMENTS_BLOCKED: "Un Moderador bloqueó los comentarios de tu cuenta.",
   EDIT_WINDOW_CLOSED: "Pasaron los 15 minutos para editar este Comentario.",
 };
+
+/** Quien mira es Moderador (#80): ve Ocultar, Restaurar y Eliminar en cada Comentario. */
+const IsModerator = createContext(false);
 
 const segment = "data-[selected=true]:bg-accent data-[selected=true]:text-accent-foreground";
 /** Acciones bajo un Comentario; el `after` agranda la zona táctil. */
@@ -222,6 +226,23 @@ function Item({
   const [editing, setEditing] = useState(false);
   const [pending, setPending] = useState(false);
   const mine = me !== null && node.author?.username === me;
+  const moderator = useContext(IsModerator);
+
+  async function toggleHidden() {
+    const hide = node.status === "VISIBLE";
+    const res = await fetch(`/api/comments/${node.id}/moderation`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action: hide ? "hide" : "restore" }),
+    }).catch(() => null);
+    if (!res?.ok) {
+      toast.danger("No se pudo moderar el Comentario. Inténtalo de nuevo.");
+      return onStale();
+    }
+    const status = hide ? "HIDDEN" : "VISIBLE";
+    Object.assign(initial, { status });
+    setNode((n) => ({ ...n, status }));
+  }
 
   async function more() {
     setLoading(true);
@@ -317,7 +338,7 @@ function Item({
             }}
           />
         ) : null}
-        <div className="flex items-center gap-1">
+        <div className="flex flex-wrap items-center gap-x-1">
           {signedIn && node.status === "VISIBLE" ? (
             <Button
               size="sm"
@@ -344,7 +365,12 @@ function Item({
             Editar
           </Button>
         ) : null}
-        {mine && node.status !== "DELETED" ? (
+        {moderator && node.status !== "DELETED" ? (
+          <Button size="sm" variant="ghost" className={itemAction} onPress={toggleHidden}>
+            {node.status === "HIDDEN" ? "Restaurar" : "Ocultar"}
+          </Button>
+        ) : null}
+        {(mine || moderator) && node.status !== "DELETED" ? (
           <>
             <Button
               size="sm"
@@ -358,10 +384,10 @@ function Item({
               <AlertDialog.Container>
                 <AlertDialog.Dialog className="sm:max-w-[400px]">
                   <AlertDialog.Header>
-                    <AlertDialog.Heading>¿Eliminar tu Comentario?</AlertDialog.Heading>
+                    <AlertDialog.Heading>{mine ? "¿Eliminar tu Comentario?" : "¿Eliminar este Comentario?"}</AlertDialog.Heading>
                   </AlertDialog.Header>
                   <AlertDialog.Body>
-                    <p>El texto se borra y no se puede recuperar.</p>
+                    <p>{mine ? "El texto se borra y no se puede recuperar." : "Deja de mostrarse y no se puede restaurar."}</p>
                   </AlertDialog.Body>
                   <AlertDialog.Footer>
                     <Button slot="close" variant="tertiary">
@@ -621,6 +647,7 @@ export function CommentThread({ url, next }: { url: string; next: string }) {
   const [state, setState] = useState<"loading" | "ready" | "error">("loading");
   const [signedIn, setSignedIn] = useState<boolean | null>(null);
   const [me, setMe] = useState<string | null>(null);
+  const [moderator, setModerator] = useState(false);
   /** Rama abierta como hilo propio con «continuar este hilo»; null = el Hilo completo. */
   const [root, setRoot] = useState<CommentNode | null>(null);
   const cut = useCut();
@@ -662,6 +689,7 @@ export function CommentThread({ url, next }: { url: string; next: string }) {
       .then(({ data, error }) => {
         setSignedIn(error ? null : Boolean(data));
         setMe(data?.user.username ?? null);
+        setModerator((data?.user as { role?: string } | undefined)?.role === "MODERATOR");
       })
       .catch(() => setSignedIn(null));
   }, []);
@@ -689,6 +717,7 @@ export function CommentThread({ url, next }: { url: string; next: string }) {
   const now = Date.now();
 
   return (
+    <IsModerator value={moderator}>
     <ParticipantsUrl value={url.replace(/comments$/, "participants")}>
     <section aria-labelledby="comentarios-title" className="flex w-full max-w-2xl flex-col gap-4">
       <ThreadReactions url={url.replace(/comments$/, "reactions")} canReact={signedIn === true} />
@@ -805,5 +834,6 @@ export function CommentThread({ url, next }: { url: string; next: string }) {
       ) : null}
     </section>
     </ParticipantsUrl>
+    </IsModerator>
   );
 }

@@ -22,10 +22,12 @@ type Viewer = { id: string; role?: string | null } | null;
  * en el primer eslabón deja huérfano al nieto visible. Un CTE recursivo si llega a importar.
  */
 export function visibleWhere(viewer: Viewer): Prisma.CommentWhereInput {
-  const shown: Prisma.CommentWhereInput[] = [{ status: "VISIBLE" }];
-  if (viewer?.role === "MODERATOR") shown.push({ status: "HIDDEN" });
-  else if (viewer) shown.push({ status: "HIDDEN", authorId: viewer.id });
-  return { OR: [...shown, { status: "DELETED", replies: { some: { OR: shown } } }] };
+  const hidden: Prisma.CommentWhereInput[] =
+    viewer?.role === "MODERATOR" ? [{ status: "HIDDEN" }] : viewer ? [{ status: "HIDDEN", authorId: viewer.id }] : [];
+  // Lo oculto que además se eliminó (`deletedAt`) solo cuenta como lápida (#80).
+  const shown: Prisma.CommentWhereInput[] = [{ status: "VISIBLE" }, ...hidden.map((where) => ({ ...where, deletedAt: null }))];
+  const gone: Prisma.CommentWhereInput[] = [{ status: "DELETED" }, ...hidden.map((where) => ({ ...where, deletedAt: { not: null } }))];
+  return { OR: [...shown, { OR: gone, replies: { some: { OR: shown } } }] };
 }
 
 const leafSelect = (viewer: Viewer) =>
@@ -36,6 +38,7 @@ const leafSelect = (viewer: Viewer) =>
     status: true,
     createdAt: true,
     editedAt: true,
+    deletedAt: true,
     likeCount: true,
     // Solo `@username` y avatar salen de la base: ni `name` ni email.
     author: { select: { username: true, image: true, role: true } },
@@ -61,10 +64,12 @@ function toNode({ replies, ...row }: Row) {
   return { ...toLeaf(row), replies: replies.map(toLeaf) };
 }
 
-function toLeaf({ author, _count, ...row }: Leaf) {
-  const deleted = row.status === "DELETED";
+function toLeaf({ author, _count, deletedAt, ...row }: Leaf) {
+  // Lo eliminado estando oculto sigue `HIDDEN` en la base para no devolver su rama (#80).
+  const deleted = row.status === "DELETED" || deletedAt !== null;
   return {
     ...row,
+    status: deleted ? ("DELETED" as const) : row.status,
     body: deleted ? "" : row.body,
     likeCount: deleted ? 0 : row.likeCount,
     author: author && {
@@ -239,12 +244,11 @@ export async function getComment(id: string) {
 
 /** Dónde cae una Respuesta a `id`: el Hilo del padre. Un padre oculto o eliminado no la admite. */
 export async function replyThread(id: string): Promise<(ThreadRef & { parentId: string }) | null> {
-  const viewer: Viewer = (await getSession())?.user ?? null;
   const parent = await prisma.comment.findUnique({
     where: { id },
     select: { seriesId: true, chapterId: true, status: true },
   });
-  if (!parent || parent.status !== "VISIBLE" || !(await branchOpen(viewer, id))) return null;
+  if (!parent || parent.status !== "VISIBLE" || !(await branchOpen(null, id))) return null;
   return { seriesId: parent.seriesId, chapterId: parent.chapterId, parentId: id };
 }
 
@@ -280,6 +284,14 @@ export async function createComment(request: Request, thread: ThreadRef & { pare
   const result = await prisma.$transaction(async (tx) => {
     // Un cerrojo por cuenta: sin él, dos envíos a la vez pasan los dos el conteo.
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${viewer.id}))`;
+    // Se mira en la base y bajo el cerrojo: el bloqueo (#80) toma el mismo, así nada se cuela.
+    const { commentsBlockedAt } = await tx.user.findUniqueOrThrow({ where: { id: viewer.id }, select: { commentsBlockedAt: true } });
+    if (commentsBlockedAt) return { blocked: true as const };
+    if (thread.parentId) {
+      // Como al reportar: ocultar o eliminar el padre a la vez espera, o ya se ve aquí.
+      const [parent] = await tx.$queryRaw<{ status: string }[]>`SELECT status::text FROM comments WHERE id = ${thread.parentId} FOR SHARE`;
+      if (parent?.status !== "VISIBLE") return { gone: true as const };
+    }
     const wait = await secondsToWait(tx, viewer);
     if (wait > 0) return { wait };
     const row = await tx.comment.create({
@@ -291,7 +303,9 @@ export async function createComment(request: Request, thread: ThreadRef & { pare
     await notifyMentions(tx, text.mentioned.map((u) => u.id), row.id, viewer.id);
     return { row };
   });
-  if (!result.row) return rateLimited(result.wait);
+  if ("blocked" in result) return fail("COMMENTS_BLOCKED", 403);
+  if ("gone" in result) return fail("Comentario inexistente", 404);
+  if ("wait" in result) return rateLimited(result.wait!);
   return NextResponse.json(
     { ...toNode(result.row), mentions: text.mentioned.map((u) => u.username) },
     { status: 201 },
@@ -338,8 +352,9 @@ const rateLimited = (wait: number) =>
   NextResponse.json({ error: "RATE_LIMITED" }, { status: 429, headers: { "Retry-After": String(wait) } });
 
 /**
- * El autor elimina su Comentario (#72): el cuerpo se borra de la base y sus
- * Reportes abiertos quedan resueltos. Repetirlo no cambia nada.
+ * Elimina un Comentario: el autor (#72), cuyo cuerpo se borra de la base, o un
+ * Moderador (#80), que lo conserva para auditoría. Sus Reportes abiertos quedan
+ * resueltos. Repetirlo no cambia nada.
  */
 export async function deleteComment(id: string) {
   const viewer = (await getSession())?.user;
@@ -347,22 +362,24 @@ export async function deleteComment(id: string) {
 
   const comment = await prisma.comment.findUnique({ where: { id }, select: { authorId: true, status: true } });
   if (!comment) return fail("Comentario inexistente", 404);
-  if (comment.authorId !== viewer.id) return fail("FORBIDDEN", 403);
+  const own = comment.authorId === viewer.id;
+  if (!own && viewer.role !== "MODERATOR") return fail("FORBIDDEN", 403);
 
-  if (comment.status !== "DELETED") {
+  // La fila queda bloqueada: ocultar a la vez espera, o ya se ve aquí.
+  await prisma.$transaction(async (tx) => {
+    const [row] = await tx.$queryRaw<{ status: string; deletedAt: Date | null }[]>`SELECT status::text, "deletedAt" FROM comments WHERE id = ${id} FOR UPDATE`;
+    if (!row || row.status === "DELETED" || row.deletedAt) return;
     const now = new Date();
-    await prisma.$transaction([
-      // Condicional: si un Moderador eliminó entre la lectura y esta escritura, su cuerpo (auditoría) no se pisa.
-      prisma.comment.updateMany({
-        where: { id, status: { not: "DELETED" } },
-        data: { status: "DELETED", body: "", deletedById: viewer.id, deletedAt: now },
-      }),
-      prisma.commentReport.updateMany({
-        where: { commentId: id, status: "OPEN" },
-        data: { status: "RESOLVED", resolvedAt: now },
-      }),
-    ]);
-  }
+    await tx.comment.update({
+      where: { id },
+      // Lo oculto sigue oculto: convertirlo en lápida devolvería su rama (#80).
+      data: { status: row.status === "HIDDEN" ? "HIDDEN" : "DELETED", body: own ? "" : undefined, deletedById: viewer.id, deletedAt: now },
+    });
+    await tx.commentReport.updateMany({
+      where: { commentId: id, status: "OPEN" },
+      data: { status: "RESOLVED", resolvedAt: now, resolvedById: own ? null : viewer.id },
+    });
+  });
   return new NextResponse(null, { status: 204 });
 }
 
@@ -380,7 +397,9 @@ export async function editComment(request: Request, id: string) {
   });
   if (!comment) return fail("Comentario inexistente", 404);
   if (comment.authorId !== viewer.id) return fail("FORBIDDEN", 403);
-  if (comment.status !== "VISIBLE" || !(await branchOpen(viewer, id))) return fail("Comentario inexistente", 404);
+  const { commentsBlockedAt } = await prisma.user.findUniqueOrThrow({ where: { id: viewer.id }, select: { commentsBlockedAt: true } });
+  if (commentsBlockedAt) return fail("COMMENTS_BLOCKED", 403);
+  if (comment.status !== "VISIBLE" || !(await branchOpen(null, id))) return fail("Comentario inexistente", 404);
   const editedAt = new Date();
   if (editedAt.getTime() - comment.createdAt.getTime() > EDIT_WINDOW_MS) return fail("EDIT_WINDOW_CLOSED", 403);
 
@@ -438,7 +457,7 @@ export async function setReaction(request: Request | null, commentId: string) {
   if (type instanceof NextResponse) return type;
 
   const comment = await prisma.comment.findUnique({ where: { id: commentId }, select: { status: true } });
-  if (comment?.status !== "VISIBLE" || !(await branchOpen(viewer, commentId))) {
+  if (comment?.status !== "VISIBLE" || !(await branchOpen(null, commentId))) {
     return fail("Comentario inexistente", 404);
   }
 
@@ -540,7 +559,7 @@ export async function reportComment(request: Request, commentId: string) {
   if (note && [...note].length > 500) return fail("NOTE_TOO_LONG", 400);
 
   const comment = await prisma.comment.findUnique({ where: { id: commentId }, select: { authorId: true, status: true } });
-  if (comment?.status !== "VISIBLE" || !(await branchOpen(viewer, commentId))) {
+  if (comment?.status !== "VISIBLE" || !(await branchOpen(null, commentId))) {
     return fail("Comentario inexistente", 404);
   }
   if (comment.authorId === viewer.id) return fail("CANNOT_REPORT_OWN", 400);

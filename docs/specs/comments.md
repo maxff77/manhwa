@@ -200,6 +200,7 @@ Spec del ticket [#11](https://github.com/maxff77/manhwa/issues/11). Cómo se com
   - Autor: cuerpo a `""`, `status = DELETED`, `deletedById = autor`.
   - Moderador: `status = DELETED`, `deletedById = moderador`; el cuerpo original se conserva en la DB para auditoría y la API nunca lo devuelve.
   - Si hay Respuestas, se muestra una lápida «Comentario eliminado» como padre y las Respuestas siguen visibles. Si no hay, el nodo no se lista.
+  - Si el Comentario estaba oculto, sigue oculto con su rama: se marca eliminado (`deletedAt`) sin cambiar `status`, y restaurarlo lo deja como lápida.
   - Al eliminar, sus Reportes `OPEN` pasan a `RESOLVED`; `resolvedById` es el Moderador o `NULL` si lo eliminó el autor.
 - **Comentario oculto o eliminado**: no admite Respuestas, reacciones ni Reportes nuevos. Las reacciones existentes se conservan en la DB.
 - **Bloqueo de cuenta**: `commentsBlockedAt` + `commentsBlockedReason`; al bloquear se ocultan en bloque todos sus Comentarios visibles (y, por la regla de rama, sus Respuestas). La cuenta sigue leyendo y usando el resto de la plataforma. Desbloquear no restaura los Comentarios ocultos.

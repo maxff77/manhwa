@@ -112,6 +112,10 @@ _Avoid_: borrado, eliminado
 Comentario retirado de forma permanente; si tiene Respuestas, deja una lápida en su lugar.
 _Avoid_: oculto, borrado
 
+**Bloqueo de comentarios**:
+Prohibición que un Moderador pone a un Usuario de publicar y editar Comentarios. Al ponerla se ocultan los suyos; al quitarla no se restauran.
+_Avoid_: ban, suspensión
+
 **Notificación**:
 Aviso dentro de la app de una Respuesta o Mención recibida. El Usuario puede activar además un push del mismo aviso; las Reacciones no generan Notificación.
 _Avoid_: alerta, push
