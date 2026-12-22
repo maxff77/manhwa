@@ -3,7 +3,8 @@ import { NextResponse } from "next/server";
 import type { Prisma } from "@/generated/prisma/client";
 import { EDIT_WINDOW_MS } from "@/lib/comment-edit";
 import { prisma } from "@/lib/db";
-import { notifyReply } from "@/lib/notifications";
+import { MAX_MENTIONS, mentionedIn } from "@/lib/mentions";
+import { notifyMentions, notifyReply } from "@/lib/notifications";
 import { REACTIONS, type ReactionSummary, type ReactionType } from "@/lib/reactions";
 import { getSession } from "@/lib/session";
 
@@ -70,6 +71,8 @@ function toLeaf({ author, _count, ...row }: Leaf) {
       image: author.image,
       isModerator: author.role === "MODERATOR",
     },
+    /** Los username mencionados que existen: lo que el Hilo resalta. */
+    mentions: [] as string[],
     reactions: {} as Partial<Record<ReactionType, number>>,
     myReaction: null as ReactionType | null,
     replyCount: _count.replies,
@@ -94,8 +97,14 @@ async function reactionsOf(ids: string[], viewer: Viewer) {
 async function toNodes(rows: Row[], viewer: Viewer) {
   const nodes = rows.map(toNode);
   const all = nodes.flatMap((n) => [n, ...n.replies]).filter((n) => n.status !== "DELETED");
-  const summaryFor = await reactionsOf(all.map((n) => n.id), viewer);
-  for (const node of all) Object.assign(node, summaryFor(node.id));
+  const [summaryFor, users] = await Promise.all([
+    reactionsOf(all.map((n) => n.id), viewer),
+    usersNamed([...new Set(all.flatMap((n) => mentionedIn(n.body)))]),
+  ]);
+  const exists = new Set(users.map((u) => u.username));
+  for (const node of all) {
+    Object.assign(node, summaryFor(node.id), { mentions: mentionedIn(node.body).filter((name) => exists.has(name)) });
+  }
   return nodes;
 }
 
@@ -238,7 +247,13 @@ export async function replyThread(id: string): Promise<(ThreadRef & { parentId: 
   return { seriesId: parent.seriesId, chapterId: parent.chapterId, parentId: id };
 }
 
-/** El texto de un Comentario ya limpio, o la respuesta 400 que lo rechaza. */
+/** Los Usuarios a los que apuntan esos username; un `@` sin Usuario queda como texto. */
+async function usersNamed(usernames: string[]) {
+  if (usernames.length === 0) return [];
+  return prisma.user.findMany({ where: { username: { in: usernames } }, select: { id: true, username: true } });
+}
+
+/** El texto de un Comentario ya limpio y a quién menciona (#78), o la respuesta 400 que lo rechaza. */
 async function readBody(request: Request) {
   const payload: unknown = await request.json().catch(() => null);
   const raw = (payload as { body?: unknown } | null)?.body;
@@ -247,15 +262,18 @@ async function readBody(request: Request) {
   const body = raw.replace(/\r\n?/g, "\n").replace(/(?!\n)\p{Cc}/gu, "").trim();
   if (body === "") return fail("EMPTY_BODY", 400);
   if ([...body].length > 2000) return fail("BODY_TOO_LONG", 400);
-  return body;
+  const mentioned = await usersNamed(mentionedIn(body));
+  if (mentioned.length > MAX_MENTIONS) return fail("TOO_MANY_MENTIONS", 400);
+  return { body, mentioned };
 }
 
 export async function createComment(request: Request, thread: ThreadRef & { parentId?: string }) {
   const viewer = (await getSession())?.user;
   if (!viewer) return fail("sesión requerida", 401);
 
-  const body = await readBody(request);
-  if (typeof body !== "string") return body;
+  const text = await readBody(request);
+  if (text instanceof NextResponse) return text;
+  const { body } = text;
   if (!viewer.username) return fail("USERNAME_REQUIRED", 409);
 
   const result = await prisma.$transaction(async (tx) => {
@@ -268,6 +286,8 @@ export async function createComment(request: Request, thread: ThreadRef & { pare
       select: nodeSelect(viewer),
     });
     if (thread.parentId) await notifyReply(tx, thread.parentId, row.id, viewer.id);
+    // Después de la Respuesta: quien ya recibe REPLY no recibe además MENTION.
+    await notifyMentions(tx, text.mentioned.map((u) => u.id), row.id, viewer.id);
     return { row };
   });
   if (!result.row) {
@@ -276,7 +296,10 @@ export async function createComment(request: Request, thread: ThreadRef & { pare
       { status: 429, headers: { "Retry-After": String(result.wait) } },
     );
   }
-  return NextResponse.json(toNode(result.row), { status: 201 });
+  return NextResponse.json(
+    { ...toNode(result.row), mentions: text.mentioned.map((u) => u.username) },
+    { status: 201 },
+  );
 }
 
 const DAY = 86_400;
@@ -347,7 +370,7 @@ export async function editComment(request: Request, id: string) {
 
   const comment = await prisma.comment.findUnique({
     where: { id },
-    select: { authorId: true, status: true, createdAt: true },
+    select: { authorId: true, status: true, createdAt: true, body: true },
   });
   if (!comment) return fail("Comentario inexistente", 404);
   if (comment.authorId !== viewer.id) return fail("FORBIDDEN", 403);
@@ -355,12 +378,20 @@ export async function editComment(request: Request, id: string) {
   const editedAt = new Date();
   if (editedAt.getTime() - comment.createdAt.getTime() > EDIT_WINDOW_MS) return fail("EDIT_WINDOW_CLOSED", 403);
 
-  const body = await readBody(request);
-  if (typeof body !== "string") return body;
+  const text = await readBody(request);
+  if (text instanceof NextResponse) return text;
+  const { body } = text;
   // Condicional: si se ocultó o eliminó entre la lectura y esta escritura, no se toca.
-  const { count } = await prisma.comment.updateMany({ where: { id, status: "VISIBLE" }, data: { body, editedAt } });
+  // Solo se avisa a quien no estaba mencionado antes de esta Edición (#78).
+  const before = new Set(mentionedIn(comment.body));
+  const added = text.mentioned.filter((u) => !before.has(u.username!)).map((u) => u.id);
+  const count = await prisma.$transaction(async (tx) => {
+    const { count } = await tx.comment.updateMany({ where: { id, status: "VISIBLE" }, data: { body, editedAt } });
+    if (count > 0) await notifyMentions(tx, added, id, viewer.id);
+    return count;
+  });
   if (count === 0) return fail("Comentario inexistente", 404);
-  return NextResponse.json({ body, editedAt });
+  return NextResponse.json({ body, editedAt, mentions: text.mentioned.map((u) => u.username) });
 }
 
 /** Hilo de Serie; una Serie retirada (#44) no tiene. */
@@ -458,4 +489,28 @@ export async function setThreadReaction(request: Request | null, thread: ThreadR
     await prisma.threadReaction.deleteMany({ where: key });
   }
   return threadSummary(thread, viewer);
+}
+
+/**
+ * Quién ha comentado en el Hilo: las sugerencias al escribir `@` (#78). Solo participantes,
+ * para que no sirva para listar Usuarios.
+ * ponytail: todos de una vez y el filtro lo hace el cliente; `?q=` si un Hilo junta miles.
+ */
+export async function listParticipants(thread: ThreadRef) {
+  const viewer = (await getSession())?.user;
+  if (!viewer) return fail("sesión requerida", 401);
+  // Lo que cuelga de un Comentario oculto tampoco se ve: no hace participante a nadie.
+  const hidden = await prisma.$queryRaw<{ id: string }[]>`
+    WITH RECURSIVE branch AS (
+      SELECT id FROM comments WHERE "seriesId" = ${thread.seriesId} AND status = 'HIDDEN'
+      UNION
+      SELECT c.id FROM comments c JOIN branch ON c."parentId" = branch.id
+    )
+    SELECT id FROM branch`;
+  const items = await prisma.user.findMany({
+    where: { id: { not: viewer.id }, username: { not: null }, comments: { some: { ...thread, status: "VISIBLE", id: { notIn: hidden.map((row) => row.id) } } } },
+    orderBy: { username: "asc" },
+    select: { username: true, image: true },
+  });
+  return NextResponse.json({ items }, { headers: { "Cache-Control": "no-store" } });
 }

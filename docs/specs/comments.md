@@ -109,10 +109,12 @@ Spec del ticket [#11](https://github.com/maxff77/manhwa/issues/11). Cómo se com
   "likeCount": 3,
   "likedByMe": false,
   "replyCount": 12,
+  "mentions": ["ana"],
   "replies": []
 }
 ```
 
+- `mentions`: los username mencionados que existen, en minúsculas; la UI resalta solo esos.
 - `replies` trae hasta **2 Respuestas directas**, las más viejas, como vista previa.
 - `status` solo es `HIDDEN` para el autor del Comentario o para Moderadores; el resto no recibe el nodo.
 - En `DELETED`, `body` es `""` y `likeCount` es `0`; el nodo se devuelve solo si tiene Respuestas (lápida). `author` es `null` si la cuenta fue borrada; la UI muestra «Usuario eliminado».
@@ -134,8 +136,9 @@ Spec del ticket [#11](https://github.com/maxff77/manhwa/issues/11). Cómo se com
 | `DELETE /api/comments/[commentId]/reaction` | sesión | Idempotente: la quita |
 | `GET /api/series/[seriesId]/reactions`, `GET /api/chapters/[chapterId]/reactions` | público | Conteos de la Reacción de Hilo y la propia si hay sesión |
 | `PUT` / `DELETE` en esas dos rutas | sesión | Deja, cambia o quita la Reacción de Hilo |
+| `GET /api/series/[seriesId]/participants`, `GET /api/chapters/[chapterId]/participants` | sesión | `{ items: [{ username, image }] }`: quienes han comentado en el Hilo, sin quien consulta; alimenta las sugerencias al escribir `@` |
 | `GET /api/comments/[commentId]` | público | El nodo y `thread` (la URL de su Hilo), para el permalink |
-| `PATCH /api/comments/[commentId]` `{ body }` | autor | Edita dentro de los 15 minutos; devuelve `{ body, editedAt }`; fuera de plazo `403 EDIT_WINDOW_CLOSED` |
+| `PATCH /api/comments/[commentId]` `{ body }` | autor | Edita dentro de los 15 minutos; devuelve `{ body, editedAt, mentions }`; fuera de plazo `403 EDIT_WINDOW_CLOSED` |
 | `DELETE /api/comments/[commentId]` | autor o Moderador | Elimina; el autor borra el cuerpo, el Moderador lo conserva |
 | `POST /api/comments/[commentId]/reports` `{ reason, note? }` | sesión | Reporta; no el propio; único por Usuario |
 | `PATCH /api/comments/[commentId]/moderation` `{ action: hide\|restore\|delete }` | Moderador | Acción de moderación |

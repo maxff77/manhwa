@@ -6,18 +6,19 @@ import {
   Button,
   Chip,
   Spinner,
-  TextArea,
   ToggleButton,
   ToggleButtonGroup,
   toast,
 } from "@heroui/react";
 import NextLink from "next/link";
-import { type FormEvent, useCallback, useEffect, useRef, useState } from "react";
+import { type FormEvent, Fragment, type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 
+import { MentionField, ParticipantsUrl } from "@/components/mention-field";
 import { UsernameDialog } from "@/components/username-dialog";
 import { authClient } from "@/lib/auth-client";
 import { EDIT_WINDOW_MS } from "@/lib/comment-edit";
 import { timeAgo } from "@/lib/format";
+import { MENTION } from "@/lib/mentions";
 import { REACTIONS, type ReactionSummary, type ReactionType } from "@/lib/reactions";
 
 interface CommentNode {
@@ -30,6 +31,7 @@ interface CommentNode {
   reactions: ReactionSummary["reactions"];
   myReaction: ReactionSummary["myReaction"];
   replies: CommentNode[];
+  mentions: string[];
   author: { username: string | null; image: string | null; isModerator: boolean } | null;
 }
 
@@ -51,26 +53,39 @@ type Sort = "new" | "best";
 const ERRORS: Record<string, string> = {
   EMPTY_BODY: "Escribe algo antes de publicar.",
   BODY_TOO_LONG: "El Comentario pasa de 2.000 caracteres. Acórtalo para publicarlo.",
+  TOO_MANY_MENTIONS: "Puedes mencionar hasta 5 Usuarios distintos por Comentario.",
   EDIT_WINDOW_CLOSED: "Pasaron los 15 minutos para editar este Comentario.",
 };
 
 const segment = "data-[selected=true]:bg-accent data-[selected=true]:text-accent-foreground";
 
-/** Texto plano con spoilers `>!así!<`. Se pinta como nodos de texto: nada se interpreta como HTML. */
-function Body({ text }: { text: string }) {
+/** Texto plano con spoilers `>!así!<` y Menciones. Se pinta como nodos de texto: nada se interpreta como HTML. */
+function Body({ text, mentions }: { text: string; mentions: string[] }) {
+  // Con un grupo de captura, los trozos impares son lo capturado. Solo se resalta un username que existe (#78).
+  const marked = (chunk: string) =>
+    chunk.split(MENTION).map((part, i) =>
+      i % 2 === 0 ? (
+        part
+      ) : mentions.includes(part.toLowerCase()) ? (
+        <mark key={i} className="rounded-sm bg-surface-tertiary px-0.5 font-semibold text-foreground">
+          @{part}
+        </mark>
+      ) : (
+        `@${part}`
+      ),
+    );
   return (
     <p className="text-[0.9375rem] leading-relaxed break-words whitespace-pre-wrap">
-      {/* Con un grupo de captura, los trozos impares son los spoilers. */}
-      {text.split(/>!([\s\S]+?)!</).map((part, i) => (i % 2 ? <Spoiler key={i} text={part} /> : part))}
+      {text.split(/>!([\s\S]+?)!</).map((part, i) => (i % 2 ? <Spoiler key={i}>{marked(part)}</Spoiler> : <Fragment key={i}>{marked(part)}</Fragment>))}
     </p>
   );
 }
 
-function Spoiler({ text }: { text: string }) {
+function Spoiler({ children }: { children: ReactNode }) {
   const [open, setOpen] = useState(false);
   // Sin revelar, el texto no está en el DOM: ni el lector de pantalla ni «buscar» lo adelantan.
   return open ? (
-    <span className="rounded-sm bg-surface-tertiary px-1">{text}</span>
+    <span className="rounded-sm bg-surface-tertiary px-1">{children}</span>
   ) : (
     <button
       type="button"
@@ -284,7 +299,7 @@ function Item({
             }}
           />
         ) : (
-          <Body text={node.body} />
+          <Body text={node.body} mentions={node.mentions} />
         )}
         {node.status !== "DELETED" ? (
           <Reactions
@@ -448,7 +463,7 @@ function Editor({
   id: string;
   initial: string;
   onCancel: () => void;
-  onSaved: (saved: { body: string; editedAt: string }) => void;
+  onSaved: (saved: { body: string; editedAt: string; mentions: string[] }) => void;
   /** El Comentario ya no existe para quien edita: recarga el Hilo. */
   onStale: () => void;
 }) {
@@ -479,14 +494,14 @@ function Editor({
 
   return (
     <form onSubmit={submit} className="flex flex-col gap-2">
-      <TextArea
+      <MentionField
         ref={field}
         aria-label="Editar tu Comentario"
         rows={3}
         fullWidth
         autoFocus
         value={body}
-        onChange={(event) => setBody(event.target.value)}
+        onValueChange={setBody}
       />
       {error ? (
         <p role="alert" className="text-sm text-danger">
@@ -558,14 +573,14 @@ function Composer({
       {/* Fuera del <form>: los eventos de React cruzan el portal y su submit publicaría. */}
       <UsernameDialog isOpen={askUsername} onOpenChange={setAskUsername} />
       <form onSubmit={submit} className="flex flex-col gap-2">
-        <TextArea
+        <MentionField
           ref={field}
           aria-label={label}
           placeholder={label === "Tu Respuesta" ? "Escribe una Respuesta" : "Escribe un Comentario"}
           rows={3}
           fullWidth
           value={body}
-          onChange={(event) => setBody(event.target.value)}
+          onValueChange={setBody}
         />
         {error ? (
           <p role="alert" className="text-sm text-danger">
@@ -665,6 +680,7 @@ export function CommentThread({ url, next }: { url: string; next: string }) {
   const now = Date.now();
 
   return (
+    <ParticipantsUrl value={url.replace(/comments$/, "participants")}>
     <section aria-labelledby="comentarios-title" className="flex w-full max-w-2xl flex-col gap-4">
       <ThreadReactions url={url.replace(/comments$/, "reactions")} canReact={signedIn === true} />
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -779,5 +795,6 @@ export function CommentThread({ url, next }: { url: string; next: string }) {
         </Button>
       ) : null}
     </section>
+    </ParticipantsUrl>
   );
 }

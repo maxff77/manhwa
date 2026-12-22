@@ -34,6 +34,20 @@ export async function notifyReply(tx: Prisma.TransactionClient, parentId: string
   await tx.notification.create({ data: { userId: parent.authorId, actorId, commentId, type: "REPLY" } });
 }
 
+/**
+ * Una Mención avisa a cada mencionado (#78), nunca a sí mismo ni a quien ya recibe REPLY por
+ * el mismo Comentario. Repetirla (al editar) no duplica el aviso.
+ */
+export async function notifyMentions(tx: Prisma.TransactionClient, userIds: string[], commentId: string, actorId: string) {
+  if (userIds.length === 0) return;
+  const replied = await tx.notification.findMany({ where: { commentId, type: "REPLY" }, select: { userId: true } });
+  const skip = new Set([actorId, ...replied.map((n) => n.userId)]);
+  await tx.notification.createMany({
+    data: userIds.filter((userId) => !skip.has(userId)).map((userId) => ({ userId, actorId, commentId, type: "MENTION" })),
+    skipDuplicates: true,
+  });
+}
+
 function readCursor(cursor: string) {
   try {
     const [at, id] = JSON.parse(Buffer.from(cursor, "base64url").toString("utf8"));

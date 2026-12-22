@@ -678,7 +678,7 @@ test("solo el autor edita, y solo durante 15 minutos (#75)", async ({ request, p
   await publishedAgo(14 * 60);
   const edited = await request.patch(one, { data: { body: "  sin errata  " } });
   expect(edited.status()).toBe(200);
-  expect(await edited.json()).toEqual({ body: "sin errata", editedAt: expect.any(String) });
+  expect(await edited.json()).toEqual({ body: "sin errata", editedAt: expect.any(String), mentions: [] });
   const { items } = await (await request.get(url)).json();
   expect(items[0]).toMatchObject({ body: "sin errata", editedAt: expect.any(String) });
 
