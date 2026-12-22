@@ -83,24 +83,28 @@ function Spoiler({ text }: { text: string }) {
   );
 }
 
-/** Reacciones de un Comentario (#74): botones para quien puede reaccionar, solo conteos para el resto. */
+/** Reacciones de un Comentario (#74) o de Hilo (#76): botones para quien puede reaccionar, solo conteos para el resto. */
 function Reactions({
-  node,
+  name,
+  url,
+  summary,
   canReact,
   onChange,
 }: {
-  node: CommentNode;
+  name: string;
+  url: string;
+  summary: ReactionSummary;
   canReact: boolean;
   onChange: (summary: ReactionSummary) => void;
 }) {
   const busy = useRef(false);
   const types = Object.keys(REACTIONS) as ReactionType[];
-  const label = (type: ReactionType) => `${REACTIONS[type]}${node.reactions[type] ? ` ${node.reactions[type]}` : ""}`;
+  const label = (type: ReactionType) => `${REACTIONS[type]}${summary.reactions[type] ? ` ${summary.reactions[type]}` : ""}`;
 
   async function react(type: ReactionType | undefined) {
     if (busy.current) return;
     busy.current = true;
-    const res = await fetch(`/api/comments/${node.id}/reaction`, {
+    const res = await fetch(url, {
       method: type ? "PUT" : "DELETE",
       headers: { "Content-Type": "application/json" },
       body: type ? JSON.stringify({ type }) : undefined,
@@ -112,9 +116,9 @@ function Reactions({
   }
 
   if (!canReact) {
-    const used = types.filter((type) => node.reactions[type]);
+    const used = types.filter((type) => summary.reactions[type]);
     return used.length > 0 ? (
-      <ul aria-label="Reacciones" className="flex gap-3 text-sm text-muted tabular-nums">
+      <ul aria-label={name} className="flex gap-3 text-sm text-muted tabular-nums">
         {used.map((type) => (
           <li key={type}>{label(type)}</li>
         ))}
@@ -123,12 +127,12 @@ function Reactions({
   }
   return (
     <ToggleButtonGroup
-      aria-label="Reacciones"
+      aria-label={name}
       size="sm"
       isDetached
       className="flex-wrap"
       selectionMode="single"
-      selectedKeys={node.myReaction ? [node.myReaction] : []}
+      selectedKeys={summary.myReaction ? [summary.myReaction] : []}
       onSelectionChange={(keys) => void react([...keys][0] as ReactionType | undefined)}
     >
       {types.map((type) => (
@@ -142,6 +146,19 @@ function Reactions({
       ))}
     </ToggleButtonGroup>
   );
+}
+
+/** Barra de Reacción de Hilo (#76). Sin conexión o con error no se pinta: el Hilo ya avisa. */
+function ThreadReactions({ url, canReact }: { url: string; canReact: boolean }) {
+  const [summary, setSummary] = useState<ReactionSummary | null>(null);
+  useEffect(() => {
+    void fetch(url)
+      .then(async (res) => (res.ok ? setSummary(await res.json()) : undefined))
+      .catch(() => {});
+  }, [url]);
+  return summary ? (
+    <Reactions name="Reacción de Hilo" url={url} summary={summary} canReact={canReact} onChange={setSummary} />
+  ) : null;
 }
 
 /**
@@ -271,7 +288,9 @@ function Item({
         )}
         {node.status !== "DELETED" ? (
           <Reactions
-            node={node}
+            name="Reacciones"
+            url={`/api/comments/${node.id}/reaction`}
+            summary={node}
             canReact={signedIn === true && node.status === "VISIBLE"}
             onChange={(summary) => {
               // También en el objeto del padre: es el que se usa al remontar la rama.
@@ -627,6 +646,7 @@ export function CommentThread({ url, next }: { url: string; next: string }) {
 
   return (
     <section aria-labelledby="comentarios-title" className="flex w-full max-w-2xl flex-col gap-4">
+      <ThreadReactions url={url.replace(/comments$/, "reactions")} canReact={signedIn === true} />
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 id="comentarios-title" className="text-xl font-semibold tracking-tight">
           Comentarios

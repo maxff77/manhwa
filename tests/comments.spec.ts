@@ -714,3 +714,67 @@ test("en la página de la Serie el autor edita su Comentario y queda «editado»
   await page.reload();
   await expect(hilo.getByText("editado", { exact: true })).toBeVisible();
 });
+
+test("Reacción de Hilo: una por Usuario en la Serie y en cada Capítulo, con conteos públicos e independientes (#76)", async ({ request, playwright, baseURL }) => {
+  const { serie, chapter } = await serieConCapitulo();
+  const serieUrl = `/api/series/${serie.id}/reactions`;
+  const chapterUrl = `/api/chapters/${chapter.id}/reactions`;
+  await verifiedUser(request, ANA);
+
+  const put = async (url: string, type: string) => (await request.put(url, { data: { type } })).json();
+  expect(await put(serieUrl, "LIKE")).toEqual({ reactions: { LIKE: 1 }, myReaction: "LIKE" });
+  expect(await put(serieUrl, "SAD")).toEqual({ reactions: { SAD: 1 }, myReaction: "SAD" });
+  expect(await put(chapterUrl, "WOW")).toEqual({ reactions: { WOW: 1 }, myReaction: "WOW" });
+  expect((await request.put(serieUrl, { data: { type: "DISLIKE" } })).status()).toBe(400);
+
+  const anon = await playwright.request.newContext({ baseURL });
+  try {
+    expect((await anon.put(serieUrl, { data: { type: "LIKE" } })).status()).toBe(401);
+    expect((await anon.delete(chapterUrl)).status()).toBe(401);
+    expect(await (await anon.get(serieUrl)).json()).toEqual({ reactions: { SAD: 1 }, myReaction: null });
+    expect(await (await anon.get(chapterUrl)).json()).toEqual({ reactions: { WOW: 1 }, myReaction: null });
+  } finally {
+    await anon.dispose();
+  }
+
+  // Repetir a la vez no duplica: la de la Serie (sin Capítulo) también es única.
+  await Promise.all([1, 2, 3, 4].map(() => request.put(serieUrl, { data: { type: "LOVE" } })));
+  expect(await (await request.get(serieUrl)).json()).toEqual({ reactions: { LOVE: 1 }, myReaction: "LOVE" });
+
+  for (const _ of [1, 2]) {
+    expect(await (await request.delete(serieUrl)).json()).toEqual({ reactions: {}, myReaction: null });
+  }
+  expect(await (await request.get(chapterUrl)).json()).toEqual({ reactions: { WOW: 1 }, myReaction: "WOW" });
+  expect((await request.get("/api/series/no-existe/reactions")).status()).toBe(404);
+  expect((await request.put("/api/chapters/no-existe/reactions", { data: { type: "LIKE" } })).status()).toBe(404);
+});
+
+test("en la Serie y en el Capítulo la barra de Reacción de Hilo va aparte; sin sesión solo se ven los conteos (#76)", async ({ page }) => {
+  const { serie } = await serieLegible();
+  await prisma.user.create({ data: { id: "bea", name: "Bea", email: "bea@example.com", username: "bea_lectora" } });
+  await prisma.threadReaction.create({ data: { userId: "bea", seriesId: serie.id, type: "LOVE" } });
+  const barra = page.getByLabel("Reacción de Hilo");
+  const boton = (name: string) => barra.getByRole("radio", { name, exact: true });
+
+  await page.goto(`/series/${serie.slug}`);
+  await expect(barra).toHaveText("❤️ 1");
+  await expect(barra.getByRole("radio")).toHaveCount(0);
+
+  await verifiedUser(page.request, ANA);
+  await page.reload();
+  await boton("❤️ 1").click();
+  await expect(boton("❤️ 2")).toBeChecked();
+  await boton("😂").click();
+  await expect(boton("😂 1")).toBeChecked();
+  await page.reload();
+  await expect(boton("😂 1")).toBeChecked();
+
+  // El Capítulo lleva su propio conteo.
+  await page.goto(`/series/${serie.slug}/capitulo/capitulo-1`);
+  await expect(boton("😂")).not.toBeChecked();
+  await boton("👍").click();
+  await expect(boton("👍 1")).toBeChecked();
+  await boton("👍 1").click();
+  await expect(boton("👍")).not.toBeChecked();
+  expect(await prisma.threadReaction.count()).toBe(2);
+});

@@ -365,6 +365,13 @@ export async function chapterThread(chapterId: string): Promise<ThreadRef | null
 
 export const threadNotFound = () => fail("Hilo inexistente", 404);
 
+async function readType(request: Request) {
+  const payload: unknown = await request.json().catch(() => null);
+  const raw = (payload as { type?: unknown } | null)?.type;
+  if (typeof raw !== "string" || !Object.hasOwn(REACTIONS, raw)) return fail("type desconocido", 400);
+  return raw as ReactionType;
+}
+
 /**
  * Deja, cambia (`type`) o quita (null) la Reacción propia (#74). Idempotente.
  * Lo oculto o eliminado, y las ramas cerradas, no la admiten.
@@ -373,13 +380,8 @@ export async function setReaction(request: Request | null, commentId: string) {
   const viewer = (await getSession())?.user;
   if (!viewer) return fail("sesión requerida", 401);
 
-  let type: ReactionType | null = null;
-  if (request) {
-    const payload: unknown = await request.json().catch(() => null);
-    const raw = (payload as { type?: unknown } | null)?.type;
-    if (typeof raw !== "string" || !Object.hasOwn(REACTIONS, raw)) return fail("type desconocido", 400);
-    type = raw as ReactionType;
-  }
+  const type = request ? await readType(request) : null;
+  if (type instanceof NextResponse) return type;
 
   const comment = await prisma.comment.findUnique({ where: { id: commentId }, select: { status: true } });
   if (comment?.status !== "VISIBLE" || !(await branchOpen(viewer, commentId))) {
@@ -402,4 +404,41 @@ export async function setReaction(request: Request | null, commentId: string) {
     reactionsOf([commentId], viewer),
   ]);
   return NextResponse.json({ likeCount, ...summaryFor(commentId) });
+}
+
+async function threadSummary(thread: ThreadRef, viewer: Viewer) {
+  const [counts, mine] = await Promise.all([
+    prisma.threadReaction.groupBy({ by: ["type"], where: thread, _count: { _all: true } }),
+    viewer ? prisma.threadReaction.findFirst({ where: { ...thread, userId: viewer.id } }) : null,
+  ]);
+  const summary: ReactionSummary = {
+    reactions: Object.fromEntries(counts.map((c) => [c.type, c._count._all])),
+    myReaction: mine?.type ?? null,
+  };
+  return NextResponse.json(summary, { headers: { "Cache-Control": "no-store" } });
+}
+
+/** Conteos públicos de la Reacción de Hilo (#76) y la propia si hay sesión. */
+export async function getThreadReactions(thread: ThreadRef) {
+  return threadSummary(thread, (await getSession())?.user ?? null);
+}
+
+/** Deja, cambia (`type`) o quita (null) la Reacción de Hilo propia. Idempotente. */
+export async function setThreadReaction(request: Request | null, thread: ThreadRef) {
+  const viewer = (await getSession())?.user;
+  if (!viewer) return fail("sesión requerida", 401);
+
+  const type = request ? await readType(request) : null;
+  if (type instanceof NextResponse) return type;
+
+  const key = { ...thread, userId: viewer.id };
+  if (type) {
+    await prisma.$transaction([
+      prisma.threadReaction.createMany({ data: { ...key, type }, skipDuplicates: true }),
+      prisma.threadReaction.updateMany({ where: key, data: { type } }),
+    ]);
+  } else {
+    await prisma.threadReaction.deleteMany({ where: key });
+  }
+  return threadSummary(thread, viewer);
 }

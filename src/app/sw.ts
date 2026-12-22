@@ -53,7 +53,9 @@ const serwist = new Serwist({
       matcher: ({ url, sameOrigin }) =>
         sameOrigin &&
         url.pathname.startsWith("/api/") &&
-        (url.pathname.endsWith("/comments") || url.pathname.startsWith("/api/comments/")),
+        (url.pathname.endsWith("/comments") ||
+          url.pathname.endsWith("/reactions") ||
+          url.pathname.startsWith("/api/comments/")),
       handler: new NetworkOnly(),
     },
     // Catálogo y Búsqueda: solo con red, sin fallback (offline-pwa.md).

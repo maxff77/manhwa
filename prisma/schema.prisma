@@ -102,12 +102,13 @@ model Series {
   /// pertenencia a Colecciones; ninguna vista pública la ofrece.
   deletedAt               DateTime?
 
-  sources     SeriesSource[]
-  chapters    Chapter[]
-  follows     Follow[]
-  progress    Progress[]
-  collections CollectionSeries[]
-  comments    Comment[]
+  sources         SeriesSource[]
+  chapters        Chapter[]
+  follows         Follow[]
+  progress        Progress[]
+  collections     CollectionSeries[]
+  comments        Comment[]
+  threadReactions ThreadReaction[]
 
   @@map("series")
 }
@@ -145,12 +146,13 @@ model Chapter {
   publishedAt DateTime?
   createdAt   DateTime  @default(now())
 
-  series   Series        @relation(fields: [seriesId], references: [id], onDelete: Cascade)
-  source   Source        @relation(fields: [sourceId], references: [id], onDelete: Restrict)
-  pages    Page[]
-  progress Progress[]
-  comments Comment[]
-  reads    ChapterRead[]
+  series          Series           @relation(fields: [seriesId], references: [id], onDelete: Cascade)
+  source          Source           @relation(fields: [sourceId], references: [id], onDelete: Restrict)
+  pages           Page[]
+  progress        Progress[]
+  comments        Comment[]
+  reads           ChapterRead[]
+  threadReactions ThreadReaction[]
 
   // El segmento de URL se repite entre Series ("1", "2"…): la identidad es
   // por Serie y Fuente, no global de la Fuente (docs/specs/source-adapter.md).
@@ -207,6 +209,7 @@ model User {
   resolvedReports    CommentReport[]    @relation("ReportResolver")
   notifications      Notification[]     @relation("NotificationRecipient")
   actedNotifications Notification[]     @relation("NotificationActor")
+  threadReactions    ThreadReaction[]
 
   @@map("users")
 }
@@ -423,7 +426,7 @@ model CommentReaction {
   commentId String
   userId    String
   type      ReactionType @default(LIKE)
-  createdAt DateTime @default(now())
+  createdAt DateTime     @default(now())
 
   comment Comment @relation(fields: [commentId], references: [id], onDelete: Cascade)
   user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
@@ -472,4 +475,24 @@ model Notification {
   @@unique([userId, commentId, type])
   @@index([userId, readAt, createdAt])
   @@map("notifications")
+}
+
+/// Reacción de Hilo: una por Usuario en cada Serie (`chapterId` null) y en cada Capítulo.
+/// El índice único es NULLS NOT DISTINCT (en la migración; Prisma no lo expresa).
+model ThreadReaction {
+  id        String       @id @default(cuid())
+  userId    String
+  seriesId  String
+  chapterId String?
+  type      ReactionType
+  createdAt DateTime     @default(now())
+
+  user    User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  series  Series   @relation(fields: [seriesId], references: [id], onDelete: Cascade)
+  chapter Chapter? @relation(fields: [chapterId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, seriesId, chapterId])
+  @@index([seriesId, chapterId])
+  @@index([chapterId])
+  @@map("thread_reactions")
 }

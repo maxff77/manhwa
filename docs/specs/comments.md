@@ -325,11 +325,31 @@ model Notification {
   @@index([userId, readAt, createdAt])
   @@map("notifications")
 }
+
+/// Reacción de Hilo: una por Usuario en cada Serie (`chapterId` null) y en cada Capítulo.
+/// El índice único es NULLS NOT DISTINCT (en la migración; Prisma no lo expresa).
+model ThreadReaction {
+  id        String       @id @default(cuid())
+  userId    String
+  seriesId  String
+  chapterId String?
+  type      ReactionType
+  createdAt DateTime     @default(now())
+
+  user    User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  series  Series   @relation(fields: [seriesId], references: [id], onDelete: Cascade)
+  chapter Chapter? @relation(fields: [chapterId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, seriesId, chapterId])
+  @@index([seriesId, chapterId])
+  @@index([chapterId])
+  @@map("thread_reactions")
+}
 ```
 
 Además:
 
-- `CommentReaction.type` guarda el emoji (enum `ReactionType`) y un trigger de la base mantiene `likeCount`. Pendiente de migración: la Reacción de Hilo necesita su propia tabla, única por Usuario y Serie o Capítulo.
+- `CommentReaction.type` guarda el emoji (enum `ReactionType`) y un trigger de la base mantiene `likeCount`. La Reacción de Hilo vive en `ThreadReaction`, única por Usuario y Serie o Capítulo (índice `NULLS NOT DISTINCT`).
 - `Series.comments Comment[]` y `Chapter.comments Comment[]`.
 - En `User`: `username String? @unique`, `role UserRole @default(USER)`, `commentsBlockedAt DateTime?`, `commentsBlockedReason String?` y las relaciones inversas de `Comment`, `CommentReaction`, `CommentReport` y `Notification`.
 
