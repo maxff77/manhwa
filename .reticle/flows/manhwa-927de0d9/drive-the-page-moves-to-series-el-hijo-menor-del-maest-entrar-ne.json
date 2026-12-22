@@ -1,0 +1,91 @@
+{
+  "version": 2,
+  "name": "drive-the-page-moves-to-series-el-hijo-menor-del-maest-entrar-ne",
+  "projectId": "manhwa-927de0d9",
+  "createdAt": 1797397909404,
+  "steps": [
+    {
+      "tool": "reticle_act_sequence",
+      "anchor": {
+        "kind": "role",
+        "role": "textbox",
+        "name": "Email"
+      },
+      "steps": [
+        {
+          "tool": "reticle_act",
+          "anchor": {
+            "kind": "role",
+            "role": "textbox",
+            "name": "Email"
+          },
+          "args": {
+            "value": "reticle-71@example.invalid"
+          },
+          "action": "fill",
+          "source": {
+            "file": "src/components/auth-form.tsx",
+            "line": 204
+          }
+        },
+        {
+          "tool": "reticle_act",
+          "anchor": {
+            "kind": "role",
+            "role": "textbox",
+            "name": "Contraseña"
+          },
+          "args": {
+            "value": "<redacted: supply at replay>",
+            "secret": "RETICLE_SECRET_FIELD_EDF9CF90"
+          },
+          "action": "fill",
+          "source": {
+            "file": "src/components/auth-form.tsx",
+            "line": 204
+          }
+        }
+      ],
+      "page": "/entrar?next=/series/el-hijo-menor-del-maestro-de-la-espada"
+    },
+    {
+      "tool": "reticle_act",
+      "anchor": {
+        "kind": "role",
+        "role": "button",
+        "name": "Entrar"
+      },
+      "args": {},
+      "action": "click",
+      "source": {
+        "file": "src/components/auth-form.tsx",
+        "line": 204
+      },
+      "expect": {
+        "kind": "route",
+        "pathname": "/series/el-hijo-menor-del-maestro-de-la-espada"
+      },
+      "timeoutMs": 20000,
+      "page": "/entrar?next=/series/el-hijo-menor-del-maestro-de-la-espada",
+      "endPage": "/series/el-hijo-menor-del-maestro-de-la-espada"
+    }
+  ],
+  "startPath": "/entrar?next=/series/el-hijo-menor-del-maestro-de-la-espada",
+  "intent": "The page moves to /series/el-hijo-menor-del-maestro-de-la-espada",
+  "intentDerived": true,
+  "requires": [
+    {
+      "kind": "route",
+      "pathname": "/entrar?next=/series/el-hijo-menor-del-maestro-de-la-espada"
+    }
+  ],
+  "ensures": [
+    {
+      "kind": "route",
+      "pathname": "/series/el-hijo-menor-del-maestro-de-la-espada"
+    }
+  ],
+  "author": {
+    "agent": "claude-code"
+  }
+}

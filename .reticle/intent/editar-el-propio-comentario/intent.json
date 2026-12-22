@@ -1,0 +1,21 @@
+{
+  "intents": {
+    "flow:editar-el-propio-comentario": {
+      "binding": {
+        "flow": "editar-el-propio-comentario"
+      },
+      "declaredAt": 1797895849127,
+      "id": "flow:editar-el-propio-comentario",
+      "state": "bound",
+      "statement": "An author can correct their own comment within 15 minutes. The thread shows the new text with the mark editado.",
+      "status": "proposed",
+      "subject": "editar-el-propio-comentario",
+      "surface": {
+        "flow": "editar-el-propio-comentario"
+      },
+      "updatedAt": 1797895849142
+    }
+  },
+  "subject": "editar-el-propio-comentario",
+  "version": 1
+}

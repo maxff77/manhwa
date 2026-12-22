@@ -1,0 +1,18 @@
+{
+  "intents": {
+    "flow:drive-la-barra-nueva-lleva-a-la-biblioteca-desde-el-ca": {
+      "declaredAt": 1796768738059,
+      "id": "flow:drive-la-barra-nueva-lleva-a-la-biblioteca-desde-el-ca",
+      "state": "declared",
+      "statement": "La barra nueva lleva a la Biblioteca desde el Catálogo con un clic en su pestaña.",
+      "status": "proposed",
+      "subject": "drive-la-barra-nueva-lleva-a-la-bibliote",
+      "surface": {
+        "flow": "drive-la-barra-nueva-lleva-a-la-biblioteca-desde-el-ca"
+      },
+      "updatedAt": 1796768738107
+    }
+  },
+  "subject": "drive-la-barra-nueva-lleva-a-la-bibliote",
+  "version": 1
+}

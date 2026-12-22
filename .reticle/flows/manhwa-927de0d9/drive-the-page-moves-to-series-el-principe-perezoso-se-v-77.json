@@ -1,0 +1,71 @@
+{
+  "version": 2,
+  "name": "drive-the-page-moves-to-series-el-principe-perezoso-se-v-77",
+  "projectId": "manhwa-927de0d9",
+  "createdAt": 1797900243495,
+  "steps": [
+    {
+      "tool": "reticle_act",
+      "anchor": {
+        "kind": "role",
+        "role": "button",
+        "name": "@reticle_lectora_b te respondió (sin leer) Respuesta de prueba 77 ahora mismo",
+        "within": [
+          "listitem",
+          "list"
+        ]
+      },
+      "args": {},
+      "action": "click",
+      "source": {
+        "file": "src/components/notification-bell.tsx",
+        "line": 93
+      },
+      "expect": {
+        "kind": "allOf",
+        "predicates": [
+          {
+            "kind": "route",
+            "pathname": "/series/el-principe-perezoso-se-convierte-en-un-genio-2"
+          },
+          {
+            "kind": "element",
+            "query": {
+              "role": "button",
+              "name": "Volver al Hilo completo"
+            }
+          },
+          {
+            "kind": "text",
+            "contains": "Respuesta de prueba",
+            "satisfies": {
+              "property": "matchesPattern",
+              "pattern": "Respuesta de prueba \\d[\\d,.]*"
+            }
+          }
+        ]
+      },
+      "page": "/?v=77",
+      "endPage": "/series/el-principe-perezoso-se-convierte-en-un-genio-2#comentario-reticle77reply",
+      "writes": true
+    }
+  ],
+  "startPath": "/?v=77",
+  "intent": "The page moves to /series/el-principe-perezoso-se-convierte-en-un-genio-2 and the button \"Volver al Hilo completo\" appears and the text \"Respuesta de prueba 77\" appears",
+  "intentDerived": true,
+  "requires": [
+    {
+      "kind": "route",
+      "pathname": "/?v=77"
+    }
+  ],
+  "ensures": [
+    {
+      "kind": "route",
+      "pathname": "/series/el-principe-perezoso-se-convierte-en-un-genio-2#comentario-reticle77reply"
+    }
+  ],
+  "author": {
+    "agent": "claude-code"
+  }
+}

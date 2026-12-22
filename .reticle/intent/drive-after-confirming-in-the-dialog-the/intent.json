@@ -1,0 +1,21 @@
+{
+  "intents": {
+    "flow:drive-after-confirming-in-the-dialog-the-author-s-own": {
+      "binding": {
+        "flow": "drive-after-confirming-in-the-dialog-the-author-s-own"
+      },
+      "declaredAt": 1797429169180,
+      "id": "flow:drive-after-confirming-in-the-dialog-the-author-s-own",
+      "state": "bound",
+      "statement": "After confirming in the dialog, the author's own Comentario is deleted: the server answers 204 and the Hilo no longer lists it.",
+      "status": "proposed",
+      "subject": "drive-after-confirming-in-the-dialog-the",
+      "surface": {
+        "flow": "drive-after-confirming-in-the-dialog-the-author-s-own"
+      },
+      "updatedAt": 1797429169241
+    }
+  },
+  "subject": "drive-after-confirming-in-the-dialog-the",
+  "version": 1
+}

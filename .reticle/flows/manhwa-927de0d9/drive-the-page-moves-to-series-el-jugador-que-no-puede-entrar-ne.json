@@ -1,0 +1,89 @@
+{
+  "version": 2,
+  "name": "drive-the-page-moves-to-series-el-jugador-que-no-puede-entrar-ne",
+  "projectId": "manhwa-927de0d9",
+  "createdAt": 1796915836166,
+  "steps": [
+    {
+      "tool": "reticle_act_sequence",
+      "anchor": {
+        "kind": "role",
+        "role": "textbox",
+        "name": "Email"
+      },
+      "steps": [
+        {
+          "tool": "reticle_act",
+          "anchor": {
+            "kind": "role",
+            "role": "textbox",
+            "name": "Email"
+          },
+          "args": {
+            "value": "reticle-alertas@example.com"
+          },
+          "action": "fill",
+          "source": {
+            "file": "src/components/auth-form.tsx",
+            "line": 204
+          }
+        },
+        {
+          "tool": "reticle_act",
+          "anchor": {
+            "kind": "role",
+            "role": "textbox",
+            "name": "Contraseña"
+          },
+          "args": {
+            "value": "<redacted: supply at replay>",
+            "secret": "RETICLE_SECRET_FIELD_EDF9CF90"
+          },
+          "action": "fill",
+          "source": {
+            "file": "src/components/auth-form.tsx",
+            "line": 204
+          }
+        },
+        {
+          "tool": "reticle_act",
+          "anchor": {
+            "kind": "role",
+            "role": "button",
+            "name": "Entrar"
+          },
+          "args": {},
+          "action": "click",
+          "source": {
+            "file": "src/components/auth-form.tsx",
+            "line": 204
+          },
+          "expect": {
+            "kind": "route",
+            "pathname": "/series/el-jugador-que-no-puede-subir-de-nivel-2"
+          }
+        }
+      ],
+      "page": "/entrar?next=/series/el-jugador-que-no-puede-subir-de-nivel-2",
+      "endPage": "/series/el-jugador-que-no-puede-subir-de-nivel-2"
+    }
+  ],
+  "startPath": "/entrar?next=/series/el-jugador-que-no-puede-subir-de-nivel-2",
+  "intent": "The page moves to /series/el-jugador-que-no-puede-subir-de-nivel-2",
+  "intentDerived": true,
+  "requires": [
+    {
+      "kind": "route",
+      "pathname": "/entrar?next=/series/el-jugador-que-no-puede-subir-de-nivel-2"
+    }
+  ],
+  "ensures": [
+    {
+      "kind": "route",
+      "pathname": "/series/el-jugador-que-no-puede-subir-de-nivel-2"
+    }
+  ],
+  "author": {
+    "agent": "claude-code"
+  }
+}

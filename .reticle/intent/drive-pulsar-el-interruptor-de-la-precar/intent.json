@@ -1,0 +1,18 @@
+{
+  "intents": {
+    "flow:drive-pulsar-el-interruptor-de-la-precarga-autom-tica": {
+      "declaredAt": 1797251588752,
+      "id": "flow:drive-pulsar-el-interruptor-de-la-precarga-autom-tica",
+      "state": "declared",
+      "statement": "Pulsar el interruptor de la Precarga automática en Descargas cambia el ajuste y se refleja en el interruptor",
+      "status": "proposed",
+      "subject": "drive-pulsar-el-interruptor-de-la-precar",
+      "surface": {
+        "flow": "drive-pulsar-el-interruptor-de-la-precarga-autom-tica"
+      },
+      "updatedAt": 1797251589029
+    }
+  },
+  "subject": "drive-pulsar-el-interruptor-de-la-precar",
+  "version": 1
+}

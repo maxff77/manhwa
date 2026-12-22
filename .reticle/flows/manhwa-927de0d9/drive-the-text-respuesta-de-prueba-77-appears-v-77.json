@@ -1,0 +1,49 @@
+{
+  "version": 2,
+  "name": "drive-the-text-respuesta-de-prueba-77-appears-v-77",
+  "projectId": "manhwa-927de0d9",
+  "createdAt": 1797899411497,
+  "steps": [
+    {
+      "tool": "reticle_act",
+      "anchor": {
+        "kind": "role",
+        "role": "button",
+        "name": "Notificaciones, 1 sin leer"
+      },
+      "args": {},
+      "action": "click",
+      "source": {
+        "file": "src/components/site-header.tsx",
+        "line": 72
+      },
+      "expect": {
+        "kind": "text",
+        "contains": "Respuesta de prueba",
+        "satisfies": {
+          "property": "matchesPattern",
+          "pattern": "Respuesta de prueba \\d[\\d,.]*"
+        }
+      },
+      "page": "/?v=77"
+    }
+  ],
+  "startPath": "/?v=77",
+  "intent": "The text \"Respuesta de prueba 77\" appears",
+  "intentDerived": true,
+  "requires": [
+    {
+      "kind": "route",
+      "pathname": "/?v=77"
+    }
+  ],
+  "ensures": [
+    {
+      "kind": "route",
+      "pathname": "/?v=77"
+    }
+  ],
+  "author": {
+    "agent": "claude-code"
+  }
+}

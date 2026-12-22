@@ -38,6 +38,31 @@
       },
       "updatedAt": 1796239459607
     },
+    "inline:a-signed-in-usuario-deletes-a-download-from-the-049fa5ed": {
+      "binding": {
+        "contains": "No has descargado ningún Capítulo",
+        "kind": "text"
+      },
+      "declaredAt": 1796921962081,
+      "id": "inline:a-signed-in-usuario-deletes-a-download-from-the-049fa5ed",
+      "provenBy": {
+        "at": 1796921997463,
+        "grade": "presence",
+        "runId": "drive-d2d3fd85b1a1ada8",
+        "verdictId": "reticle_act_and_wait:1796921997463"
+      },
+      "state": "proved",
+      "statement": "A signed-in Usuario deletes a Download from the Biblioteca. The row button opens a confirmation dialog that names the Chapter; confirming removes the row and leaves the section empty. A manual Download is never deleted without confirmation (offline-pwa.md).",
+      "status": "proved",
+      "subject": "biblioteca",
+      "surface": {
+        "files": [
+          "src/components/downloads-section.tsx"
+        ],
+        "route": "/biblioteca"
+      },
+      "updatedAt": 1796921997549
+    },
     "inline:abrir-una-colecci-n-desde-la-biblioteca-muestra-f262386b": {
       "binding": {
         "kind": "allOf",
@@ -186,6 +211,31 @@
       },
       "updatedAt": 1796239541237
     },
+    "inline:confirmar-el-borrado-elimina-la-descarga-manual-3aff0c87": {
+      "binding": {
+        "contains": "No has descargado ningún Capítulo",
+        "kind": "text"
+      },
+      "declaredAt": 1796932407594,
+      "id": "inline:confirmar-el-borrado-elimina-la-descarga-manual-3aff0c87",
+      "provenBy": {
+        "at": 1796935311302,
+        "grade": "presence",
+        "runId": "drive-6ad4c187e51ca9e8",
+        "verdictId": "reticle_act_and_wait:1796935311302"
+      },
+      "state": "proved",
+      "statement": "Confirmar el borrado elimina la Descarga manual de la Biblioteca y deja la sección vacía (#34)",
+      "status": "proved",
+      "subject": "biblioteca",
+      "surface": {
+        "files": [
+          "src/app/layout.tsx"
+        ],
+        "route": "/biblioteca"
+      },
+      "updatedAt": 1796935311317
+    },
     "inline:crear-una-colecci-n-desde-la-biblioteca-abre-el-6a04bb1a": {
       "binding": {
         "kind": "element",
@@ -239,6 +289,35 @@
         "route": "/biblioteca/colecciones/cmx6f7xx8023sksuib6esggrv"
       },
       "updatedAt": 1796239409105
+    },
+    "inline:pulsar-el-interruptor-de-la-precarga-autom-tica-05705d6f": {
+      "binding": {
+        "kind": "element",
+        "query": {
+          "name": "Precarga automática",
+          "role": "switch"
+        },
+        "state": "checked"
+      },
+      "declaredAt": 1797251576313,
+      "id": "inline:pulsar-el-interruptor-de-la-precarga-autom-tica-05705d6f",
+      "provenBy": {
+        "at": 1797251588685,
+        "grade": "presence",
+        "runId": "drive-df0de0e3c2367c39",
+        "verdictId": "reticle_act_and_wait:1797251588685"
+      },
+      "state": "proved",
+      "statement": "Pulsar el interruptor de la Precarga automática en Descargas cambia el ajuste y se refleja en el interruptor",
+      "status": "proved",
+      "subject": "biblioteca",
+      "surface": {
+        "files": [
+          "src/components/downloads-section.tsx"
+        ],
+        "route": "/biblioteca"
+      },
+      "updatedAt": 1797251588756
     },
     "inline:quitar-una-serie-de-la-colecci-n-la-saca-de-la-l-a50c5397": {
       "binding": {
@@ -406,6 +485,31 @@
         "route": "/biblioteca/colecciones/cmx81ydho0000yguisvt6vs0x"
       },
       "updatedAt": 1796377994444
+    },
+    "inline:una-descarga-manual-nunca-se-borra-sin-confirmac-83a68b3f": {
+      "binding": {
+        "contains": "¿Borrar esta Descarga?",
+        "kind": "text"
+      },
+      "declaredAt": 1796932362298,
+      "id": "inline:una-descarga-manual-nunca-se-borra-sin-confirmac-83a68b3f",
+      "provenBy": {
+        "at": 1796935293138,
+        "grade": "presence",
+        "runId": "drive-6ad4c187e51ca9e8",
+        "verdictId": "reticle_act_and_wait:1796935293138"
+      },
+      "state": "proved",
+      "statement": "Una Descarga manual nunca se borra sin confirmación: el botón de la fila abre un diálogo que nombra el Capítulo (#34)",
+      "status": "proved",
+      "subject": "biblioteca",
+      "surface": {
+        "files": [
+          "src/components/downloads-section.tsx"
+        ],
+        "route": "/biblioteca"
+      },
+      "updatedAt": 1796935293149
     },
     "inline:when-the-browser-denies-the-clipboard-copiar-sho-e375e2b6": {
       "binding": {

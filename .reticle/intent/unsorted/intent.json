@@ -169,6 +169,21 @@
       },
       "updatedAt": 1796157077768
     },
+    "inline:cancelar-el-di-logo-deja-la-descarga-manual-inta-3b777049": {
+      "binding": {
+        "kind": "element",
+        "query": {
+          "testid": "descarga-1"
+        }
+      },
+      "declaredAt": 1796932376829,
+      "id": "inline:cancelar-el-di-logo-deja-la-descarga-manual-inta-3b777049",
+      "state": "bound",
+      "statement": "Cancelar el diálogo deja la Descarga manual intacta: la fila sigue en la Biblioteca (#34)",
+      "status": "proposed",
+      "subject": "unsorted",
+      "updatedAt": 1796932376845
+    },
     "inline:el-bot-n-de-tema-cambia-la-app-al-modo-claro-del-0f10eb37": {
       "binding": {
         "kind": "element",
@@ -384,6 +399,19 @@
       "status": "proved",
       "subject": "unsorted",
       "updatedAt": 1795865769574
+    },
+    "inline:publishing-a-comentario-in-the-serie-hilo-shows-01d63936": {
+      "binding": {
+        "contains": "prueba de eliminar #72",
+        "kind": "text"
+      },
+      "declaredAt": 1797428638199,
+      "id": "inline:publishing-a-comentario-in-the-serie-hilo-shows-01d63936",
+      "state": "bound",
+      "statement": "Publishing a Comentario in the Serie Hilo shows it in the thread so its author can then delete it.",
+      "status": "proposed",
+      "subject": "unsorted",
+      "updatedAt": 1797428638220
     },
     "inline:scrolling-pagina-20-into-view-updates-the-positi-d84497bd": {
       "binding": {

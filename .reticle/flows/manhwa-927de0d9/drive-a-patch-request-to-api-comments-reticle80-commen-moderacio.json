@@ -1,0 +1,171 @@
+{
+  "version": 2,
+  "name": "drive-a-patch-request-to-api-comments-reticle80-commen-moderacio",
+  "projectId": "manhwa-927de0d9",
+  "createdAt": 1797906502964,
+  "steps": [
+    {
+      "tool": "reticle_act",
+      "anchor": {
+        "kind": "role",
+        "role": "button",
+        "name": "Ocultar",
+        "nth": 0,
+        "of": 2,
+        "within": [
+          "listitem",
+          "list"
+        ]
+      },
+      "args": {},
+      "action": "click",
+      "source": {
+        "file": "src/components/moderation-queue.tsx",
+        "line": 108
+      },
+      "expect": {
+        "kind": "allOf",
+        "predicates": [
+          {
+            "kind": "net",
+            "method": "PATCH",
+            "urlContains": "/api/comments/reticle80-comment/moderation",
+            "status": 204
+          },
+          {
+            "kind": "element",
+            "query": {
+              "role": "button",
+              "name": "Restaurar"
+            }
+          }
+        ]
+      },
+      "page": "/moderacion",
+      "writes": true
+    },
+    {
+      "tool": "reticle_act",
+      "anchor": {
+        "kind": "role",
+        "role": "button",
+        "name": "Bloquear cuenta",
+        "nth": 0,
+        "of": 2,
+        "within": [
+          "listitem",
+          "list"
+        ]
+      },
+      "args": {},
+      "action": "click",
+      "source": {
+        "file": "src/components/moderation-queue.tsx",
+        "line": 108
+      },
+      "expect": {
+        "kind": "element",
+        "query": {
+          "role": "textbox",
+          "name": "Motivo del bloqueo"
+        }
+      },
+      "page": "/moderacion"
+    },
+    {
+      "tool": "reticle_act_sequence",
+      "anchor": {
+        "kind": "role",
+        "role": "textbox",
+        "name": "Motivo del bloqueo",
+        "within": [
+          "alertdialog"
+        ]
+      },
+      "steps": [
+        {
+          "tool": "reticle_act",
+          "anchor": {
+            "kind": "role",
+            "role": "textbox",
+            "name": "Motivo del bloqueo",
+            "within": [
+              "alertdialog"
+            ]
+          },
+          "args": {
+            "value": "spam de prueba"
+          },
+          "action": "fill",
+          "source": {
+            "file": "src/app/layout.tsx",
+            "line": 38
+          },
+          "expect": {
+            "kind": "element",
+            "query": {
+              "role": "button",
+              "name": "Bloquear"
+            }
+          }
+        },
+        {
+          "tool": "reticle_act",
+          "anchor": {
+            "kind": "role",
+            "role": "button",
+            "name": "Bloquear",
+            "within": [
+              "alertdialog"
+            ]
+          },
+          "args": {},
+          "action": "click",
+          "source": {
+            "file": "src/app/layout.tsx",
+            "line": 38
+          },
+          "expect": {
+            "kind": "allOf",
+            "predicates": [
+              {
+                "kind": "net",
+                "method": "POST",
+                "urlContains": "/api/moderation/users/reticle80-user/comments-block",
+                "status": 204
+              },
+              {
+                "kind": "element",
+                "query": {
+                  "role": "button",
+                  "name": "Desbloquear cuenta"
+                }
+              }
+            ]
+          },
+          "writes": true
+        }
+      ],
+      "page": "/moderacion",
+      "writes": true
+    }
+  ],
+  "startPath": "/moderacion",
+  "intent": "A PATCH request to /api/comments/reticle80-comment/moderation is made and the button \"Restaurar\" appears, then the textbox \"Motivo del bloqueo\" appears",
+  "intentDerived": true,
+  "requires": [
+    {
+      "kind": "route",
+      "pathname": "/moderacion"
+    }
+  ],
+  "ensures": [
+    {
+      "kind": "route",
+      "pathname": "/moderacion"
+    }
+  ],
+  "author": {
+    "agent": "claude-code"
+  }
+}

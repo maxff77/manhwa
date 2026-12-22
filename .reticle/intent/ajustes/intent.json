@@ -1,0 +1,56 @@
+{
+  "intents": {
+    "inline:el-avatar-de-la-barra-nueva-lleva-a-ajustes-con-3f4a4e45": {
+      "binding": {
+        "kind": "route",
+        "pathname": "/ajustes"
+      },
+      "declaredAt": 1796767759228,
+      "id": "inline:el-avatar-de-la-barra-nueva-lleva-a-ajustes-con-3f4a4e45",
+      "provenBy": {
+        "at": 1796767760789,
+        "grade": "presence",
+        "runId": "drive-d2d3fd85b1a1ada8",
+        "verdictId": "reticle_act_and_wait:1796767760789"
+      },
+      "state": "proved",
+      "statement": "El avatar de la barra nueva lleva a Ajustes con un clic.",
+      "status": "proved",
+      "subject": "ajustes",
+      "surface": {
+        "files": [
+          "src/components/site-header.tsx"
+        ],
+        "route": "/ajustes"
+      },
+      "updatedAt": 1796767761199
+    },
+    "inline:el-avatar-de-la-barra-restaurada-lleva-a-ajustes-ba0c29c2": {
+      "binding": {
+        "kind": "route",
+        "pathname": "/ajustes"
+      },
+      "declaredAt": 1796791496933,
+      "id": "inline:el-avatar-de-la-barra-restaurada-lleva-a-ajustes-ba0c29c2",
+      "provenBy": {
+        "at": 1796791498981,
+        "grade": "presence",
+        "runId": "drive-d2d3fd85b1a1ada8",
+        "verdictId": "reticle_act_and_wait:1796791498981"
+      },
+      "state": "proved",
+      "statement": "El avatar de la barra restaurada lleva a Ajustes con un clic.",
+      "status": "proved",
+      "subject": "ajustes",
+      "surface": {
+        "files": [
+          "src/components/site-header.tsx"
+        ],
+        "route": "/ajustes"
+      },
+      "updatedAt": 1796791499059
+    }
+  },
+  "subject": "ajustes",
+  "version": 1
+}

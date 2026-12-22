@@ -1,0 +1,18 @@
+{
+  "intents": {
+    "flow:drive-una-descarga-manual-nunca-se-borra-sin-confirmac": {
+      "declaredAt": 1796938463595,
+      "id": "flow:drive-una-descarga-manual-nunca-se-borra-sin-confirmac",
+      "state": "declared",
+      "statement": "Una Descarga manual nunca se borra sin confirmación: el botón de la fila abre un diálogo que nombra el Capítulo (#34)",
+      "status": "proposed",
+      "subject": "drive-una-descarga-manual-nunca-se-borra",
+      "surface": {
+        "flow": "drive-una-descarga-manual-nunca-se-borra-sin-confirmac"
+      },
+      "updatedAt": 1796938463599
+    }
+  },
+  "subject": "drive-una-descarga-manual-nunca-se-borra",
+  "version": 1
+}

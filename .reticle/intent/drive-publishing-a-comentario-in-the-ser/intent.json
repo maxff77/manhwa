@@ -1,0 +1,18 @@
+{
+  "intents": {
+    "flow:drive-publishing-a-comentario-in-the-serie-hilo-shows": {
+      "declaredAt": 1797428672127,
+      "id": "flow:drive-publishing-a-comentario-in-the-serie-hilo-shows",
+      "state": "declared",
+      "statement": "Publishing a Comentario in the Serie Hilo shows it in the thread so its author can then delete it.",
+      "status": "proposed",
+      "subject": "drive-publishing-a-comentario-in-the-ser",
+      "surface": {
+        "flow": "drive-publishing-a-comentario-in-the-serie-hilo-shows"
+      },
+      "updatedAt": 1797428672169
+    }
+  },
+  "subject": "drive-publishing-a-comentario-in-the-ser",
+  "version": 1
+}

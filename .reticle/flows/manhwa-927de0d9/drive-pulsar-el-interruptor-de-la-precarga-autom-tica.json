@@ -1,0 +1,56 @@
+{
+  "version": 2,
+  "name": "drive-pulsar-el-interruptor-de-la-precarga-autom-tica",
+  "projectId": "manhwa-927de0d9",
+  "createdAt": 1797251588042,
+  "steps": [
+    {
+      "tool": "reticle_act",
+      "anchor": {
+        "kind": "role",
+        "role": "switch",
+        "name": "Precarga automática",
+        "within": [
+          "region"
+        ]
+      },
+      "args": {},
+      "action": "click",
+      "source": {
+        "file": "src/components/downloads-section.tsx",
+        "line": 78
+      },
+      "expect": {
+        "kind": "not",
+        "predicate": {
+          "kind": "element",
+          "query": {
+            "role": "switch",
+            "name": "Precarga automática"
+          },
+          "state": "checked"
+        }
+      },
+      "timeoutMs": 8000,
+      "page": "/biblioteca#descargas"
+    }
+  ],
+  "startPath": "/biblioteca#descargas",
+  "intent": "Pulsar el interruptor de la Precarga automática en Descargas cambia el ajuste y se refleja en el interruptor",
+  "requires": [
+    {
+      "kind": "route",
+      "pathname": "/biblioteca#descargas"
+    }
+  ],
+  "ensures": [
+    {
+      "kind": "route",
+      "pathname": "/biblioteca#descargas"
+    }
+  ],
+  "author": {
+    "agent": "claude-code"
+  },
+  "intentId": "flow:drive-pulsar-el-interruptor-de-la-precarga-autom-tica"
+}

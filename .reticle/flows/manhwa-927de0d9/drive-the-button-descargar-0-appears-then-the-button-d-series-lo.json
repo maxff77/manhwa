@@ -1,0 +1,103 @@
+{
+  "version": 2,
+  "name": "drive-the-button-descargar-0-appears-then-the-button-d-series-lo",
+  "projectId": "manhwa-927de0d9",
+  "createdAt": 1797338432866,
+  "steps": [
+    {
+      "tool": "reticle_act_sequence",
+      "anchor": {
+        "kind": "role",
+        "role": "button",
+        "name": "Seleccionar",
+        "within": [
+          "region"
+        ]
+      },
+      "steps": [
+        {
+          "tool": "reticle_act",
+          "anchor": {
+            "kind": "role",
+            "role": "button",
+            "name": "Seleccionar",
+            "within": [
+              "region"
+            ]
+          },
+          "args": {},
+          "action": "click",
+          "source": {
+            "file": "src/app/series/[slug]/page.tsx",
+            "line": 294
+          },
+          "expect": {
+            "kind": "element",
+            "query": {
+              "role": "button",
+              "name": "Descargar (0)"
+            }
+          }
+        },
+        {
+          "tool": "reticle_act",
+          "anchor": {
+            "kind": "role",
+            "role": "checkbox",
+            "name": "Capítulo 11",
+            "within": [
+              "listitem",
+              "list"
+            ]
+          },
+          "args": {},
+          "action": "check",
+          "source": {
+            "file": "src/app/series/[slug]/page.tsx",
+            "line": 348
+          },
+          "expect": {
+            "kind": "element",
+            "query": {
+              "role": "button",
+              "name": "Descargar (1)"
+            }
+          }
+        },
+        {
+          "tool": "reticle_act",
+          "anchor": {
+            "kind": "role",
+            "role": "button",
+            "name": "Descargar (1)"
+          },
+          "args": {},
+          "action": "click",
+          "source": {
+            "file": "src/components/chapter-selection.tsx",
+            "line": 236
+          }
+        }
+      ],
+      "page": "/series/los-gemelos-baek"
+    }
+  ],
+  "startPath": "/series/los-gemelos-baek",
+  "intent": "The button \"Descargar (0)\" appears, then the button \"Descargar (1)\" appears",
+  "intentDerived": true,
+  "requires": [
+    {
+      "kind": "route",
+      "pathname": "/series/los-gemelos-baek"
+    }
+  ],
+  "ensures": [
+    {
+      "kind": "route",
+      "pathname": "/series/los-gemelos-baek"
+    }
+  ],
+  "author": {
+    "agent": "claude-code"
+  }
+}

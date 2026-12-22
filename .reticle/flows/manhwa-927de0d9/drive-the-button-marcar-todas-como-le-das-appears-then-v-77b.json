@@ -1,0 +1,85 @@
+{
+  "version": 2,
+  "name": "drive-the-button-marcar-todas-como-le-das-appears-then-v-77b",
+  "projectId": "manhwa-927de0d9",
+  "createdAt": 1797900782709,
+  "steps": [
+    {
+      "tool": "reticle_act",
+      "anchor": {
+        "kind": "role",
+        "role": "button",
+        "name": "Notificaciones, 1 sin leer"
+      },
+      "args": {},
+      "action": "click",
+      "source": {
+        "file": "src/components/site-header.tsx",
+        "line": 72
+      },
+      "expect": {
+        "kind": "element",
+        "query": {
+          "role": "button",
+          "name": "Marcar todas como leídas"
+        }
+      },
+      "page": "/?v=77b"
+    },
+    {
+      "tool": "reticle_act",
+      "anchor": {
+        "kind": "role",
+        "role": "button",
+        "name": "Marcar todas como leídas",
+        "within": [
+          "dialog"
+        ]
+      },
+      "args": {},
+      "action": "click",
+      "source": {
+        "file": "src/app/layout.tsx",
+        "line": 38
+      },
+      "expect": {
+        "kind": "allOf",
+        "predicates": [
+          {
+            "kind": "net",
+            "method": "POST",
+            "urlContains": "/api/notifications/read-all",
+            "status": 204
+          },
+          {
+            "kind": "element",
+            "query": {
+              "role": "button",
+              "name": "Notificaciones"
+            }
+          }
+        ]
+      },
+      "page": "/?v=77b",
+      "writes": true
+    }
+  ],
+  "startPath": "/?v=77b",
+  "intent": "The button \"Marcar todas como leídas\" appears, then a POST request to /api/notifications/read-all is made and the button \"Notificaciones\" appears",
+  "intentDerived": true,
+  "requires": [
+    {
+      "kind": "route",
+      "pathname": "/?v=77b"
+    }
+  ],
+  "ensures": [
+    {
+      "kind": "route",
+      "pathname": "/?v=77b"
+    }
+  ],
+  "author": {
+    "agent": "claude-code"
+  }
+}

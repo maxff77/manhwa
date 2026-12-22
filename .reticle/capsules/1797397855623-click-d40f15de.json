@@ -1,0 +1,25 @@
+{
+  "version": 1,
+  "origin": "failed-assert",
+  "expected": "no element \"Elige tu @username\"",
+  "observed": "expected no element matching {\"role\":\"dialog\",\"name\":\"Elige tu @username\"} but found 1",
+  "steps": [
+    {
+      "tool": "reticle_act",
+      "anchor": {
+        "kind": "testid",
+        "value": "e5391",
+        "source": {
+          "file": "src/app/layout.tsx",
+          "line": 38,
+          "column": 6
+        }
+      },
+      "action": "click"
+    }
+  ],
+  "id": "1797397855623-click-d40f15de",
+  "createdAt": 1797397855624,
+  "seen": 1,
+  "lastSeenAt": 1797397855624
+}

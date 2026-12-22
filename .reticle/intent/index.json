@@ -19,6 +19,12 @@
       "subject": "ajustes-borrar-pide-confirmacion-en-dial"
     },
     {
+      "id": "inline:after-confirming-in-the-dialog-the-author-s-own-a0afbe02",
+      "statement": "After confirming in the dialog, the author's own Comentario is deleted:…",
+      "status": "proved",
+      "subject": "api"
+    },
+    {
       "id": "inline:crear-una-colecci-n-desde-la-biblioteca-navega-a-c57f16b5",
       "statement": "Crear una Colección desde la Biblioteca navega a su página privada con…",
       "status": "proved",
@@ -27,6 +33,12 @@
     {
       "id": "inline:a-adir-desde-el-buscador-del-cat-logo-pone-la-se-f43663dc",
       "statement": "Añadir desde el buscador del Catálogo pone la Serie al final de la list…",
+      "status": "proved",
+      "subject": "biblioteca"
+    },
+    {
+      "id": "inline:a-signed-in-usuario-deletes-a-download-from-the-049fa5ed",
+      "statement": "A signed-in Usuario deletes a Download from the Biblioteca. The row but…",
       "status": "proved",
       "subject": "biblioteca"
     },
@@ -55,6 +67,12 @@
       "subject": "biblioteca"
     },
     {
+      "id": "inline:confirmar-el-borrado-elimina-la-descarga-manual-3aff0c87",
+      "statement": "Confirmar el borrado elimina la Descarga manual de la Biblioteca y deja…",
+      "status": "proved",
+      "subject": "biblioteca"
+    },
+    {
       "id": "inline:crear-una-colecci-n-desde-la-biblioteca-abre-el-6a04bb1a",
       "statement": "Crear una Colección desde la Biblioteca abre el formulario con su campo…",
       "status": "proved",
@@ -63,6 +81,12 @@
     {
       "id": "inline:el-buscador-del-cat-logo-encuentra-series-y-ofre-f2c3391a",
       "statement": "El buscador del Catálogo encuentra Series y ofrece Añadir las que no es…",
+      "status": "proved",
+      "subject": "biblioteca"
+    },
+    {
+      "id": "inline:pulsar-el-interruptor-de-la-precarga-autom-tica-05705d6f",
+      "statement": "Pulsar el interruptor de la Precarga automática en Descargas cambia el…",
       "status": "proved",
       "subject": "biblioteca"
     },
@@ -93,6 +117,12 @@
     {
       "id": "inline:turning-on-compartir-con-enlace-creates-a-public-80c61384",
       "statement": "Turning on Compartir con enlace creates a public link and shows the ful…",
+      "status": "proved",
+      "subject": "biblioteca"
+    },
+    {
+      "id": "inline:una-descarga-manual-nunca-se-borra-sin-confirmac-83a68b3f",
+      "statement": "Una Descarga manual nunca se borra sin confirmación: el botón de la fil…",
       "status": "proved",
       "subject": "biblioteca"
     },
@@ -157,6 +187,12 @@
       "subject": "cuentas-registro-y-verificacion"
     },
     {
+      "id": "flow:drive-a-signed-in-usuario-deletes-a-download-from-the",
+      "statement": "A signed-in Usuario deletes a Download from the Biblioteca. The row but…",
+      "status": "proposed",
+      "subject": "drive-a-signed-in-usuario-deletes-a-down"
+    },
+    {
       "id": "flow:drive-a-signed-in-usuario-follows-a-serie-from-its-pag",
       "statement": "A signed-in Usuario follows a Serie from its page and the button shows…",
       "status": "proved",
@@ -179,6 +215,24 @@
       "statement": "A withdrawn Serie is not offered by the Catalog search.",
       "status": "proposed",
       "subject": "drive-a-withdrawn-serie-is-not-offered-b"
+    },
+    {
+      "id": "flow:drive-after-confirming-in-the-dialog-the-author-s-own",
+      "statement": "After confirming in the dialog, the author's own Comentario is deleted:…",
+      "status": "proposed",
+      "subject": "drive-after-confirming-in-the-dialog-the"
+    },
+    {
+      "id": "flow:drive-borrar-una-descarga-desde-la-biblioteca-elimina",
+      "statement": "Borrar una Descarga desde la Biblioteca elimina su fila y deja la secci…",
+      "status": "proposed",
+      "subject": "drive-borrar-una-descarga-desde-la-bibli"
+    },
+    {
+      "id": "flow:drive-con-sesi-n-el-usuario-descarga-un-cap-tulo-desde",
+      "statement": "Con sesión, el Usuario descarga un Capítulo desde el lector y el botón…",
+      "status": "proposed",
+      "subject": "drive-con-sesi-n-el-usuario-descarga-un"
     },
     {
       "id": "flow:drive-el-bot-n-de-tema-cambia-la-app-al-modo-claro-del",
@@ -235,6 +289,18 @@
       "subject": "drive-opening-a-chapter-on-the-developme"
     },
     {
+      "id": "flow:drive-publishing-a-comentario-in-the-serie-hilo-shows",
+      "statement": "Publishing a Comentario in the Serie Hilo shows it in the thread so its…",
+      "status": "proposed",
+      "subject": "drive-publishing-a-comentario-in-the-ser"
+    },
+    {
+      "id": "flow:drive-pulsar-el-interruptor-de-la-precarga-autom-tica",
+      "statement": "Pulsar el interruptor de la Precarga automática en Descargas cambia el…",
+      "status": "proposed",
+      "subject": "drive-pulsar-el-interruptor-de-la-precar"
+    },
+    {
       "id": "flow:drive-the-reader-offers-a-chapter-list-opening-it-show",
       "statement": "The reader offers a Chapter list. Opening it shows every Chapter of the…",
       "status": "proposed",
@@ -245,6 +311,18 @@
       "statement": "Un visitante entra con Google desde Entrar y queda con sesión iniciada…",
       "status": "proposed",
       "subject": "drive-un-visitante-entra-con-google-desd"
+    },
+    {
+      "id": "flow:drive-una-descarga-manual-nunca-se-borra-sin-confirmac",
+      "statement": "Una Descarga manual nunca se borra sin confirmación: el botón de la fil…",
+      "status": "proposed",
+      "subject": "drive-una-descarga-manual-nunca-se-borra"
+    },
+    {
+      "id": "flow:editar-el-propio-comentario",
+      "statement": "An author can correct their own comment within 15 minutes. The thread s…",
+      "status": "proposed",
+      "subject": "editar-el-propio-comentario"
     },
     {
       "id": "inline:a-visitor-signs-in-with-discord-from-the-login-s-fa8c7f08",
@@ -313,6 +391,12 @@
       "subject": "la-home-carga-sin-errores"
     },
     {
+      "id": "flow:mencionar-participante-del-hilo",
+      "statement": "Al escribir @ en un Comentario se sugiere a un participante del Hilo y…",
+      "status": "proposed",
+      "subject": "mencionar-participante-del-hilo"
+    },
+    {
       "id": "flow:progreso-leer-salir-volver",
       "statement": "A signed-in reader scrolls to Page 11 of Chapter 1, goes back to the Se…",
       "status": "proposed",
@@ -327,6 +411,12 @@
     {
       "id": "inline:a-visitor-opens-a-serie-from-the-home-the-serie-ddf5eda9",
       "statement": "A visitor opens a Serie from the home. The Serie page shows its Chapter…",
+      "status": "proved",
+      "subject": "series"
+    },
+    {
+      "id": "inline:con-sesi-n-el-usuario-descarga-un-cap-tulo-desde-63e67718",
+      "statement": "Con sesión, el Usuario descarga un Capítulo desde el lector y el botón…",
       "status": "proved",
       "subject": "series"
     },
@@ -370,6 +460,12 @@
       "id": "inline:opening-a-chapter-shows-the-vertical-reader-with-231a0bf6",
       "statement": "Opening a Chapter shows the vertical reader with reserved space for eve…",
       "status": "proposed",
+      "subject": "series"
+    },
+    {
+      "id": "inline:pressing-eliminar-on-the-author-s-own-comentario-95b7a571",
+      "statement": "Pressing Eliminar on the author's own Comentario opens a confirmation d…",
+      "status": "proved",
       "subject": "series"
     },
     {
@@ -439,6 +535,12 @@
       "subject": "unsorted"
     },
     {
+      "id": "inline:cancelar-el-di-logo-deja-la-descarga-manual-inta-3b777049",
+      "statement": "Cancelar el diálogo deja la Descarga manual intacta: la fila sigue en l…",
+      "status": "proposed",
+      "subject": "unsorted"
+    },
+    {
       "id": "inline:el-bot-n-de-tema-cambia-la-app-al-modo-claro-del-0f10eb37",
       "statement": "El botón de tema cambia la app al modo claro del theme monocromo.",
       "status": "proved",
@@ -478,6 +580,12 @@
       "id": "inline:opening-the-email-verification-link-signs-the-vi-d9ba3c2e",
       "statement": "Opening the email verification link signs the visitor in: the Catalog h…",
       "status": "proved",
+      "subject": "unsorted"
+    },
+    {
+      "id": "inline:publishing-a-comentario-in-the-serie-hilo-shows-01d63936",
+      "statement": "Publishing a Comentario in the Serie Hilo shows it in the thread so its…",
+      "status": "proposed",
       "subject": "unsorted"
     },
     {
