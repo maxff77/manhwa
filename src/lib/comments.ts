@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 
+import { CommentReportReason } from "@/generated/prisma/enums";
 import type { Prisma } from "@/generated/prisma/client";
 import { EDIT_WINDOW_MS } from "@/lib/comment-edit";
 import { prisma } from "@/lib/db";
@@ -290,12 +291,7 @@ export async function createComment(request: Request, thread: ThreadRef & { pare
     await notifyMentions(tx, text.mentioned.map((u) => u.id), row.id, viewer.id);
     return { row };
   });
-  if (!result.row) {
-    return NextResponse.json(
-      { error: "RATE_LIMITED" },
-      { status: 429, headers: { "Retry-After": String(result.wait) } },
-    );
-  }
+  if (!result.row) return rateLimited(result.wait);
   return NextResponse.json(
     { ...toNode(result.row), mentions: text.mentioned.map((u) => u.username) },
     { status: 201 },
@@ -304,8 +300,10 @@ export async function createComment(request: Request, thread: ThreadRef & { pare
 
 const DAY = 86_400;
 
+type Limits = [seconds: number, max: number][];
+
 /** [segundos de la ventana, Comentarios que caben en ella]. */
-const LIMITS = {
+const LIMITS: Record<"standard" | "fresh", Limits> = {
   standard: [[10, 1], [3600, 20], [DAY, 100]],
   fresh: [[60, 1], [3600, 5], [DAY, 20]],
 };
@@ -323,13 +321,21 @@ async function secondsToWait(tx: Prisma.TransactionClient, author: { id: string;
     take: Math.max(...limits.map(([, max]) => max)),
     select: { createdAt: true },
   });
-  // Una ventana está llena mientras su Comentario número `max` siga dentro.
+  return untilFree(recent, limits, now);
+}
+
+/** Segundos hasta que quepa otra fila; `recent` va de la más nueva a la más vieja. */
+function untilFree(recent: { createdAt: Date }[], limits: Limits, now: number) {
+  // Una ventana está llena mientras su fila número `max` siga dentro.
   const waits = limits.map(([seconds, max]) => {
     const oldest = recent[max - 1];
     return oldest ? Math.ceil((oldest.createdAt.getTime() + seconds * 1000 - now) / 1000) : 0;
   });
   return Math.max(0, ...waits);
 }
+
+const rateLimited = (wait: number) =>
+  NextResponse.json({ error: "RATE_LIMITED" }, { status: 429, headers: { "Retry-After": String(wait) } });
 
 /**
  * El autor elimina su Comentario (#72): el cuerpo se borra de la base y sus
@@ -513,4 +519,50 @@ export async function listParticipants(thread: ThreadRef) {
     select: { username: true, image: true },
   });
   return NextResponse.json({ items }, { headers: { "Cache-Control": "no-store" } });
+}
+
+/** [segundos de la ventana, Reportes que caben en ella]. */
+const REPORT_LIMITS: Limits = [[3600, 10], [DAY, 30]];
+
+/**
+ * Reporta un Comentario ajeno (#79): uno por Usuario y Comentario. Solo lo visible
+ * lo admite (docs/specs/comments.md) y un Reporte no oculta nada por sí solo.
+ */
+export async function reportComment(request: Request, commentId: string) {
+  const viewer = (await getSession())?.user;
+  if (!viewer) return fail("sesión requerida", 401);
+
+  const payload = (await request.json().catch(() => null)) as { reason?: unknown; note?: unknown } | null;
+  const reason = Object.values(CommentReportReason).find((r) => r === payload?.reason);
+  if (!reason) return fail("reason desconocido", 400);
+  if (payload?.note != null && typeof payload.note !== "string") return fail("note debe ser texto", 400);
+  const note = payload?.note?.replace(/\0/g, "").trim() || null;
+  if (note && [...note].length > 500) return fail("NOTE_TOO_LONG", 400);
+
+  const comment = await prisma.comment.findUnique({ where: { id: commentId }, select: { authorId: true, status: true } });
+  if (comment?.status !== "VISIBLE" || !(await branchOpen(viewer, commentId))) {
+    return fail("Comentario inexistente", 404);
+  }
+  if (comment.authorId === viewer.id) return fail("CANNOT_REPORT_OWN", 400);
+
+  return prisma.$transaction(async (tx) => {
+    // El mismo cerrojo por cuenta que al publicar: ni duplicados ni conteos a la vez.
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${viewer.id}))`;
+    // La fila queda bloqueada hasta el final: una eliminación a la vez espera, o ya se ve aquí.
+    const [row] = await tx.$queryRaw<{ status: string }[]>`SELECT status::text FROM comments WHERE id = ${commentId} FOR SHARE`;
+    if (row?.status !== "VISIBLE") return fail("Comentario inexistente", 404);
+    const key = { commentId, reporterId: viewer.id };
+    if (await tx.commentReport.findFirst({ where: key, select: { id: true } })) return fail("ALREADY_REPORTED", 409);
+    const now = Date.now();
+    const recent = await tx.commentReport.findMany({
+      where: { reporterId: viewer.id, createdAt: { gt: new Date(now - DAY * 1000) } },
+      orderBy: { createdAt: "desc" },
+      take: Math.max(...REPORT_LIMITS.map(([, max]) => max)),
+      select: { createdAt: true },
+    });
+    const wait = untilFree(recent, REPORT_LIMITS, now);
+    if (wait > 0) return rateLimited(wait);
+    const { id, status } = await tx.commentReport.create({ data: { ...key, reason, note } });
+    return NextResponse.json({ id, status }, { status: 201 });
+  });
 }

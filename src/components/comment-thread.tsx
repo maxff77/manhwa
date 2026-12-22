@@ -14,6 +14,7 @@ import NextLink from "next/link";
 import { type FormEvent, Fragment, type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 
 import { MentionField, ParticipantsUrl } from "@/components/mention-field";
+import { ReportButton } from "@/components/report-dialog";
 import { UsernameDialog } from "@/components/username-dialog";
 import { authClient } from "@/lib/auth-client";
 import { EDIT_WINDOW_MS } from "@/lib/comment-edit";
@@ -58,6 +59,8 @@ const ERRORS: Record<string, string> = {
 };
 
 const segment = "data-[selected=true]:bg-accent data-[selected=true]:text-accent-foreground";
+/** Acciones bajo un Comentario; el `after` agranda la zona táctil. */
+const itemAction = "relative -ml-2 self-start text-muted after:absolute after:-inset-2.5 after:content-[''] focus-visible:status-focused";
 
 /** Texto plano con spoilers `>!así!<` y Menciones. Se pinta como nodos de texto: nada se interpreta como HTML. */
 function Body({ text, mentions }: { text: string; mentions: string[] }) {
@@ -319,17 +322,23 @@ function Item({
             <Button
               size="sm"
               variant="ghost"
-              className="relative -ml-2 self-start text-muted after:absolute after:-inset-2.5 after:content-[''] focus-visible:status-focused"
+              className={itemAction}
               onPress={() => setReplying((open) => !open)}
             >
               Responder
             </Button>
           ) : null}
+        {signedIn && !mine && node.status === "VISIBLE" ? (
+          <ReportButton
+            commentId={node.id}
+            className={itemAction}
+          />
+        ) : null}
         {editable && !editing ? (
           <Button
             size="sm"
             variant="ghost"
-            className="relative -ml-2 self-start text-muted after:absolute after:-inset-2.5 after:content-[''] focus-visible:status-focused"
+            className={itemAction}
             onPress={() => setEditing(true)}
           >
             Editar
@@ -340,7 +349,7 @@ function Item({
             <Button
               size="sm"
               variant="ghost"
-              className="relative -ml-2 self-start text-muted after:absolute after:-inset-2.5 after:content-[''] focus-visible:status-focused"
+              className={itemAction}
               onPress={() => setConfirming(true)}
             >
               Eliminar
