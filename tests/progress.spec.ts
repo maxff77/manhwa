@@ -578,13 +578,18 @@ test("el mismo dispositivo retoma la Página y el offset exacto dentro de ella",
       if (fig) window.scrollTo(0, fig.offsetTop + 120);
     });
     await expect(page.getByTestId("lector-posicion")).toContainText("13/30");
-    const antes = await page.evaluate(() => window.scrollY);
-    expect(antes).toBeGreaterThan(0);
 
     await page.reload();
     await expect(page.getByTestId("lector-posicion")).toContainText("13/30");
-    // Mismo dispositivo: vuelve al píxel, no al inicio de la Página.
-    await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(antes);
+    // Mismo dispositivo: vuelve al offset dentro de la Página, no a su inicio. El píxel
+    // absoluto no sirve: las Páginas de arriba cambian de alto al cargar su imagen.
+    await expect
+      .poll(() =>
+        page.evaluate(
+          () => window.scrollY - document.querySelector<HTMLElement>("[data-testid='pagina-12']")!.offsetTop,
+        ),
+      )
+      .toBe(120);
   } finally {
     await images.close();
   }

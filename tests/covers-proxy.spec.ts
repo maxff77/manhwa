@@ -50,7 +50,9 @@ test("home, Catálogo-API, Serie y formulario de acceso no contienen el host de 
   const serie = await seedSeries({ coverSourceUrl: `${origin}/academia.webp` });
   const source = await prisma.source.create({ data: { slug: "fake", name: "Fuente falsa" } });
   await prisma.chapter.create({
-    data: { seriesId: serie.id, sourceId: source.id, externalId: "cap-1", number: 1 },
+    // publishedAt hace única la huella de la caché de la home: sin ella, un test anterior
+    // con 1 Serie y 1 Capítulo dejaba su lista (sin esta portada) hasta 60 s.
+    data: { seriesId: serie.id, sourceId: source.id, externalId: "cap-1", number: 1, publishedAt: new Date() },
   });
 
   const home = await (await request.get("/")).text();

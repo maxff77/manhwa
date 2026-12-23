@@ -47,6 +47,12 @@ const serwist = new Serwist({
         sameOrigin && (url.pathname.startsWith("/api/pages/") || url.pathname.startsWith("/api/covers/")),
       handler: new NetworkOnly(),
     },
+    // Auth: solo con red. La caché «apis» del default devolvía una sesión ya revocada,
+    // que reescribía su caducidad y hacía purgar Descargas que debían conservarse.
+    {
+      matcher: ({ url, sameOrigin }) => sameOrigin && url.pathname.startsWith("/api/auth/"),
+      handler: new NetworkOnly(),
+    },
     // Hilos (#70): solo con red. La caché «apis» del default serviría Comentarios
     // viejos, o los de otra sesión del mismo dispositivo.
     {
