@@ -172,3 +172,38 @@ test("más de una imagen, o un campo image que no es un archivo, se rechaza (#81
   }
   expect(await prisma.comment.count()).toBe(0);
 });
+
+test("en la página de la Serie se adjunta una imagen con spoiler, borrosa hasta pulsarla (#82)", async ({ page }) => {
+  const serie = await cuentaAntigua(page.request);
+  await page.goto(`/series/${serie.slug}`);
+  const hilo = page.getByRole("region", { name: "Comentarios" });
+
+  await hilo.getByRole("textbox", { name: "Tu Comentario" }).fill("mirad");
+  await hilo.getByLabel("Adjuntar imagen").setInputFiles({ name: "a.jpg", mimeType: "image/jpeg", buffer: await jpegGrande() });
+  await hilo.getByRole("checkbox", { name: "Spoiler" }).check({ force: true });
+  await hilo.getByRole("button", { name: "Publicar" }).click();
+
+  const imagen = hilo.getByAltText("Imagen adjunta de @ana_lectora");
+  await expect(imagen).toHaveJSProperty("naturalWidth", 1600);
+  await expect(imagen).toHaveCSS("filter", /blur/);
+  await hilo.getByRole("button", { name: "Mostrar imagen con spoiler" }).click();
+  await expect(imagen).not.toHaveCSS("filter", /blur/);
+});
+
+test("una cuenta con menos de 24 h lee por qué no puede adjuntar y conserva el borrador (#82)", async ({ page }) => {
+  const serie = await seedSeries();
+  await verifiedUser(page.request, ANA);
+  await page.goto(`/series/${serie.slug}`);
+  const hilo = page.getByRole("region", { name: "Comentarios" });
+  const texto = hilo.getByRole("textbox", { name: "Tu Comentario" });
+
+  await texto.fill("mirad");
+  await hilo.getByLabel("Adjuntar imagen").setInputFiles({ name: "a.jpg", mimeType: "image/jpeg", buffer: await jpegGrande() });
+  await hilo.getByRole("button", { name: "Publicar" }).click();
+
+  await expect(hilo.getByRole("alert")).toHaveText("Podrás adjuntar imágenes cuando tu cuenta cumpla 24 h.");
+  await expect(texto).toHaveValue("mirad");
+  await hilo.getByRole("button", { name: "Quitar" }).click();
+  await hilo.getByRole("button", { name: "Publicar" }).click();
+  await expect(hilo.getByRole("article").getByText("mirad")).toBeVisible();
+});

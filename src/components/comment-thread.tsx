@@ -4,6 +4,7 @@ import {
   AlertDialog,
   Avatar,
   Button,
+  Checkbox,
   Chip,
   Spinner,
   ToggleButton,
@@ -33,6 +34,7 @@ interface CommentNode {
   myReaction: ReactionSummary["myReaction"];
   replies: CommentNode[];
   mentions: string[];
+  image: { url: string; spoiler: boolean } | null;
   author: { username: string | null; image: string | null; isModerator: boolean } | null;
 }
 
@@ -56,6 +58,9 @@ const ERRORS: Record<string, string> = {
   BODY_TOO_LONG: "El Comentario pasa de 2.000 caracteres. Acórtalo para publicarlo.",
   TOO_MANY_MENTIONS: "Puedes mencionar hasta 5 Usuarios distintos por Comentario.",
   COMMENTS_BLOCKED: "Un Moderador bloqueó los comentarios de tu cuenta.",
+  ACCOUNT_TOO_NEW: "Podrás adjuntar imágenes cuando tu cuenta cumpla 24 h.",
+  IMAGE_TOO_LARGE: "La imagen pasa de 5 MB. Elige una más ligera.",
+  INVALID_IMAGE: "Solo se admite una imagen JPEG, PNG o WebP sin animación.",
   EDIT_WINDOW_CLOSED: "Pasaron los 15 minutos para editar este Comentario.",
 };
 
@@ -325,6 +330,7 @@ function Item({
         ) : (
           <Body text={node.body} mentions={node.mentions} />
         )}
+        {node.image && node.status !== "DELETED" ? <Attachment {...node.image} alt={`Imagen adjunta de ${name}`} /> : null}
         {node.status !== "DELETED" ? (
           <Reactions
             name="Reacciones"
@@ -477,6 +483,31 @@ function Item({
   );
 }
 
+/** La Imagen adjunta (#82). Con spoiler va borrosa hasta pulsarla. */
+function Attachment({ url, spoiler, alt }: { url: string; spoiler: boolean; alt: string }) {
+  const [open, setOpen] = useState(!spoiler);
+  // `img` a secas: el optimizador de Next cachearía una imagen que puede ocultarse.
+  const image = <img src={url} alt={alt} loading="lazy" className={`max-h-96 max-w-full rounded-lg ${open ? "" : "blur-2xl"}`} />;
+  return (
+    <div className="self-start">
+      {open ? (
+        image
+      ) : (
+        <button
+          type="button"
+          onClick={() => setOpen(true)}
+          aria-label="Mostrar imagen con spoiler"
+          className="relative block cursor-pointer rounded-lg outline-none focus-visible:status-focused"
+        >
+          {/* El recorte del difuminado va dentro: en el contenedor taparía el anillo de foco. */}
+          <span className="block overflow-hidden rounded-lg">{image}</span>
+          <span className="absolute inset-0 m-auto h-fit w-fit rounded-sm bg-default px-2 text-sm font-medium">Spoiler</span>
+        </button>
+      )}
+    </div>
+  );
+}
+
 /** Envuelve la selección en el marcador de spoiler y deja el cursor dentro. */
 function wrapSpoiler(el: HTMLTextAreaElement | null, setBody: (body: string) => void) {
   if (!el) return;
@@ -574,25 +605,40 @@ function Composer({
   const [askUsername, setAskUsername] = useState(false);
 
   const spoiler = () => wrapSpoiler(field.current, setBody);
+  const picker = useRef<HTMLInputElement>(null);
+  const [file, setFile] = useState<File | null>(null);
+  const [blurred, setBlurred] = useState(false);
 
   async function submit(event: FormEvent) {
     event.preventDefault();
     setPending(true);
     setError("");
-    const res = await fetch(url, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ body }),
-    }).catch(() => null);
+    // Con imagen va como multipart; el navegador pone el `Content-Type` con su separador.
+    let init: RequestInit = { headers: { "Content-Type": "application/json" }, body: JSON.stringify({ body }) };
+    if (file) {
+      const form = new FormData();
+      form.set("body", body);
+      form.set("image", file);
+      form.set("spoiler", String(blurred));
+      init = { body: form };
+    }
+    const res = await fetch(url, { method: "POST", ...init }).catch(() => null);
     const data = await res?.json().catch(() => null);
     setPending(false);
     if (res?.status === 201) {
       setBody("");
+      setFile(null);
+      setBlurred(false);
       onCreated(data as CommentNode);
     } else if (res?.status === 429) {
       const wait = Number(res.headers.get("Retry-After")) || 60;
       const when = wait < 60 ? `${wait} s` : wait < 3600 ? `${Math.ceil(wait / 60)} min` : `${Math.ceil(wait / 3600)} h`;
-      setError(`Has publicado demasiado seguido. Podrás publicar de nuevo en ${when}.`);
+      // El 429 no dice cuál de los dos topes saltó: con imagen se nombran ambos.
+      setError(
+        file
+          ? `Has publicado demasiado seguido o ya subiste las 10 imágenes del día. Podrás publicar de nuevo en ${when}.`
+          : `Has publicado demasiado seguido. Podrás publicar de nuevo en ${when}.`,
+      );
     } else if (res?.status === 401) {
       setError("Tu sesión caducó. Vuelve a entrar para publicar.");
     } else if (data?.error === "USERNAME_REQUIRED") {
@@ -617,6 +663,43 @@ function Composer({
           value={body}
           onValueChange={setBody}
         />
+        <div className="flex flex-wrap items-center gap-3">
+          <input
+            ref={picker}
+            type="file"
+            accept="image/jpeg,image/png,image/webp"
+            aria-label="Adjuntar imagen"
+            className="hidden"
+            onChange={(event) => {
+              setFile(event.target.files?.[0] ?? null);
+              setError("");
+              // Vacío: tras «Quitar» se puede volver a elegir el mismo archivo.
+              event.target.value = "";
+            }}
+          />
+          <Button type="button" variant="secondary" size="sm" onPress={() => picker.current?.click()}>
+            {file ? "Cambiar imagen" : "Adjuntar imagen"}
+          </Button>
+          {file ? (
+            <>
+              <span className="min-w-0 truncate text-sm text-muted">{file.name}</span>
+              <Checkbox isSelected={blurred} onChange={setBlurred}>
+                <Checkbox.Content>
+                  <Checkbox.Control>
+                    <Checkbox.Indicator />
+                  </Checkbox.Control>
+                  Spoiler
+                </Checkbox.Content>
+              </Checkbox>
+              <Button type="button" variant="ghost" size="sm" onPress={() => {
+                  setFile(null);
+                  setBlurred(false);
+                }}>
+                Quitar
+              </Button>
+            </>
+          ) : null}
+        </div>
         {error ? (
           <p role="alert" className="text-sm text-danger">
             {error}
