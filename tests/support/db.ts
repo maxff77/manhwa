@@ -34,6 +34,8 @@ export const test = base.extend<{ cleanDb: void }>({
         // Igual con el perfil del proveedor OAuth falso (#27): sin limpiarlo,
         // un test hereda el email y el sub que fijó el anterior.
         await request.delete("/api/test/oauth");
+        // Y con los envíos push capturados (#83).
+        await request.delete("/api/test/pushes");
       }
       await use();
     },

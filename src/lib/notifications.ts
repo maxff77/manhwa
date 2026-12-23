@@ -1,7 +1,9 @@
 import { NextResponse } from "next/server";
 
 import type { Prisma } from "@/generated/prisma/client";
+import { sendPush } from "@/ingest/alerts";
 import { prisma } from "@/lib/db";
+import { createPushSender } from "@/lib/push";
 import { getSession } from "@/lib/session";
 
 const PAGE_SIZE = 20;
@@ -30,8 +32,9 @@ async function listableWhere(userId: string): Promise<Prisma.NotificationWhereIn
 /** Una Respuesta avisa al autor del padre, nunca a sí mismo (#77). */
 export async function notifyReply(tx: Prisma.TransactionClient, parentId: string, commentId: string, actorId: string) {
   const parent = await tx.comment.findUnique({ where: { id: parentId }, select: { authorId: true } });
-  if (!parent?.authorId || parent.authorId === actorId) return;
+  if (!parent?.authorId || parent.authorId === actorId) return [];
   await tx.notification.create({ data: { userId: parent.authorId, actorId, commentId, type: "REPLY" } });
+  return [parent.authorId];
 }
 
 /**
@@ -39,13 +42,56 @@ export async function notifyReply(tx: Prisma.TransactionClient, parentId: string
  * el mismo Comentario. Repetirla (al editar) no duplica el aviso.
  */
 export async function notifyMentions(tx: Prisma.TransactionClient, userIds: string[], commentId: string, actorId: string) {
-  if (userIds.length === 0) return;
+  if (userIds.length === 0) return [];
   const replied = await tx.notification.findMany({ where: { commentId, type: "REPLY" }, select: { userId: true } });
   const skip = new Set([actorId, ...replied.map((n) => n.userId)]);
-  await tx.notification.createMany({
+  const created = await tx.notification.createManyAndReturn({
     data: userIds.filter((userId) => !skip.has(userId)).map((userId) => ({ userId, actorId, commentId, type: "MENTION" })),
     skipDuplicates: true,
+    select: { userId: true },
   });
+  return created.map((n) => n.userId);
+}
+
+type CommentLocation = { id: string; series: { slug: string }; chapter: { externalId: string } | null };
+
+function commentUrl({ id, series, chapter }: CommentLocation) {
+  const path = chapter ? `/capitulo/${encodeURIComponent(chapter.externalId)}` : "";
+  return `/series/${series.slug}${path}#comentario-${id}`;
+}
+
+// El extracto no destapa spoilers: en el panel no hay cómo pulsarlos.
+const excerptOf = (body: string) => [...body.replace(/>![\s\S]+?!</g, "[spoiler]")].slice(0, 120).join("");
+
+/**
+ * Push de las Notificaciones recién creadas (#83), solo a quien lo activó y
+ * solo si la campana también la mostraría. Las Reacciones no crean ninguna.
+ */
+export async function pushNotifications(userIds: string[], commentId: string) {
+  const push = createPushSender();
+  const log = (event: Record<string, unknown>) => console.error(JSON.stringify(event));
+  for (const userId of userIds) {
+    const row = await prisma.notification.findFirst({
+      where: { AND: [await listableWhere(userId), { commentId, user: { commentPush: true } }] },
+      select: {
+        type: true,
+        actor: { select: { username: true } },
+        // Sin el texto del Comentario: el dispositivo puede haber cambiado de manos sin darse de baja.
+        user: { select: { pushSubscriptions: { select: { endpoint: true, p256dh: true, auth: true } } } },
+        comment: {
+          select: { id: true, series: { select: { slug: true } }, chapter: { select: { externalId: true } } },
+        },
+      },
+    });
+    if (!row) continue;
+    const payload = {
+      title: `@${row.actor?.username} ${row.type === "REPLY" ? "te respondió" : "te mencionó"}`,
+      body: "Toca para leerlo en Suki.",
+      url: commentUrl(row.comment),
+      tag: `c-${row.comment.id}`,
+    };
+    for (const subscription of row.user.pushSubscriptions) await sendPush(prisma, push, subscription, payload, log);
+  }
 }
 
 function readCursor(cursor: string) {
@@ -97,15 +143,7 @@ export async function listNotifications(request: Request) {
   const tail = page.at(-1);
   return NextResponse.json(
     {
-      items: page.map(({ comment, ...row }) => {
-        const chapter = comment.chapter ? `/capitulo/${encodeURIComponent(comment.chapter.externalId)}` : "";
-        return {
-          ...row,
-          url: `/series/${comment.series.slug}${chapter}#comentario-${comment.id}`,
-          // El extracto no destapa spoilers: en el panel no hay cómo pulsarlos.
-          excerpt: [...comment.body.replace(/>![\s\S]+?!</g, "[spoiler]")].slice(0, 120).join(""),
-        };
-      }),
+      items: page.map(({ comment, ...row }) => ({ ...row, url: commentUrl(comment), excerpt: excerptOf(comment.body) })),
       nextCursor:
         rows.length > PAGE_SIZE && tail
           ? Buffer.from(JSON.stringify([tail.createdAt, tail.id])).toString("base64url")

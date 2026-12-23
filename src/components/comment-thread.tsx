@@ -22,6 +22,7 @@ import { EDIT_WINDOW_MS } from "@/lib/comment-edit";
 import { timeAgo } from "@/lib/format";
 import { MENTION } from "@/lib/mentions";
 import { REACTIONS, type ReactionSummary, type ReactionType } from "@/lib/reactions";
+import { enableCommentPush, pushMessage } from "@/lib/push-client";
 
 interface CommentNode {
   id: string;
@@ -589,6 +590,22 @@ function Editor({
   );
 }
 
+/** Se ofrece una sola vez, tras el primer Comentario (#83). Toast: sobrevive al editor que se cierra. */
+function offerCommentPush() {
+  const key = toast("¿Te avisamos con un push cuando te respondan o te mencionen?", {
+    timeout: 0,
+    actionProps: {
+      children: "Activar",
+      onPress: async () => {
+        toast.close(key);
+        const result = await enableCommentPush();
+        if (result.kind === "subscribed") toast.success("Recibirás un push de tus Respuestas y Menciones.");
+        else toast.danger(pushMessage(result, true));
+      },
+    },
+  });
+}
+
 function Composer({
   url,
   label = "Tu Comentario",
@@ -630,6 +647,7 @@ function Composer({
       setFile(null);
       setBlurred(false);
       onCreated(data as CommentNode);
+      if (data.offerPush) offerCommentPush();
     } else if (res?.status === 429) {
       const wait = Number(res.headers.get("Retry-After")) || 60;
       const when = wait < 60 ? `${wait} s` : wait < 3600 ? `${Math.ceil(wait / 60)} min` : `${Math.ceil(wait / 3600)} h`;

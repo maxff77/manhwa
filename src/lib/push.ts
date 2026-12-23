@@ -3,6 +3,9 @@
 import * as webPush from "web-push";
 import type { AlertPayload, PushSender } from "@/ingest/alerts";
 
+/** Envíos capturados por el emisor falso; solo existe cuando PUSH_SENDER=fake. */
+export const sentPushes: { endpoint: string; payload: AlertPayload }[] = [];
+
 /**
  * Emisor real de Web Push (#33). VAPID desde el entorno; TTL 24 h y urgencia
  * normal (alerts.md §Envío del aviso). El icono es el de la app.
@@ -12,6 +15,10 @@ import type { AlertPayload, PushSender } from "@/ingest/alerts";
  */
 export function createPushSender(): PushSender {
   return async (subscription, payload: AlertPayload) => {
+    if (process.env.PUSH_SENDER === "fake") {
+      sentPushes.push({ endpoint: subscription.endpoint, payload });
+      return;
+    }
     // Las claves se leen en el envío, no al construir: el composition root
     // arma el emisor al arrancar la app, que nunca envía Alertas. Sin ellas
     // el primer envío lanza y el job lo registra como fallo de esa pasada.

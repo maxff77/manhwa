@@ -14,7 +14,8 @@ export default async function AjustesPage() {
   const session = await getSession();
   if (!session) redirect("/entrar?next=/ajustes");
   const userId = session.user.id;
-  const [accounts, sessions] = await Promise.all([
+  const [{ commentPush }, accounts, sessions] = await Promise.all([
+    prisma.user.findUniqueOrThrow({ where: { id: userId }, select: { commentPush: true } }),
     prisma.account.findMany({ where: { userId }, select: { providerId: true } }),
     prisma.session.findMany({
       where: { userId, expiresAt: { gt: new Date() } },
@@ -34,6 +35,7 @@ export default async function AjustesPage() {
           </NextLink>
         ) : null}
         <AccountSettings
+          commentPush={commentPush}
           email={session.user.email}
           username={session.user.username ?? null}
           name={session.user.name}

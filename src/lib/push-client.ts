@@ -26,18 +26,33 @@ interface BrowserSubscription {
  * Un solo texto para la página de la Serie y para Ajustes: dos copias se
  * desincronizaban al retocar una.
  */
-export function pushMessage(result: Exclude<PushResult, { kind: "subscribed" }>): string {
+export function pushMessage(
+  result: Exclude<PushResult, { kind: "subscribed" }>,
+  /** El push de Comentarios no se llama Notificación: la campana sigue funcionando sin él. */
+  comments = false,
+): string {
+  const [blocked, unconfigured, unsupported] = comments
+    ? [
+        "Este navegador tiene bloqueado el push. Permítelo",
+        "El push de Respuestas y Menciones aún no está configurado",
+        "Este navegador no admite Web Push.",
+      ]
+    : [
+        "Este navegador tiene bloqueadas las Alertas. Permítelas",
+        "Las Alertas aún no están configuradas",
+        "Este navegador no admite Alertas Web Push.",
+      ];
   switch (result.kind) {
     case "ios-install":
       return "En iPhone o iPad instala Suki en la pantalla de inicio: Compartir → Añadir a pantalla de inicio. Luego vuelve a intentarlo.";
     case "denied":
-      return "Este navegador tiene bloqueadas las Alertas. Permítelas en los ajustes del sitio y vuelve a intentarlo.";
+      return `${blocked} en los ajustes del sitio y vuelve a intentarlo.`;
     case "no-key":
-      return "Las Alertas aún no están configuradas en este servidor.";
+      return `${unconfigured} en este servidor.`;
     case "failed":
       return "No se pudo activar. Inténtalo de nuevo.";
     default:
-      return "Este navegador no admite Alertas Web Push.";
+      return unsupported;
   }
 }
 
@@ -159,4 +174,25 @@ export async function unsubscribeFromPush(): Promise<void> {
     body: JSON.stringify({ endpoint: subscription.endpoint }),
   });
   await subscription.unsubscribe();
+}
+
+/** Enciende o apaga el push de Respuestas y Menciones de la cuenta (#83). */
+export async function setCommentPush(enabled: boolean): Promise<boolean> {
+  const res = await fetch("/api/push/comments", {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ enabled }),
+  });
+  return res.ok;
+}
+
+/** Permiso y suscripción del dispositivo, y después el interruptor de la cuenta. */
+export async function enableCommentPush(): Promise<PushResult> {
+  try {
+    const result = await subscribeToPush();
+    if (result.kind !== "subscribed") return result;
+    return (await setCommentPush(true)) ? result : { kind: "failed" };
+  } catch {
+    return { kind: "failed" };
+  }
 }

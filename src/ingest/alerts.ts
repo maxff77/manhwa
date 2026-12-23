@@ -191,31 +191,7 @@ export async function pollAlerts(
         select: { endpoint: true, p256dh: true, auth: true },
       });
       for (const subscription of subscriptions) {
-        try {
-          await push(subscription, payload);
-          await db.pushSubscription.update({
-            where: { endpoint: subscription.endpoint },
-            data: { lastSuccessAt: new Date(), failures: 0 },
-          });
-        } catch (error) {
-          // alerts.md: 404/410 = suscripción muerta, se borra. Otro error se
-          // registra y la suscripción se conserva.
-          const status = (error as { statusCode?: number }).statusCode;
-          if (status === 404 || status === 410) {
-            await db.pushSubscription.deleteMany({ where: { endpoint: subscription.endpoint } });
-            log({ event: "push-subscription-removed", endpoint: subscription.endpoint, status });
-            continue;
-          }
-          await db.pushSubscription.update({
-            where: { endpoint: subscription.endpoint },
-            data: { failures: { increment: 1 } },
-          });
-          log({
-            event: "push-failed",
-            endpoint: subscription.endpoint,
-            message: error instanceof Error ? error.message : String(error),
-          });
-        }
+        await sendPush(db, push, subscription, payload, log);
       }
     }
 
@@ -241,6 +217,42 @@ export async function pollAlerts(
     checked++;
   }
   return { checked, failed };
+}
+
+/**
+ * Un envío a un dispositivo, para Alertas y Notificaciones. 404/410 =
+ * suscripción muerta, se borra; otro error se registra y se conserva.
+ */
+export async function sendPush(
+  db: AlertDeps["db"],
+  push: PushSender,
+  subscription: PushTarget,
+  payload: AlertPayload,
+  log: AlertDeps["log"],
+) {
+  try {
+    await push(subscription, payload);
+    await db.pushSubscription.update({
+      where: { endpoint: subscription.endpoint },
+      data: { lastSuccessAt: new Date(), failures: 0 },
+    });
+  } catch (error) {
+    const status = (error as { statusCode?: number }).statusCode;
+    if (status === 404 || status === 410) {
+      await db.pushSubscription.deleteMany({ where: { endpoint: subscription.endpoint } });
+      log({ event: "push-subscription-removed", endpoint: subscription.endpoint, status });
+      return;
+    }
+    await db.pushSubscription.update({
+      where: { endpoint: subscription.endpoint },
+      data: { failures: { increment: 1 } },
+    });
+    log({
+      event: "push-failed",
+      endpoint: subscription.endpoint,
+      message: error instanceof Error ? error.message : String(error),
+    });
+  }
 }
 
 function buildPayload(

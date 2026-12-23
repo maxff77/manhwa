@@ -1,6 +1,6 @@
 "use client";
 
-import { Alert, AlertDialog, Avatar, Button, Chip, Description, FieldError, Form, Input, InputGroup, Label, TextField } from "@heroui/react";
+import { Alert, AlertDialog, Avatar, Button, Chip, Description, FieldError, Form, Input, InputGroup, Label, Switch, TextField } from "@heroui/react";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 
@@ -11,7 +11,7 @@ import { codeOf, mensaje } from "@/lib/auth-messages";
 import { purgeDownloadQueue } from "@/lib/download-queue";
 import { purgeDownloads } from "@/lib/downloads";
 import { purgeProgressQueue } from "@/lib/progress-queue";
-import { pushMessage, subscribeToPush, unsubscribeFromPush } from "@/lib/push-client";
+import { enableCommentPush, pushMessage, setCommentPush, subscribeToPush, unsubscribeFromPush } from "@/lib/push-client";
 
 const PROVIDER: Record<string, string> = { credential: "Contraseña", google: "Google", discord: "Discord" };
 
@@ -98,21 +98,25 @@ export function AccountSettings({
   name,
   providers,
   sessions,
+  commentPush,
 }: {
   email: string;
   username: string | null;
   name: string;
   providers: string[];
   sessions: SessionRow[];
+  commentPush: boolean;
 }) {
   const router = useRouter();
-  const [pending, setPending] = useState<"username" | "signout" | "others" | "password" | "delete" | "alertas" | null>(null);
+  const [pending, setPending] = useState<"username" | "signout" | "others" | "password" | "delete" | "alertas" | "comentarios" | null>(null);
   const [closing, setClosing] = useState<string | null>(null);
   const [, startTransition] = useTransition();
   const [usernameError, setUsernameError] = useState<string | null>(null);
   const [sessionsNotice, setSessionsNotice] = useState<Notice>(null);
   const [passwordNotice, setPasswordNotice] = useState<Notice>(null);
   const [alertasNotice, setAlertasNotice] = useState<Notice>(null);
+  const [pushComentarios, setPushComentarios] = useState(commentPush);
+  const [comentariosNotice, setComentariosNotice] = useState<Notice>(null);
   const [deleteError, setDeleteError] = useState<string | null>(null);
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [emailMismatch, setEmailMismatch] = useState(false);
@@ -206,6 +210,24 @@ export function AccountSettings({
     } catch {
       setAlertasNotice({ tone: "danger", text: "No se pudo activar. Inténtalo de nuevo." });
     }
+    setPending(null);
+  }
+
+  /** Push de Respuestas y Menciones (#83). Apagar no da de baja el dispositivo: lo usan las Alertas. */
+  async function toggleCommentPush(enabled: boolean) {
+    setPending("comentarios");
+    setComentariosNotice(null);
+    let error: string | null = null;
+    if (enabled) {
+      const result = await enableCommentPush();
+      if (result.kind !== "subscribed") error = pushMessage(result, true);
+    } else if (!(await setCommentPush(false).catch(() => false))) {
+      error = "No se pudo guardar el cambio. Inténtalo de nuevo.";
+    }
+    if (error) setComentariosNotice({ tone: "danger", text: error });
+    else setPushComentarios(enabled);
+    // Sin refresh, volver a Ajustes mostraría el valor anterior.
+    router.refresh();
     setPending(null);
   }
 
@@ -349,6 +371,22 @@ export function AccountSettings({
           </Button>
         </div>
         <Feedback notice={alertasNotice} />
+      </Section>
+
+      <Section
+        id="comentarios"
+        title="Comentarios"
+        description="La campana siempre te muestra tus Respuestas y Menciones. Con el push, además te llegan a tus dispositivos con las Alertas permitidas."
+      >
+        <Switch isSelected={pushComentarios} isReadOnly={pending === "comentarios"} onChange={toggleCommentPush}>
+          <Switch.Content>
+            <Switch.Control>
+              <Switch.Thumb />
+            </Switch.Control>
+            Push de Respuestas y Menciones
+          </Switch.Content>
+        </Switch>
+        <Feedback notice={comentariosNotice} />
       </Section>
 
       <Section

@@ -1,4 +1,4 @@
-import { NextResponse } from "next/server";
+import { after, NextResponse } from "next/server";
 
 import { CommentReportReason } from "@/generated/prisma/enums";
 import type { Prisma } from "@/generated/prisma/client";
@@ -6,7 +6,7 @@ import { EDIT_WINDOW_MS } from "@/lib/comment-edit";
 import { getImage, IMAGE_TYPE, imageOf, MAX_IMAGE_BYTES, putImage, reencode, removeImage } from "@/lib/comment-images";
 import { prisma } from "@/lib/db";
 import { MAX_MENTIONS, mentionedIn } from "@/lib/mentions";
-import { notifyMentions, notifyReply } from "@/lib/notifications";
+import { notifyMentions, notifyReply, pushNotifications } from "@/lib/notifications";
 import { REACTIONS, type ReactionSummary, type ReactionType } from "@/lib/reactions";
 import { getSession } from "@/lib/session";
 
@@ -321,7 +321,7 @@ export async function createComment(request: Request, thread: ThreadRef & { pare
     // Un cerrojo por cuenta: sin él, dos envíos a la vez pasan los dos el conteo.
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${viewer.id}))`;
     // Se mira en la base y bajo el cerrojo: el bloqueo (#80) toma el mismo, así nada se cuela.
-    const { commentsBlockedAt } = await tx.user.findUniqueOrThrow({ where: { id: viewer.id }, select: { commentsBlockedAt: true } });
+    const { commentsBlockedAt, commentPush } = await tx.user.findUniqueOrThrow({ where: { id: viewer.id }, select: { commentsBlockedAt: true, commentPush: true } });
     if (commentsBlockedAt) return { blocked: true as const };
     if (thread.parentId) {
       // Como al reportar: ocultar o eliminar el padre a la vez espera, o ya se ve aquí.
@@ -334,10 +334,12 @@ export async function createComment(request: Request, thread: ThreadRef & { pare
       data: { ...thread, ...image, authorId: viewer.id, body },
       select: nodeSelect(viewer),
     });
-    if (thread.parentId) await notifyReply(tx, thread.parentId, row.id, viewer.id);
+    const replied = thread.parentId ? await notifyReply(tx, thread.parentId, row.id, viewer.id) : [];
     // Después de la Respuesta: quien ya recibe REPLY no recibe además MENTION.
-    await notifyMentions(tx, text.mentioned.map((u) => u.id), row.id, viewer.id);
-    return { row };
+    const mentioned = await notifyMentions(tx, text.mentioned.map((u) => u.id), row.id, viewer.id);
+    // El push se ofrece una sola vez: con el primer Comentario de la cuenta (#83).
+    const offerPush = !commentPush && (await tx.comment.count({ where: { authorId: viewer.id } })) === 1;
+    return { row, notified: [...replied, ...mentioned], offerPush };
   }).catch(async (error) => {
     await discard();
     throw error;
@@ -346,8 +348,10 @@ export async function createComment(request: Request, thread: ThreadRef & { pare
   if ("blocked" in result) return fail("COMMENTS_BLOCKED", 403);
   if ("gone" in result) return fail("Comentario inexistente", 404);
   if ("wait" in result) return rateLimited(result.wait!);
+  // Tras responder: publicar no espera al servicio push.
+  after(() => pushNotifications(result.notified!, result.row!.id));
   return NextResponse.json(
-    { ...toNode(result.row), mentions: text.mentioned.map((u) => u.username) },
+    { ...toNode(result.row), mentions: text.mentioned.map((u) => u.username), offerPush: result.offerPush || undefined },
     { status: 201 },
   );
 }
@@ -471,12 +475,12 @@ export async function editComment(request: Request, id: string) {
   // Solo se avisa a quien no estaba mencionado antes de esta Edición (#78).
   const before = new Set(mentionedIn(comment.body));
   const added = text.mentioned.filter((u) => !before.has(u.username!)).map((u) => u.id);
-  const count = await prisma.$transaction(async (tx) => {
+  const notified = await prisma.$transaction(async (tx) => {
     const { count } = await tx.comment.updateMany({ where: { id, status: "VISIBLE" }, data: { body, editedAt } });
-    if (count > 0) await notifyMentions(tx, added, id, viewer.id);
-    return count;
+    return count > 0 ? notifyMentions(tx, added, id, viewer.id) : null;
   });
-  if (count === 0) return fail("Comentario inexistente", 404);
+  if (!notified) return fail("Comentario inexistente", 404);
+  after(() => pushNotifications(notified, id));
   return NextResponse.json({ body, editedAt, mentions: text.mentioned.map((u) => u.username) });
 }
 

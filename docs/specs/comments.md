@@ -134,6 +134,7 @@ Spec del ticket [#11](https://github.com/maxff77/manhwa/issues/11). Cómo se com
 | `POST /api/chapters/[chapterId]/comments` `{ body }` | sesión | Crea Comentario de primer nivel |
 | `POST /api/comments/[commentId]/replies` `{ body }` | sesión | Crea Respuesta; el padre debe ser visible |
 | `GET /api/comments/[commentId]/replies?cursor=&limit=` | público | Respuestas directas, cronológicas ascendentes |
+| `PUT /api/push/comments` `{ enabled }` | sesión | Enciende o apaga el push de Respuestas y Menciones de la cuenta (`User.commentPush`, apagado por defecto). El primer Comentario de la cuenta responde `offerPush: true` si está apagado |
 | `PUT /api/comments/[commentId]/reaction` `{ type }` | sesión | Idempotente: deja o cambia la Reacción |
 | `DELETE /api/comments/[commentId]/reaction` | sesión | Idempotente: la quita |
 | `GET /api/series/[seriesId]/reactions`, `GET /api/chapters/[chapterId]/reactions` | público | Conteos de la Reacción de Hilo y la propia si hay sesión |

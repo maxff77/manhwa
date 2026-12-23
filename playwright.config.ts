@@ -52,6 +52,8 @@ export default defineConfig({
       BETTER_AUTH_SECRET: process.env.BETTER_AUTH_SECRET,
       BETTER_AUTH_URL: BASE_URL,
       EMAIL_SENDER: "fake",
+      // Los envíos push se capturan en /api/test/pushes en vez de salir (#83).
+      PUSH_SENDER: "fake",
       COMMENT_IMAGES_DIR: process.env.COMMENT_IMAGES_DIR,
       // Proveedor OAuth falso (#27): los callbacks recorren el camino real
       // de Better Auth contra un proveedor local servido por la propia app.

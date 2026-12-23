@@ -191,6 +191,8 @@ model User {
   role                  UserRole  @default(USER)
   commentsBlockedAt     DateTime?
   commentsBlockedReason String?
+  /// Push de Respuestas y Menciones (#83). Apagado por defecto.
+  commentPush           Boolean   @default(false)
   createdAt             DateTime  @default(now())
   updatedAt             DateTime  @updatedAt
 

@@ -69,6 +69,8 @@ El job lee los Seguimientos una sola vez, al seleccionar las Series vencidas, y 
 
 ## Suscripciones push
 
+Las comparte el push opcional de Respuestas y Menciones (`docs/specs/comments.md`), que envía la app web al publicar o editar: el proceso web también necesita las claves VAPID. Sin ellas el envío falla y queda en el log, sin afectar a la publicación.
+
 - **Alta**: `POST /api/push/subscriptions` con `{ endpoint, keys: { p256dh, auth } }`. Requiere sesión. Upsert por `endpoint` único: el mismo dispositivo cambia de Usuario al iniciar sesión.
 - **Baja**: `DELETE /api/push/subscriptions` con `{ endpoint }`. También al cerrar sesión.
 - Un Usuario puede tener varias suscripciones (varios dispositivos); se envía a todas.
