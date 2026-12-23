@@ -110,10 +110,12 @@ Spec del ticket [#11](https://github.com/maxff77/manhwa/issues/11). Cómo se com
   "likedByMe": false,
   "replyCount": 12,
   "mentions": ["ana"],
+  "image": { "url": "/api/comments/cuid/image", "spoiler": false },
   "replies": []
 }
 ```
 
+- `image`: la Imagen adjunta, o `null` si no tiene o el Comentario está eliminado.
 - `mentions`: los username mencionados que existen, en minúsculas; la UI resalta solo esos.
 - `replies` trae hasta **2 Respuestas directas**, las más viejas, como vista previa.
 - `status` solo es `HIDDEN` para el autor del Comentario o para Moderadores; el resto no recibe el nodo.
@@ -138,6 +140,7 @@ Spec del ticket [#11](https://github.com/maxff77/manhwa/issues/11). Cómo se com
 | `PUT` / `DELETE` en esas dos rutas | sesión | Deja, cambia o quita la Reacción de Hilo |
 | `GET /api/series/[seriesId]/participants`, `GET /api/chapters/[chapterId]/participants` | sesión | `{ items: [{ username, image }] }`: quienes han comentado en el Hilo, sin quien consulta; alimenta las sugerencias al escribir `@` |
 | `GET /api/comments/[commentId]` | público | El nodo y `thread` (la URL de su Hilo), para el permalink |
+| `GET /api/comments/[commentId]/image` | público | La Imagen adjunta en WebP, sin caché; `404` si quien consulta no ve el Comentario o está eliminado |
 | `PATCH /api/comments/[commentId]` `{ body }` | autor | Edita dentro de los 15 minutos; devuelve `{ body, editedAt, mentions }`; fuera de plazo `403 EDIT_WINDOW_CLOSED` |
 | `DELETE /api/comments/[commentId]` | autor o Moderador | Elimina; el autor borra el cuerpo, el Moderador lo conserva |
 | `POST /api/comments/[commentId]/reports` `{ reason, note? }` | sesión | Reporta; no el propio; único por Usuario |
@@ -152,6 +155,7 @@ Spec del ticket [#11](https://github.com/maxff77/manhwa/issues/11). Cómo se com
 | `POST /api/auth/is-username-available` `{ username }` | público | Disponibilidad, del plugin `username` de Better Auth |
 | `POST /api/auth/update-user` `{ username }` | sesión | Elige username si aún no tiene, con `immutableUsername: true` |
 
+- Los tres `POST` de Comentario y Respuesta aceptan además `multipart/form-data` con `body`, `image` y `spoiler` (`"true"`). Errores de la imagen: `400 IMAGE_TOO_LARGE`, `400 INVALID_IMAGE`, `403 ACCOUNT_TOO_NEW` y `429` al pasar de 10 al día.
 - `PUT`/`DELETE` de Reacción en un Comentario devuelven `{ likeCount, reactions, myReaction }`.
 - `POST` de Comentario o Respuesta → `201` con el nodo. `POST` de Reporte → `201 { "id", "status": "OPEN" }`.
 - `PATCH` de moderación, `PATCH` de Notificación y bloqueo/desbloqueo → `204`.
@@ -251,6 +255,11 @@ model Comment {
   createdAt DateTime      @default(now())
   updatedAt DateTime      @updatedAt
   editedAt  DateTime?
+
+  imageKey     String?
+  imageType    String?
+  imageBytes   Int?
+  imageSpoiler Boolean @default(false)
 
   moderatedById String?
   moderatedAt   DateTime?

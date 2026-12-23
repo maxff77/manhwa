@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { CommentReportReason } from "@/generated/prisma/enums";
 import type { Prisma } from "@/generated/prisma/client";
 import { EDIT_WINDOW_MS } from "@/lib/comment-edit";
+import { getImage, IMAGE_TYPE, imageOf, MAX_IMAGE_BYTES, putImage, reencode, removeImage } from "@/lib/comment-images";
 import { prisma } from "@/lib/db";
 import { MAX_MENTIONS, mentionedIn } from "@/lib/mentions";
 import { notifyMentions, notifyReply } from "@/lib/notifications";
@@ -40,6 +41,8 @@ const leafSelect = (viewer: Viewer) =>
     editedAt: true,
     deletedAt: true,
     likeCount: true,
+    imageKey: true,
+    imageSpoiler: true,
     // Solo `@username` y avatar salen de la base: ni `name` ni email.
     author: { select: { username: true, image: true, role: true } },
     _count: { select: { replies: { where: visibleWhere(viewer) } } },
@@ -64,13 +67,14 @@ function toNode({ replies, ...row }: Row) {
   return { ...toLeaf(row), replies: replies.map(toLeaf) };
 }
 
-function toLeaf({ author, _count, deletedAt, ...row }: Leaf) {
+function toLeaf({ author, _count, deletedAt, imageKey, imageSpoiler, ...row }: Leaf) {
   // Lo eliminado estando oculto sigue `HIDDEN` en la base para no devolver su rama (#80).
   const deleted = row.status === "DELETED" || deletedAt !== null;
   return {
     ...row,
     status: deleted ? ("DELETED" as const) : row.status,
     body: deleted ? "" : row.body,
+    image: deleted ? null : imageOf({ id: row.id, imageKey, imageSpoiler }),
     likeCount: deleted ? 0 : row.likeCount,
     author: author && {
       username: author.username,
@@ -258,10 +262,11 @@ async function usersNamed(usernames: string[]) {
   return prisma.user.findMany({ where: { username: { in: usernames } }, select: { id: true, username: true } });
 }
 
+const bodyField = async (request: Request) =>
+  ((await request.json().catch(() => null)) as { body?: unknown } | null)?.body;
+
 /** El texto de un Comentario ya limpio y a quién menciona (#78), o la respuesta 400 que lo rechaza. */
-async function readBody(request: Request) {
-  const payload: unknown = await request.json().catch(() => null);
-  const raw = (payload as { body?: unknown } | null)?.body;
+async function readBody(raw: unknown) {
   if (typeof raw !== "string") return fail("body debe ser texto", 400);
   // Texto plano: se conservan los saltos de línea y se quita el resto de controles.
   const body = raw.replace(/\r\n?/g, "\n").replace(/(?!\n)\p{Cc}/gu, "").trim();
@@ -276,10 +281,33 @@ export async function createComment(request: Request, thread: ThreadRef & { pare
   const viewer = (await getSession())?.user;
   if (!viewer) return fail("sesión requerida", 401);
 
-  const text = await readBody(request);
+  // ponytail: sin `Content-Length` (envío por trozos) el cuerpo se lee entero antes de medirlo;
+  // el tope de verdad en ese caso lo pone el proxy de delante.
+  if (Number(request.headers.get("content-length")) > MAX_IMAGE_BYTES + 64 * 1024) return fail("IMAGE_TOO_LARGE", 400);
+  // Con Imagen adjunta (#81) llega como multipart; sin ella, como JSON.
+  const form = request.headers.get("content-type")?.startsWith("multipart/form-data")
+    ? await request.formData().catch(() => null)
+    : null;
+  const text = await readBody(form ? form.get("body") : await bodyField(request));
   if (text instanceof NextResponse) return text;
   const { body } = text;
   if (!viewer.username) return fail("USERNAME_REQUIRED", 409);
+
+  const file = form?.get("image");
+  let image: { imageKey: string; imageType: string; imageBytes: number; imageSpoiler: boolean } | undefined;
+  if (file instanceof Blob) {
+    if (Date.now() - viewer.createdAt.getTime() < DAY * 1000) return fail("ACCOUNT_TOO_NEW", 403);
+    if (file.size > MAX_IMAGE_BYTES) return fail("IMAGE_TOO_LARGE", 400);
+    const data = await reencode(file);
+    if (!data) return fail("INVALID_IMAGE", 400);
+    // Se sube antes de la transacción (no se espera a R2 con el cerrojo tomado) y se borra si no se publica.
+    image = {
+      imageKey: await putImage(data),
+      imageType: IMAGE_TYPE,
+      imageBytes: data.length,
+      imageSpoiler: form!.get("spoiler") === "true",
+    };
+  }
 
   const result = await prisma.$transaction(async (tx) => {
     // Un cerrojo por cuenta: sin él, dos envíos a la vez pasan los dos el conteo.
@@ -292,17 +320,21 @@ export async function createComment(request: Request, thread: ThreadRef & { pare
       const [parent] = await tx.$queryRaw<{ status: string }[]>`SELECT status::text FROM comments WHERE id = ${thread.parentId} FOR SHARE`;
       if (parent?.status !== "VISIBLE") return { gone: true as const };
     }
-    const wait = await secondsToWait(tx, viewer);
+    const wait = Math.max(await secondsToWait(tx, viewer), image ? await secondsToImage(tx, viewer.id) : 0);
     if (wait > 0) return { wait };
     const row = await tx.comment.create({
-      data: { ...thread, authorId: viewer.id, body },
+      data: { ...thread, ...image, authorId: viewer.id, body },
       select: nodeSelect(viewer),
     });
     if (thread.parentId) await notifyReply(tx, thread.parentId, row.id, viewer.id);
     // Después de la Respuesta: quien ya recibe REPLY no recibe además MENTION.
     await notifyMentions(tx, text.mentioned.map((u) => u.id), row.id, viewer.id);
     return { row };
+  }).catch(async (error) => {
+    if (image) await removeImage(image.imageKey);
+    throw error;
   });
+  if (image && !("row" in result)) await removeImage(image.imageKey);
   if ("blocked" in result) return fail("COMMENTS_BLOCKED", 403);
   if ("gone" in result) return fail("Comentario inexistente", 404);
   if ("wait" in result) return rateLimited(result.wait!);
@@ -336,6 +368,20 @@ async function secondsToWait(tx: Prisma.TransactionClient, author: { id: string;
     select: { createdAt: true },
   });
   return untilFree(recent, limits, now);
+}
+
+const IMAGES_PER_DAY = 10;
+
+/** Lo mismo para las imágenes (#81): 10 al día, contando las de Comentarios ya eliminados. */
+async function secondsToImage(tx: Prisma.TransactionClient, authorId: string) {
+  const now = Date.now();
+  const recent = await tx.comment.findMany({
+    where: { authorId, imageBytes: { not: null }, createdAt: { gt: new Date(now - DAY * 1000) } },
+    orderBy: { createdAt: "desc" },
+    take: IMAGES_PER_DAY,
+    select: { createdAt: true },
+  });
+  return untilFree(recent, [[DAY, IMAGES_PER_DAY]], now);
 }
 
 /** Segundos hasta que quepa otra fila; `recent` va de la más nueva a la más vieja. */
@@ -380,6 +426,13 @@ export async function deleteComment(id: string) {
       data: { status: "RESOLVED", resolvedAt: now, resolvedById: own ? null : viewer.id },
     });
   });
+  // Fuera de la transacción, y la clave se vacía después: si el borrado falla, repetir el DELETE lo reintenta.
+  // ponytail: sin reintento automático, y un borrado en cascada (Serie o Capítulo, solo por SQL hoy) no toca el archivo. Un barrido de claves huérfanas si llega a pasar.
+  const pending = await prisma.comment.findFirst({ where: { id, deletedAt: { not: null }, imageKey: { not: null } }, select: { imageKey: true } });
+  if (pending) {
+    await removeImage(pending.imageKey!);
+    await prisma.comment.update({ where: { id }, data: { imageKey: null } });
+  }
   return new NextResponse(null, { status: 204 });
 }
 
@@ -403,7 +456,7 @@ export async function editComment(request: Request, id: string) {
   const editedAt = new Date();
   if (editedAt.getTime() - comment.createdAt.getTime() > EDIT_WINDOW_MS) return fail("EDIT_WINDOW_CLOSED", 403);
 
-  const text = await readBody(request);
+  const text = await readBody(await bodyField(request));
   if (text instanceof NextResponse) return text;
   const { body } = text;
   // Condicional: si se ocultó o eliminó entre la lectura y esta escritura, no se toca.
@@ -583,5 +636,23 @@ export async function reportComment(request: Request, commentId: string) {
     if (wait > 0) return rateLimited(wait);
     const { id, status } = await tx.commentReport.create({ data: { ...key, reason, note } });
     return NextResponse.json({ id, status }, { status: 201 });
+  });
+}
+
+/**
+ * Sirve la Imagen adjunta con la visibilidad del Comentario (#81). `no-store`:
+ * una copia en caché seguiría viéndose después de ocultarlo.
+ */
+export async function serveImage(id: string) {
+  const viewer: Viewer = (await getSession())?.user ?? null;
+  if (!(await branchOpen(viewer, id))) return fail("Imagen inexistente", 404);
+  const row = await prisma.comment.findFirst({
+    where: { id, status: { not: "DELETED" }, deletedAt: null, series: { deletedAt: null } },
+    select: { imageKey: true },
+  });
+  const data = row?.imageKey ? await getImage(row.imageKey) : null;
+  if (!data) return fail("Imagen inexistente", 404);
+  return new NextResponse(data, {
+    headers: { "Content-Type": IMAGE_TYPE, "Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff" },
   });
 }

@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 
 import type { Prisma } from "@/generated/prisma/client";
+import { imageOf } from "@/lib/comment-images";
 import { deleteComment } from "@/lib/comments";
 import { prisma } from "@/lib/db";
 import { getSession } from "@/lib/session";
@@ -24,18 +25,24 @@ const commentSelect = {
   status: true,
   deletedAt: true,
   createdAt: true,
+  imageKey: true,
+  imageSpoiler: true,
   author: { select: { username: true, image: true, commentsBlockedAt: true } },
 } satisfies Prisma.CommentSelect;
 
 type QueuedComment = Prisma.CommentGetPayload<{ select: typeof commentSelect }>;
 
 /** El cuerpo de lo eliminado se conserva para auditoría, pero la API nunca lo sirve. */
-const served = ({ author, deletedAt, ...comment }: QueuedComment) => ({
-  ...comment,
-  status: deletedAt ? ("DELETED" as const) : comment.status,
-  body: deletedAt || comment.status === "DELETED" ? "" : comment.body,
-  author: author && { username: author.username, image: author.image, blocked: author.commentsBlockedAt !== null },
-});
+const served = ({ author, deletedAt, imageKey, imageSpoiler, ...comment }: QueuedComment) => {
+  const deleted = deletedAt !== null || comment.status === "DELETED";
+  return {
+    ...comment,
+    image: deleted ? null : imageOf({ id: comment.id, imageKey, imageSpoiler }),
+    status: deletedAt ? ("DELETED" as const) : comment.status,
+    body: deleted ? "" : comment.body,
+    author: author && { username: author.username, image: author.image, blocked: author.commentsBlockedAt !== null },
+  };
+};
 
 /**
  * La cadena de padres de un Comentario, de la raíz al más cercano.

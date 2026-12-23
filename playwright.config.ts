@@ -1,3 +1,6 @@
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+
 import { defineConfig, devices } from "@playwright/test";
 
 const DATABASE_URL =
@@ -5,6 +8,9 @@ const DATABASE_URL =
   "postgresql://manhwa:manhwa@localhost:5434/manhwa_test?schema=public";
 
 process.env.DATABASE_URL = DATABASE_URL;
+
+// Las imágenes de Comentarios van a disco en vez de R2: los tests miran el archivo.
+process.env.COMMENT_IMAGES_DIR ??= join(tmpdir(), "suki-comment-images-test");
 
 const PORT = 3100;
 const BASE_URL = `http://127.0.0.1:${PORT}`;
@@ -46,6 +52,7 @@ export default defineConfig({
       BETTER_AUTH_SECRET: process.env.BETTER_AUTH_SECRET,
       BETTER_AUTH_URL: BASE_URL,
       EMAIL_SENDER: "fake",
+      COMMENT_IMAGES_DIR: process.env.COMMENT_IMAGES_DIR,
       // Proveedor OAuth falso (#27): los callbacks recorren el camino real
       // de Better Auth contra un proveedor local servido por la propia app.
       OAUTH_PROVIDER: "fake",

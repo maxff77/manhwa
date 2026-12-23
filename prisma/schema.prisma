@@ -396,6 +396,12 @@ model Comment {
   /// Última Edición del autor; null si nunca se editó.
   editedAt  DateTime?
 
+  /// Imagen adjunta (#81). `imageKey` se vacía al borrar el archivo; `imageBytes` se conserva para que el cupo diario no se recupere.
+  imageKey     String?
+  imageType    String?
+  imageBytes   Int?
+  imageSpoiler Boolean @default(false)
+
   moderatedById String?
   moderatedAt   DateTime?
   deletedById   String?
