@@ -157,3 +157,18 @@ test("PNG y WebP valen, el animado no, y la imagen de una Respuesta sigue la vis
     await anon.dispose();
   }
 });
+
+test("más de una imagen, o un campo image que no es un archivo, se rechaza (#81)", async ({ request }) => {
+  const serie = await cuentaAntigua(request);
+  const png = new File([new Uint8Array(await jpegGrande())], "a.jpg", { type: "image/jpeg" });
+
+  for (const images of [[png, png], ["no soy un archivo"]]) {
+    const form = new FormData();
+    form.append("body", "mirad");
+    for (const image of images) form.append("image", image);
+    const response = await request.post(`/api/series/${serie.id}/comments`, { multipart: form });
+    expect(response.status()).toBe(400);
+    expect(await response.json()).toEqual({ error: "INVALID_IMAGE" });
+  }
+  expect(await prisma.comment.count()).toBe(0);
+});

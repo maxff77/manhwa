@@ -293,9 +293,12 @@ export async function createComment(request: Request, thread: ThreadRef & { pare
   const { body } = text;
   if (!viewer.username) return fail("USERNAME_REQUIRED", 409);
 
-  const file = form?.get("image");
+  // Una sola imagen por Comentario y siempre como archivo: lo demás se rechaza, no se ignora.
+  const files = form?.getAll("image") ?? [];
+  const file = files[0];
+  if (files.length > 1 || typeof file === "string") return fail("INVALID_IMAGE", 400);
   let image: { imageKey: string; imageType: string; imageBytes: number; imageSpoiler: boolean } | undefined;
-  if (file instanceof Blob) {
+  if (file) {
     if (Date.now() - viewer.createdAt.getTime() < DAY * 1000) return fail("ACCOUNT_TOO_NEW", 403);
     if (file.size > MAX_IMAGE_BYTES) return fail("IMAGE_TOO_LARGE", 400);
     const data = await reencode(file);
@@ -308,6 +311,11 @@ export async function createComment(request: Request, thread: ThreadRef & { pare
       imageSpoiler: form!.get("spoiler") === "true",
     };
   }
+
+  // Si falla el descarte, queda un huérfano: no debe tapar la respuesta ni el error original.
+  const discard = async () => {
+    if (image) await removeImage(image.imageKey).catch((error) => console.error("imagen huérfana", image.imageKey, error));
+  };
 
   const result = await prisma.$transaction(async (tx) => {
     // Un cerrojo por cuenta: sin él, dos envíos a la vez pasan los dos el conteo.
@@ -331,10 +339,10 @@ export async function createComment(request: Request, thread: ThreadRef & { pare
     await notifyMentions(tx, text.mentioned.map((u) => u.id), row.id, viewer.id);
     return { row };
   }).catch(async (error) => {
-    if (image) await removeImage(image.imageKey);
+    await discard();
     throw error;
   });
-  if (image && !("row" in result)) await removeImage(image.imageKey);
+  if (!("row" in result)) await discard();
   if ("blocked" in result) return fail("COMMENTS_BLOCKED", 403);
   if ("gone" in result) return fail("Comentario inexistente", 404);
   if ("wait" in result) return rateLimited(result.wait!);
