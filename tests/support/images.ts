@@ -1,5 +1,7 @@
 import { createServer, type Server } from "node:http";
 
+import sharp from "sharp";
+
 /** PNG 1×1 transparente: fixture de Página servida en local, cero red externa (v1.md). */
 const PNG_1x1 = Buffer.from(
   "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==",
@@ -16,9 +18,13 @@ export interface ImageFixture {
 /**
  * Servidor estático local de imágenes para la suite del lector. Las rutas bajo
  * `/roto/` responden 404 para ejercitar el reintento y el placeholder; el resto
- * responde el PNG con CORS abierto para poder medir dimensiones naturales.
+ * responde el PNG con CORS abierto para poder medir dimensiones naturales. Las
+ * rutas bajo `/ancho/` responden una imagen horizontal (2×1).
  */
-export async function startImageFixture(): Promise<ImageFixture> {
+export async function startImageFixture(port = 0): Promise<ImageFixture> {
+  const wide = await sharp({ create: { width: 2, height: 1, channels: 3, background: "#fff" } })
+    .png()
+    .toBuffer();
   const server: Server = createServer((req, res) => {
     const path = req.url ?? "/";
     // Una Página rota responde 404 también con cache-buster: el reintento
@@ -30,17 +36,18 @@ export async function startImageFixture(): Promise<ImageFixture> {
     }
     // Las rutas bajo `/lento/` tardan 1,5 s: dejan una cola de Descargas en marcha el tiempo justo para cancelarla (#55).
     const delay = path.startsWith("/lento/") ? 1500 : 0;
+    const body = path.startsWith("/ancho/") ? wide : PNG_1x1;
     setTimeout(() => {
       res.writeHead(200, {
         "Content-Type": "image/png",
-        "Content-Length": String(PNG_1x1.length),
+        "Content-Length": String(body.length),
         "Access-Control-Allow-Origin": "*",
         "Cache-Control": "no-store",
       });
-      res.end(PNG_1x1);
+      res.end(body);
     }, delay);
   });
-  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+  await new Promise<void>((resolve) => server.listen(port, "127.0.0.1", resolve));
   const address = server.address();
   if (address === null || typeof address === "string") {
     throw new Error("El servidor de imágenes no expuso un puerto");

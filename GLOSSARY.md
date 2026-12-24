@@ -44,6 +44,10 @@ _Avoid_: episodio
 Cada imagen que compone un Capítulo; es la unidad de lectura y de caché.
 _Avoid_: imagen, slide
 
+**Página oculta**:
+Página que se conserva pero no se entrega al Usuario por ser publicidad. No cuenta en la numeración ni en el total del Capítulo.
+_Avoid_: página borrada, página filtrada
+
 **Biblioteca**:
 El conjunto de Series que un Usuario sigue, junto con su Progreso y sus Colecciones.
 _Avoid_: lista, favoritos, librería

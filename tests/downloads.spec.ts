@@ -380,3 +380,40 @@ test("cerrar sesión purga las Descargas y el manifiesto", async ({ page }) => {
     await images.close();
   }
 });
+
+test("ocultar una Página deja la Descarga ya hecha como desactualizada y se sigue leyendo entera (#85)", async ({
+  page,
+}) => {
+  const images = await startImageFixture();
+  try {
+    const { pages } = await serieConCapitulo(images);
+    await entrar(page);
+    await page.goto("/");
+    await waitForServiceWorker(page);
+    await descargarCapitulo(page, "academia-de-la-ascension", "capitulo-1", 1);
+
+    await prisma.page.update({ where: { id: pages[0].id }, data: { hidden: true } });
+    await page.goto("/series/academia-de-la-ascension/capitulo/capitulo-1");
+    await expect(page.getByTestId("lector-posicion")).toContainText("1/6");
+
+    const state = () =>
+      page.evaluate(
+        () =>
+          new Promise<string>((resolve) => {
+            const open = indexedDB.open("manhwa-downloads", 1);
+            open.onsuccess = () => {
+              const db = open.result;
+              const get = db.transaction("chapters").objectStore("chapters").getAll();
+              get.onsuccess = () => {
+                db.close();
+                resolve((get.result[0] as { state: string }).state);
+              };
+            };
+          }),
+      );
+    await expect.poll(state).toBe("desactualizado");
+    expect(await cachedPages(page)).toContain(`/api/offline/pages/${pages[0].id}`);
+  } finally {
+    await images.close();
+  }
+});

@@ -35,6 +35,10 @@ En cada `getChapterPages` exitoso, el pipeline reemplaza el conjunto por posici�
 
 Un fallo del adapter no toca la DB: el contrato nunca devuelve listas parciales.
 
+### Publicidad horizontal al inicio (#85)
+
+Una imagen más ancha que alta en la posición 0 o 1 se marca `hidden`: se conserva en la base y el manifiesto no la entrega. Las dimensiones se guardan y la imagen solo se vuelve a descargar si cambia `sourceUrl`. Si no se puede descargar o leer en 5 s, se muestra y queda guardada como 0×0, sin reintento; si se ocultaran todas, se muestran todas. `Progress.page` sigue siendo la `position`.
+
 ## Modo caché (fallback)
 
 ### Transición

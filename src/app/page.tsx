@@ -125,9 +125,11 @@ function loadContinue(userId: string): Promise<ContinueRow[]> {
     SELECT s."slug", s."title", s."coverSourceUrl" AS "coverUrl", s."status"::text AS "status",
            COALESCE(nxt."externalId", cur."externalId") AS "externalId",
            COALESCE(nxt."number", cur."number") AS "number",
-           CASE WHEN r."chapterId" IS NULL THEN p."page" END AS "page",
            CASE WHEN r."chapterId" IS NULL
-                THEN (SELECT count(*)::int FROM "pages" pg WHERE pg."chapterId" = cur."id") END AS "total"
+                THEN (SELECT count(*)::int FROM "pages" pg
+                       WHERE pg."chapterId" = cur."id" AND NOT pg."hidden" AND pg."position" < p."page") END AS "page",
+           CASE WHEN r."chapterId" IS NULL
+                THEN (SELECT count(*)::int FROM "pages" pg WHERE pg."chapterId" = cur."id" AND NOT pg."hidden") END AS "total"
     FROM "progress" p
     JOIN "series" s ON s."id" = p."seriesId"
     JOIN "chapters" cur ON cur."id" = p."chapterId"

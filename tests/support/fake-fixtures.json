@@ -1,0 +1,12 @@
+{
+  "search": {},
+  "series": {},
+  "chapters": {},
+  "pages": {
+    "publicidad/capitulo-1": [
+      { "position": 0, "url": "http://127.0.0.1:3199/ancho/anuncio.png" },
+      { "position": 1, "url": "http://127.0.0.1:3199/p/1.png" },
+      { "position": 2, "url": "http://127.0.0.1:3199/p/2.png" }
+    ]
+  }
+}

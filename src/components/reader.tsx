@@ -354,6 +354,13 @@ export function Reader() {
     // termina no se guarda nada: el scroll del arranque pisaría la posición
     // previa con la cima antes de haberla leído.
     restoring.current = true;
+    // El Progreso (local y servidor) guarda la `position` de la Página, no su
+    // índice: con Páginas ocultas (#85) no coinciden. Aquí dentro se usan índices.
+    const positionOf = (index: number) => pages[index]?.position ?? index;
+    const indexOf = (position: number) => {
+      const at = pages.findIndex((p) => p.position >= position);
+      return at === -1 ? pages.length - 1 : at;
+    };
     // Umbral de lectura de esta visita: ver `sendProgress`.
     let startPage = 0;
     let pastStart = false;
@@ -392,8 +399,10 @@ export function Reader() {
             : remote
               ? { page: remote.page, off: 0 }
               : null;
-        const fig = target ? figures.current[target.page] : null;
-        if (fig) window.scrollTo(0, fig.offsetTop + (target!.off || 0));
+        const at = target ? indexOf(target.page) : -1;
+        const fig = figures.current[at];
+        // Si la imagen guardada ya no se entrega, su offset no vale.
+        if (fig) window.scrollTo(0, fig.offsetTop + (positionOf(at) === target!.page ? target!.off || 0 : 0));
         // El salto de la restauración no cuenta como «bajar leyendo».
         lastY.current = window.scrollY;
         atEnd = reachedEnd(window.scrollY);
@@ -407,7 +416,7 @@ export function Reader() {
     let pending: ReturnType<typeof setTimeout> | null = null;
     // La última Página que ESTE lector escribió. Arranca en la del servidor
     // para no reenviarla al salir y pisar la de otro dispositivo.
-    let sentPage = remote?.page ?? -1;
+    let sentPage = remote ? indexOf(remote.page) : -1;
     // El cleanup corre cuando Next ya desmontó las figuras: `indexAt` leería
     // `offsetTop` 0 y mandaría la Página 0 sobre la guardada. La posición viva
     // se anota en cada scroll y el flush usa esa, no el DOM.
@@ -416,11 +425,12 @@ export function Reader() {
       if (!loggedInRef.current || page === sentPage) return;
       sentPage = page;
       lastSent = Date.now();
-      serverPos.current = { externalId, page };
+      const position = positionOf(page);
+      serverPos.current = { externalId, page: position };
       void fetch(`/api/series/${slug}/progress`, {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ chapterId, page }),
+        body: JSON.stringify({ chapterId, page: position }),
         keepalive: true,
       })
         .then((res) => {
@@ -428,13 +438,13 @@ export function Reader() {
           // 5xx o 401 online: la posición espera en la cola; el vaciado decide
           // (reintento en el 5xx, purga o login en el 401).
           if (res.status >= 500) sentPage = -1;
-          if (res.status >= 500 || res.status === 401) void enqueueProgress(slug, chapterId, page);
+          if (res.status >= 500 || res.status === 401) void enqueueProgress(slug, chapterId, position);
         })
         .catch(() => {
           // Sin red: el offset local cubre este dispositivo y la posición
           // espera en la cola de Progreso (#36) hasta que vuelva la red.
           sentPage = -1;
-          void enqueueProgress(slug, chapterId, page);
+          void enqueueProgress(slug, chapterId, position);
         });
     };
     const sendProgress = (page: number, now = false) => {
@@ -478,7 +488,7 @@ export function Reader() {
       if (byPermalink && !pastStart) startPage = Math.min(startPage, page);
       const off = Math.max(0, y - (figures.current[page]?.offsetTop ?? 0));
       live = { page, off };
-      idbPut(readerDb.current, "pos", chapterId, { page, off });
+      idbPut(readerDb.current, "pos", chapterId, { page: positionOf(page), off });
       sendProgress(page);
       const end = reachedEnd(y);
       if (end && !atEnd) markRead();
@@ -655,7 +665,7 @@ export function Reader() {
               {broken ? (
                 <div className="absolute inset-0 grid place-items-center">
                   <div className="flex flex-col items-center gap-3 px-4 text-center">
-                    <p className="text-sm text-muted">No se pudo cargar la Página {p.position + 1}.</p>
+                    <p className="text-sm text-muted">No se pudo cargar la Página {i + 1}.</p>
                     <Button
                       size="sm"
                       variant="secondary"
@@ -673,7 +683,7 @@ export function Reader() {
               ) : want ? (
                 <PageImg
                   src={src}
-                  alt={`Página ${p.position + 1}`}
+                  alt={`Página ${i + 1}`}
                   decoding="async"
                   referrerPolicy="no-referrer"
                   className="size-full object-cover"

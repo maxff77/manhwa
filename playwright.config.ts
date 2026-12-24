@@ -49,6 +49,8 @@ export default defineConfig({
     env: {
       DATABASE_URL,
       SOURCE_ADAPTER: "fake",
+      // Listados de Páginas para probar la apertura real de un Capítulo (#85).
+      FAKE_FIXTURES_FILE: "tests/support/fake-fixtures.json",
       BETTER_AUTH_SECRET: process.env.BETTER_AUTH_SECRET,
       BETTER_AUTH_URL: BASE_URL,
       EMAIL_SENDER: "fake",

@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { syncChapterPages } from "@/ingest/pages";
+import { syncChapterPages, visiblePages } from "@/ingest/pages";
 import { prisma } from "@/lib/db";
 import { pageUrl } from "@/lib/image-url";
 import { getSourceAdapter } from "@/sources/registry";
@@ -59,11 +59,7 @@ export async function GET(_request: Request, { params }: Params) {
     return NextResponse.json({ error: "La Fuente no entregó las Páginas" }, { status: 502 });
   }
 
-  const pages = await prisma.page.findMany({
-    where: { chapterId: chapter.id },
-    orderBy: { position: "asc" },
-    select: { id: true, position: true },
-  });
+  const pages = await visiblePages(prisma, chapter.id);
   // Lista completa para el selector del lector; los vecinos salen de ella
   // (misma Serie y Fuente: identidad completa).
   const chapters = await prisma.chapter.findMany({

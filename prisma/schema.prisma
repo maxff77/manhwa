@@ -172,6 +172,10 @@ model Page {
   status    PageStatus @default(PENDING)
   mimeType  String?
   bytes     Int?
+  width     Int?
+  height    Int?
+  /// Publicidad al inicio del Capítulo (#85): se conserva, pero no se entrega.
+  hidden    Boolean    @default(false)
   updatedAt DateTime   @updatedAt
 
   chapter Chapter @relation(fields: [chapterId], references: [id], onDelete: Cascade)
