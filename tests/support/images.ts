@@ -8,6 +8,18 @@ const PNG_1x1 = Buffer.from(
   "base64",
 );
 
+/** Imagen vertical de bloques; `numero` cambia solo una esquina, como el número escrito en un anuncio. */
+function blocks(seed: number, numero = 0) {
+  const data = Buffer.alloc(64 * 128);
+  for (let y = 0; y < 128; y++) {
+    for (let x = 0; x < 64; x++) {
+      const corner = x >= 56 && y >= 120;
+      data[y * 64 + x] = corner ? numero * 80 : ((((x >> 3) + 1) * 73 + ((y >> 3) + 1) * 151) * seed) % 256;
+    }
+  }
+  return sharp(data, { raw: { width: 64, height: 128, channels: 1 } }).png().toBuffer();
+}
+
 export interface ImageFixture {
   origin: string;
   /** URL de una Página; `fail` la hace responder 404 siempre. */
@@ -19,12 +31,16 @@ export interface ImageFixture {
  * Servidor estático local de imágenes para la suite del lector. Las rutas bajo
  * `/roto/` responden 404 para ejercitar el reintento y el placeholder; el resto
  * responde el PNG con CORS abierto para poder medir dimensiones naturales. Las
- * rutas bajo `/ancho/` responden una imagen horizontal (2×1).
+ * rutas bajo `/ancho/` responden una imagen horizontal (2×1); `/anuncio/1` y
+ * `/anuncio/2` son el mismo anuncio con otro número y `/historia/` es otra imagen.
  */
 export async function startImageFixture(port = 0): Promise<ImageFixture> {
   const wide = await sharp({ create: { width: 2, height: 1, channels: 3, background: "#fff" } })
     .png()
     .toBuffer();
+  const ad1 = await blocks(1, 1);
+  const ad2 = await blocks(1, 2);
+  const story = await blocks(5);
   const server: Server = createServer((req, res) => {
     const path = req.url ?? "/";
     // Una Página rota responde 404 también con cache-buster: el reintento
@@ -36,7 +52,15 @@ export async function startImageFixture(port = 0): Promise<ImageFixture> {
     }
     // Las rutas bajo `/lento/` tardan 1,5 s: dejan una cola de Descargas en marcha el tiempo justo para cancelarla (#55).
     const delay = path.startsWith("/lento/") ? 1500 : 0;
-    const body = path.startsWith("/ancho/") ? wide : PNG_1x1;
+    const body = path.startsWith("/ancho/")
+      ? wide
+      : path.startsWith("/anuncio/1")
+        ? ad1
+        : path.startsWith("/anuncio/2")
+          ? ad2
+          : path.startsWith("/historia/")
+            ? story
+            : PNG_1x1;
     setTimeout(() => {
       res.writeHead(200, {
         "Content-Type": "image/png",

@@ -35,9 +35,16 @@ En cada `getChapterPages` exitoso, el pipeline reemplaza el conjunto por posici�
 
 Un fallo del adapter no toca la DB: el contrato nunca devuelve listas parciales.
 
-### Publicidad horizontal al inicio (#85)
+### Publicidad al inicio y al final (#85, #86)
 
-Una imagen más ancha que alta en la posición 0 o 1 se marca `hidden`: se conserva en la base y el manifiesto no la entrega. Las dimensiones se guardan y la imagen solo se vuelve a descargar si cambia `sourceUrl`. Si no se puede descargar o leer en 5 s, se muestra y queda guardada como 0×0, sin reintento; si se ocultaran todas, se muestran todas. `Progress.page` sigue siendo la `position`.
+Una Página se marca `hidden` (se conserva en la base y el manifiesto no la entrega) por una de dos reglas:
+
+- **Forma:** más ancha que alta en la posición 0 o 1.
+- **Lista:** en las 2 primeras o 2 últimas posiciones, su huella visual se parece a una de `src/ingest/ad-list.ts`. La huella es un dHash de 256 bits (gris, 17×16) y el umbral es 20 bits distintos.
+
+Dimensiones y huella se guardan, y la imagen solo se vuelve a descargar si cambia `sourceUrl`; la lista se compara en cada apertura. Si no se puede descargar o leer en 5 s, se muestra y queda como 0×0 sin huella, sin reintento (tampoco se compara luego con la lista). Las Páginas de los extremos guardadas sin huella antes de #86 se descargan una vez más; si falla, conservan sus medidas. La lista está vacía hasta confirmar el primer anuncio. Si se ocultaran todas, se muestran todas. `Progress.page` sigue siendo la `position`.
+
+Umbral, medido el 2026-12-24: dos imágenes casi iguales de Capítulos distintos dieron 1; el anuncio de ejemplo contra 169 imágenes de extremos de otras Series, 99 o más, y contra las de Capítulos vecinos de su Serie, 96 o más. **Sin medir:** el mismo anuncio con otro número.
 
 ## Modo caché (fallback)
 

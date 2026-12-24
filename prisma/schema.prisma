@@ -174,7 +174,9 @@ model Page {
   bytes     Int?
   width     Int?
   height    Int?
-  /// Publicidad al inicio del Capítulo (#85): se conserva, pero no se entrega.
+  /// Huella visual de las Páginas de los extremos (#86).
+  hash      String?
+  /// Publicidad (#85, #86): se conserva, pero no se entrega.
   hidden    Boolean    @default(false)
   updatedAt DateTime   @updatedAt
 
