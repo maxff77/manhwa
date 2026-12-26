@@ -5,7 +5,7 @@ Spec del ticket [#16](https://github.com/maxff77/manhwa/issues/16). Cómo se nav
 ## Alcance
 
 - **Entra en v1**: filtros por género y estado, orden alfabético y por último Capítulo, endpoint de géneros, inicio y página del Catálogo.
-- **No entra**: filtros por tipo, demografía, año, autores o contenido erótico (ninguno se pobla en v1 con Olympus); orden por popularidad; valoraciones; recomendaciones personalizadas. Ver «Fuera de alcance».
+- **No entra**: filtros por tipo, demografía, año, autores o contenido erótico (ninguno se pobla en v1 con Olympus); orden por popularidad en el Catálogo; valoraciones; recomendaciones personalizadas (#90). Ver «Fuera de alcance».
 - Solo lee datos propios: ni los filtros ni el orden consultan a Olympus.
 
 ## Filtros
@@ -81,6 +81,9 @@ Dos páginas renderizadas en el servidor (server components de Next.js) que cons
 - Sin buscador, filtros ni carriles por género (#88).
 - **Continúa leyendo**: 10 Series con `Progress` del Usuario de la sesión, orden `Progress.updatedAt` descendente. Solo aparece con sesión y con al menos un Progreso. Cada tarjeta muestra «Capítulo N» del Capítulo del Progreso (no el último publicado ni su fecha), el estado de la Serie, una barra `(page + 1) / total` con texto accesible «Página N de M» (el total se cuenta de las filas `Page` del Capítulo) y enlaza al lector de ese Capítulo, que restaura la Página guardada (#39).
   Si el Capítulo del Progreso está Leído, la tarjeta ofrece el primer Capítulo posterior de la Serie que no esté Leído (menor número mayor que el actual entre los no Leídos), sin barra, y enlaza a su lector, que abre en la primera Página. Marcar como Leído el Capítulo ofrecido mueve la tarjeta al siguiente no Leído; marcar otros no la mueve. Sin ninguno posterior no Leído, la Serie está **al día** y no aparece hasta que se ingiere un Capítulo nuevo. Las 10 se cuentan después de ese filtro: las Series al día no ocupan lugares (#43). El spec #38 decía «menor número mayor que el actual» sin mirar las marcas; el usuario eligió saltar los Leídos el 2026-12-01, para no ofrecer un Capítulo terminado.
+- **Destacada de hoy** y **Recomendadas** (#89), iguales para todos y resueltas por petición. Candidatas: las Series conocidas de `src/lib/known-series.ts` más las que algún Usuario sigue o lee, nunca eróticas ni retiradas. Un slug de la lista que no exista se ignora. Se ordenan por número de Usuarios que la siguen o leen; el empate, por fecha del último Capítulo y número del Capítulo más alto (nunca por cuántos Capítulos hay guardados).
+  - La destacada se elige entre las conocidas (sin ninguna, entre las demás candidatas) según el día UTC: la misma todo el día, sin tarea programada. Muestra portada, sinopsis, géneros, motivo, «Empezar a leer» (primer Capítulo; la Serie nunca sincronizada se sincroniza antes, y si la Fuente falla no sale el botón) y «Ver la Serie».
+  - Recomendadas: las 12 mejores candidatas sin la destacada. Sin candidatas se omiten las dos secciones.
 - **Últimos capítulos**: 20 Series con `sort=latest`. Visitante anónimo también la ve. Se regenera como máximo cada 60 s; el poller de Capítulos corre cada 5 min, así que la deriva es menor a un ciclo. «Continúa leyendo» se resuelve por petición.
 - `/` con `q`, `genre` o `status` redirige a `/catalogo` conservando los parámetros.
 
@@ -90,7 +93,7 @@ Dos páginas renderizadas en el servidor (server components de Next.js) que cons
 - **Todas las Series** visibles en rejilla, 48 por página. La página va en `page` (se omite en la primera); cambiar un criterio la descarta, y un valor fuera de rango muestra la página existente más cercana.
 - Sin términos ordena por último Capítulo; con términos, por relevancia.
 
-Con el Catálogo vacío las dos páginas muestran un aviso, sin secciones vacías. Sin «Destacados» ni «Recién añadido» (`Series.createdAt` es la fecha de ingesta y el backfill inicial los iguala).
+Con el Catálogo vacío las dos páginas muestran un aviso, sin secciones vacías. Sin «Recién añadido» (`Series.createdAt` es la fecha de ingesta y el backfill inicial los iguala).
 
 ## Ingesta
 

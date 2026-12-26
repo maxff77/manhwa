@@ -2,10 +2,12 @@ import { ProgressBar } from "@heroui/react";
 import { redirect } from "next/navigation";
 
 import { CoverCard } from "@/components/cover-card";
+import { FeaturedSeries } from "@/components/featured-series";
 import { Rail } from "@/components/rail";
 import { EmptyCatalog, SeriesItem } from "@/components/series-item";
 import { SiteHeader } from "@/components/site-header";
 import { prisma } from "@/lib/db";
+import { loadFeatured } from "@/lib/featured";
 import { chapterNumber } from "@/lib/format";
 import { ownCovers } from "@/lib/image-url";
 import { catalogStats, loadSeries, type SeriesRow } from "@/lib/series-list";
@@ -111,6 +113,7 @@ export default async function HomePage({
   const continuing = session ? await loadContinue(session.user.id) : [];
   const latest = stats.total > 0 ? await loadLatest(stats.fingerprint) : [];
   const now = Date.now();
+  const picks = await loadFeatured(now);
 
   return (
     <div className="flex min-h-dvh flex-col">
@@ -127,6 +130,18 @@ export default async function HomePage({
             {continuing.map((row, index) => (
               <li key={row.slug} className="w-40 shrink-0 snap-start sm:w-48 lg:w-56">
                 <ContinueItem row={row} eager={index < 3} />
+              </li>
+            ))}
+          </Rail>
+        ) : null}
+
+        {picks ? <FeaturedSeries {...picks} /> : null}
+
+        {picks && picks.recommended.length > 0 ? (
+          <Rail title="Recomendadas">
+            {picks.recommended.map((serie) => (
+              <li key={serie.slug} className="w-40 shrink-0 snap-start sm:w-48 lg:w-56">
+                <SeriesItem serie={serie} now={now} />
               </li>
             ))}
           </Rail>

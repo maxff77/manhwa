@@ -20,6 +20,14 @@ _Avoid_: filtro, búsqueda avanzada
 Restricción sobre un atributo de las Series del Catálogo (género o estado), aplicable sola o junto a una Búsqueda.
 _Avoid_: búsqueda, categoría
 
+**Destacada**:
+La Serie que el inicio propone ese día, con el motivo por el que aparece.
+_Avoid_: portada, hero, Serie del día
+
+**Serie conocida**:
+Serie de la lista que mantiene el proyecto para proponer qué leer cuando aún no hay señales de los Usuarios.
+_Avoid_: famosa, popular
+
 **Fuente**:
 Sitio externo del que se obtiene contenido o metadata (Olympus, MangaDex).
 _Avoid_: scraper, proveedor, backend
