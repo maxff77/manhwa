@@ -120,6 +120,7 @@ test("se llega a cualquier Serie pasando de página con el teclado; la URL guard
   }
   const cards = page.locator('section[aria-labelledby="results-title"] ul > li a');
 
+  await page.setViewportSize({ width: 360, height: 740 });
   await page.goto("/catalogo?genre=Acci%C3%B3n");
   await expect(cards).toHaveCount(48);
   const nav = page.getByRole("navigation", { name: "Paginación" });
@@ -132,7 +133,10 @@ test("se llega a cualquier Serie pasando de página con el teclado; la URL guard
   await expect(cards.nth(1)).toContainText("Serie 50");
   await expect(nav.getByRole("link", { name: "Siguiente" })).toHaveCount(0);
 
-  await nav.getByRole("link", { name: "Anterior" }).click();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(360);
+
+  await nav.getByRole("link", { name: "Anterior" }).focus();
+  await page.keyboard.press("Enter");
   await expect(page).toHaveURL("/catalogo?genre=Acci%C3%B3n");
   await expect(cards).toHaveCount(48);
 

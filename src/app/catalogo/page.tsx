@@ -19,7 +19,7 @@ const ALLOWED_STATUSES = ["ongoing", "completed", "hiatus", "cancelled"] as cons
 
 // ponytail: los géneros se piden por petición, sin caché: son una consulta de
 // microsegundos y así nunca quedan congelados con los de otra pasada (medido: un
-// test sembraba Romance y la home seguía mostrando solo Acción).
+// test sembraba Romance y la página seguía mostrando solo Acción).
 async function loadGenres(): Promise<string[]> {
   const rows = await prisma.$queryRaw<Array<{ genre: string }>>`
     SELECT g AS genre FROM "series", unnest("genres") AS g
