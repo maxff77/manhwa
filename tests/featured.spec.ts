@@ -68,7 +68,7 @@ test("las recomendadas van por seguidores y el empate por actualización y Capí
         sourceId: source.id,
         externalId: `cap-${number}`,
         number,
-        publishedAt: new Date(`2026-11-${day}T12:00:00.000Z`),
+        publishedAt: new Date(`2026-11-${day}T${number === 2 ? 13 : 12}:00:00.000Z`),
       })),
     });
     await prisma.follow.createMany({
@@ -80,6 +80,8 @@ test("las recomendadas van por seguidores y el empate por actualización y Capí
 
   const links = page.getByRole("region", { name: "Recomendadas" }).getByRole("listitem").getByRole("link");
   await expect(links).toHaveCount(4);
+  // La tarjeta dice el número y la fecha del mismo Capítulo, como en «Últimos capítulos».
+  await expect(links.nth(3)).toContainText("Capítulo 2");
   expect(await links.evaluateAll((all) => all.map((link) => link.getAttribute("href")))).toEqual(
     ["popular", "reciente-larga", "reciente-corta", "antigua"].map((slug) => `/series/${slug}`),
   );
@@ -103,4 +105,17 @@ test("en el móvil la destacada no desborda y se recorre con el teclado", async 
   expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
   await page.keyboard.press("Enter");
   await expect(page).toHaveURL("/series/subo-de-nivel-solo");
+});
+
+test("si la Fuente falla, el inicio se ve igual y sin «Empezar a leer»", async ({ page }) => {
+  const serie = await seedSeries(known);
+  const source = await prisma.source.create({ data: { slug: "fake", name: "Fuente falsa" } });
+  await prisma.seriesSource.create({ data: { seriesId: serie.id, sourceId: source.id, externalId: "no-existe" } });
+
+  const response = await page.goto("/");
+
+  expect(response?.status()).toBe(200);
+  const featured = page.getByRole("region", { name: "Destacada de hoy" });
+  await expect(featured.getByRole("link", { name: /^Ver la Serie:/ })).toBeVisible();
+  await expect(featured.getByRole("link", { name: "Empezar a leer" })).toHaveCount(0);
 });

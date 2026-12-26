@@ -58,10 +58,10 @@
       "declaredAt": 1798302327361,
       "id": "inline:el-bot-n-empezar-a-leer-de-la-serie-destacada-de-7da6af43",
       "provenBy": {
-        "at": 1798302572935,
+        "at": 1798303155572,
         "grade": "presence",
         "runId": "drive-49cc752d30c832c7",
-        "verdictId": "reticle_act_and_wait:1798302572935"
+        "verdictId": "reticle_act_and_wait:1798303155572"
       },
       "state": "proved",
       "statement": "El botón Empezar a leer de la Serie destacada del inicio abre el primer Capítulo de esa Serie.",
@@ -73,7 +73,7 @@
         ],
         "route": "/series/el-dios-marcial-que-regreso-al-nivel-2-2/capitulo/1"
       },
-      "updatedAt": 1798302573050
+      "updatedAt": 1798303155652
     },
     "inline:el-lector-ofrece-botones-fijos-de-cap-tulo-anter-eb6b4829": {
       "binding": {

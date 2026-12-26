@@ -1,0 +1,18 @@
+{
+  "intents": {
+    "flow:drive-el-bot-n-empezar-a-leer-de-la-serie-destacada-de": {
+      "declaredAt": 1798303154728,
+      "id": "flow:drive-el-bot-n-empezar-a-leer-de-la-serie-destacada-de",
+      "state": "declared",
+      "statement": "El botón Empezar a leer de la Serie destacada del inicio abre el primer Capítulo de esa Serie.",
+      "status": "proposed",
+      "subject": "drive-el-bot-n-empezar-a-leer-de-la-seri",
+      "surface": {
+        "flow": "drive-el-bot-n-empezar-a-leer-de-la-serie-destacada-de"
+      },
+      "updatedAt": 1798303154735
+    }
+  },
+  "subject": "drive-el-bot-n-empezar-a-leer-de-la-seri",
+  "version": 1
+}

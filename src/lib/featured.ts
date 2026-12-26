@@ -6,9 +6,12 @@ import { KNOWN_SERIES } from "@/lib/known-series";
 import type { SeriesRow } from "@/lib/series-list";
 import { syncSeries } from "@/ingest/catalog";
 import { getSourceAdapter } from "@/sources/registry";
-import { SourceError } from "@/sources/types";
 
 const RECOMMENDED_SIZE = 12;
+
+// ponytail: memoria por proceso; sin ella, con la Fuente caída cada visita al inicio reintenta y espera.
+const RETRY_MS = 10 * 60_000;
+const failedAt = new Map<string, number>();
 
 type Candidate = SeriesRow & {
   id: string;
@@ -30,7 +33,9 @@ function loadCandidates(): Promise<Candidate[]> {
            COALESCE(pop."total", 0) AS "popularity"
     FROM "series" s
     LEFT JOIN LATERAL (
-      SELECT max(ch."number") AS "latestNumber", max(ch."publishedAt") AS "latestAt"
+      -- El número y la fecha mostrados son del mismo Capítulo; el empate usa el más alto.
+      SELECT (array_agg(ch."number" ORDER BY ch."publishedAt" DESC NULLS LAST, ch."number" DESC))[1] AS "latestNumber",
+             max(ch."publishedAt") AS "latestAt", max(ch."number") AS "topNumber"
       FROM "chapters" ch WHERE ch."seriesId" = s."id"
     ) c ON true
     LEFT JOIN (
@@ -45,7 +50,7 @@ function loadCandidates(): Promise<Candidate[]> {
     ) pop ON pop."seriesId" = s."id"
     WHERE s."deletedAt" IS NULL AND NOT s."erotic"
       AND (s."slug" = ANY(${KNOWN_SERIES}) OR pop."total" > 0)
-    ORDER BY "popularity" DESC, c."latestAt" DESC NULLS LAST, c."latestNumber" DESC NULLS LAST, s."slug"
+    ORDER BY "popularity" DESC, c."latestAt" DESC NULLS LAST, c."topNumber" DESC NULLS LAST, s."slug"
   `;
 }
 
@@ -56,25 +61,30 @@ const dailyRank = (day: string, slug: string) => createHash("sha1").update(`${da
 /**
  * El primer Capítulo de la Serie. Una Serie nunca visitada solo tiene la última
  * tanda: se sincroniza antes, una vez, o «Empezar a leer» abriría uno
- * intermedio. Si la Fuente falla no se ofrece el botón.
+ * intermedio. Si falla no se ofrece el botón, y el inicio se sirve igual.
  */
 async function firstChapter({ id, slug }: Candidate) {
   const unsynced = () => prisma.seriesSource.count({ where: { seriesId: id, chaptersSyncedAt: null } });
   if (await unsynced()) {
+    if (Date.now() - (failedAt.get(slug) ?? 0) < RETRY_MS) return null;
     try {
       await syncSeries(
         { db: prisma, source: getSourceAdapter(), log: (event) => console.log(JSON.stringify(event)) },
         slug,
       );
     } catch (error) {
-      if (!(error instanceof SourceError)) throw error;
+      // Cualquier fallo: el inicio no se cae por una Serie.
+      console.log(JSON.stringify({ event: "featured-sync-failed", slug, error: String(error) }));
     }
-    if (await unsynced()) return null;
+    if (await unsynced()) {
+      failedAt.set(slug, Date.now());
+      return null;
+    }
   }
   return prisma.chapter.findFirst({
     where: { seriesId: id },
     orderBy: { number: "asc" },
-    select: { externalId: true },
+    select: { externalId: true, series: { select: { synopsis: true, genres: true } } },
   });
 }
 
@@ -89,10 +99,12 @@ export async function loadFeatured(now: number) {
     dailyRank(day, a.slug).localeCompare(dailyRank(day, b.slug)),
   );
   if (!featured) return null;
+  const first = await firstChapter(featured);
   return {
-    featured,
-    reason: featured.popularity > 0 ? "Otros Usuarios de Suki la siguen o la leen" : "Una Serie muy conocida",
-    first: await firstChapter(featured),
+    // La sincronización puede haber traído sinopsis y géneros nuevos.
+    featured: { ...featured, ...first?.series },
+    reason: featured.popularity > 0 ? "En Suki ya hay quien la sigue o la lee" : "Una Serie muy conocida",
+    first,
     recommended: candidates.filter((serie) => serie !== featured).slice(0, RECOMMENDED_SIZE),
   };
 }
