@@ -26,7 +26,7 @@ export default async function AjustesPage() {
   const now = Date.now();
   return (
     <>
-      <SiteHeader back={{ href: "/", label: "Catálogo" }} />
+      <SiteHeader back={{ href: "/catalogo", label: "Catálogo" }} />
       <main id="contenido" className="mx-auto w-full max-w-2xl px-4 pt-8 pb-16 sm:px-6 sm:pt-10">
         <h1 className="text-3xl font-semibold tracking-tight">Ajustes</h1>
         {session.user.role === "MODERATOR" ? (

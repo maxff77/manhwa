@@ -5,15 +5,18 @@ import { ThemeToggle } from "@/components/theme-toggle";
 import { getSession } from "@/lib/session";
 
 /**
- * Barra de la app fuera del lector. La raíz (el Catálogo) muestra la marca; las
+ * Barra de la app fuera del lector. El inicio y el Catálogo muestran la marca; las
  * pantallas de debajo muestran «‹ Destino» para subir un nivel, como en el móvil.
  */
 export async function SiteHeader({
   back,
+  current,
   account = true,
   wide = false,
 }: {
   back?: { href: string; label: string };
+  /** Sección en la que se está; la barra la marca. */
+  current?: "inicio" | "catalogo" | "biblioteca";
   /** Las pantallas de cuenta lo apagan: un «Entrar» estando en Entrar no lleva a ningún sitio. */
   account?: boolean;
   /** A sangre en escritorio, alineada con el margen del panel de portadas de las pantallas de cuenta. */
@@ -47,8 +50,21 @@ export async function SiteHeader({
             <NextLink
               href="/"
               className="nh-pill"
-              data-active={back ? "false" : "true"}
-              aria-current={back ? undefined : "page"}
+              aria-label="Inicio"
+              data-active={current === "inicio"}
+              aria-current={current === "inicio" ? "page" : undefined}
+            >
+              <svg aria-hidden="true" fill="none" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.75" viewBox="0 0 24 24">
+                <path d="M4 11 12 4l8 7v8a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1Z" />
+              </svg>
+              <span className="nh-pill-label">Inicio</span>
+            </NextLink>
+            <NextLink
+              href="/catalogo"
+              className="nh-pill"
+              aria-label="Catálogo"
+              data-active={current === "catalogo"}
+              aria-current={current === "catalogo" ? "page" : undefined}
             >
               <svg aria-hidden="true" fill="none" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.75" viewBox="0 0 24 24">
                 <rect x="3.5" y="3.5" width="7" height="7" rx="1.5" />
@@ -59,7 +75,12 @@ export async function SiteHeader({
               <span className="nh-pill-label">Catálogo</span>
             </NextLink>
             {back?.href === "/biblioteca" ? null : (
-              <NextLink href="/biblioteca" className="nh-pill" data-active="false">
+              <NextLink
+                href="/biblioteca"
+                className="nh-pill"
+                data-active={current === "biblioteca"}
+                aria-current={current === "biblioteca" ? "page" : undefined}
+              >
                 <svg aria-hidden="true" fill="none" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.75" viewBox="0 0 24 24">
                   <path d="M4 5.5A1.5 1.5 0 0 1 5.5 4H9v16H5.5A1.5 1.5 0 0 1 4 18.5Z" />
                   <path d="M9 4h4.5A1.5 1.5 0 0 1 15 5.5v13a1.5 1.5 0 0 1-1.5 1.5H9" />

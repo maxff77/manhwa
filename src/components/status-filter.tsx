@@ -13,8 +13,8 @@ const OPTIONS = [
 
 /**
  * Filtro de estado de varios a la vez: la selección vive en la URL
- * (`/?status=ongoing&status=completed`). Conserva la Búsqueda y los géneros,
- * y descarta el cursor: cambiar un criterio invalida la paginación (catalog.md).
+ * (`/catalogo?status=ongoing&status=completed`). Conserva la Búsqueda y los géneros,
+ * y descarta la página: cambiar un criterio invalida la paginación (catalog.md).
  */
 export function StatusFilter({ selected }: { selected: string[] }) {
   const router = useRouter();
@@ -35,10 +35,11 @@ export function StatusFilter({ selected }: { selected: string[] }) {
             setCurrent(next);
             const query = new URLSearchParams(params.toString());
             query.delete("cursor");
+            query.delete("page");
             query.delete("status");
             for (const id of next) query.append("status", id);
             const qs = query.toString();
-            router.push(qs ? `/?${qs}` : "/", { scroll: false });
+            router.push(qs ? `/catalogo?${qs}` : "/catalogo", { scroll: false });
           });
         }}
       >

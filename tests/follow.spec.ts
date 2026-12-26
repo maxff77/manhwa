@@ -275,7 +275,7 @@ test("la Biblioteca vacía invita a explorar el Catálogo", async ({ page }) => 
 
   await expect(page.getByText("Aún no sigues ninguna Serie")).toBeVisible();
   const explorar = page.locator("#contenido").getByRole("link", { name: "Explorar el Catálogo" });
-  await expect(explorar).toHaveAttribute("href", "/");
+  await expect(explorar).toHaveAttribute("href", "/catalogo");
 });
 
 test("la Biblioteca lista los Seguimientos con su Progreso y enlaza a cada Serie", async ({ page }) => {

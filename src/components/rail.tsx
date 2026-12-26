@@ -1,8 +1,6 @@
 "use client";
 
 import { Button, ScrollShadow } from "@heroui/react";
-import { linkVariants } from "@heroui/styles";
-import NextLink from "next/link";
 import { useId, useRef, useState } from "react";
 
 /**
@@ -72,16 +70,12 @@ export function PagerButton({
   );
 }
 
-const link = linkVariants();
-
 /** Carril horizontal de Series: en táctil se desliza; con ratón, botones. */
 export function Rail({
   title,
-  moreHref,
   children,
 }: {
   title: string;
-  moreHref?: string;
   children: React.ReactNode;
 }) {
   const headingId = useId();
@@ -94,15 +88,6 @@ export function Rail({
           {title}
         </h2>
         <div className="flex shrink-0 items-center gap-3">
-          {moreHref ? (
-            // «Ver más», no «Ver todo»: la vista filtrada enseña las 50 más recientes.
-            <NextLink
-              href={moreHref}
-              className={link.base({ className: "text-sm underline underline-offset-4" })}
-            >
-              Ver más<span className="sr-only"> de {title}</span>
-            </NextLink>
-          ) : null}
           {pager.canGoBack || pager.canGoForward ? (
             <div className="hidden gap-1 pointer-fine:flex">
               <PagerButton

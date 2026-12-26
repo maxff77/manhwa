@@ -74,7 +74,7 @@ Por eso **las Descargas usan un proxy propio de solo streaming**:
   - app shell: precache;
   - Páginas descargadas: cache-first;
   - Biblioteca, listas de Capítulos y páginas de Serie: stale-while-revalidate;
-  - catálogo y búsqueda: network-only, sin fallback;
+  - inicio (`/`), catálogo y búsqueda (`/catalogo`): network-only, sin fallback;
   - navegación no cacheada: página offline.
 
 ## Revalidación y caducidad

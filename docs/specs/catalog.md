@@ -1,10 +1,10 @@
 # Catálogo navegable
 
-Spec del ticket [#16](https://github.com/maxff77/manhwa/issues/16). Cómo se navega el Catálogo en v1 sin búsqueda textual: filtros, orden, endpoint de listado y página de inicio. La búsqueda por título se define en `docs/specs/search.md` y comparte el mismo endpoint.
+Spec del ticket [#16](https://github.com/maxff77/manhwa/issues/16). Cómo se navega el Catálogo en v1 sin búsqueda textual: filtros, orden, endpoint de listado, inicio y página del Catálogo. La búsqueda por título se define en `docs/specs/search.md` y comparte el mismo endpoint.
 
 ## Alcance
 
-- **Entra en v1**: filtros por género y estado, orden alfabético y por último Capítulo, endpoint de géneros, página de inicio.
+- **Entra en v1**: filtros por género y estado, orden alfabético y por último Capítulo, endpoint de géneros, inicio y página del Catálogo.
 - **No entra**: filtros por tipo, demografía, año, autores o contenido erótico (ninguno se pobla en v1 con Olympus); orden por popularidad; valoraciones; recomendaciones personalizadas. Ver «Fuera de alcance».
 - Solo lee datos propios: ni los filtros ni el orden consultan a Olympus.
 
@@ -72,17 +72,25 @@ Mismo endpoint que la búsqueda. Parámetros:
 - Devuelve los géneros distintos presentes en `Series.genres`, ordenados alfabéticamente: `{ "genres": ["Acción", "Aventura", "..."] }`.
 - Cacheada 1 h. Sin conteos en v1.
 
-## Página de inicio
+## Inicio y Catálogo
 
-- Se renderiza en el servidor (server component de Next.js) consultando Prisma directo. **No existe `/api/home`.**
-- Secciones:
-  - **Buscador**: envía a `GET /api/series?q=`.
-  - **Continúa leyendo**: 10 Series con `Progress` del Usuario de la sesión, orden `Progress.updatedAt` descendente. Solo aparece con sesión y con al menos un Progreso. Cada tarjeta muestra «Capítulo N» del Capítulo del Progreso (no el último publicado ni su fecha), el estado de la Serie, una barra `(page + 1) / total` con texto accesible «Página N de M» (el total se cuenta de las filas `Page` del Capítulo) y enlaza al lector de ese Capítulo, que restaura la Página guardada (#39).
-    Si el Capítulo del Progreso está Leído, la tarjeta ofrece el primer Capítulo posterior de la Serie que no esté Leído (menor número mayor que el actual entre los no Leídos), sin barra, y enlaza a su lector, que abre en la primera Página. Marcar como Leído el Capítulo ofrecido mueve la tarjeta al siguiente no Leído; marcar otros no la mueve. Sin ninguno posterior no Leído, la Serie está **al día** y no aparece hasta que se ingiere un Capítulo nuevo. Las 10 se cuentan después de ese filtro: las Series al día no ocupan lugares (#43). El spec #38 decía «menor número mayor que el actual» sin mirar las marcas; el usuario eligió saltar los Leídos el 2026-12-01, para no ofrecer un Capítulo terminado.
-  - **Últimos capítulos**: 20 Series con `sort=latest`. Visitante anónimo también la ve.
-  - **Géneros**: rejilla con todos los géneros de `/api/genres`, enlazando al catálogo filtrado.
-- Sin «Destacados» (no hay herramienta editorial en v1) y sin «Recién añadido» (`Series.createdAt` es la fecha de ingesta y el backfill inicial los iguala).
-- Las secciones públicas se regeneran como máximo cada 60 s; el poller de Capítulos corre cada 5 min, así que la deriva es menor a un ciclo. «Continúa leyendo» se resuelve por petición.
+Dos páginas renderizadas en el servidor (server components de Next.js) que consultan Prisma directo. **No existe `/api/home`.** La barra lleva Inicio, Catálogo y Biblioteca y marca la sección actual.
+
+### Inicio (`/`)
+
+- Sin buscador, filtros ni carriles por género (#88).
+- **Continúa leyendo**: 10 Series con `Progress` del Usuario de la sesión, orden `Progress.updatedAt` descendente. Solo aparece con sesión y con al menos un Progreso. Cada tarjeta muestra «Capítulo N» del Capítulo del Progreso (no el último publicado ni su fecha), el estado de la Serie, una barra `(page + 1) / total` con texto accesible «Página N de M» (el total se cuenta de las filas `Page` del Capítulo) y enlaza al lector de ese Capítulo, que restaura la Página guardada (#39).
+  Si el Capítulo del Progreso está Leído, la tarjeta ofrece el primer Capítulo posterior de la Serie que no esté Leído (menor número mayor que el actual entre los no Leídos), sin barra, y enlaza a su lector, que abre en la primera Página. Marcar como Leído el Capítulo ofrecido mueve la tarjeta al siguiente no Leído; marcar otros no la mueve. Sin ninguno posterior no Leído, la Serie está **al día** y no aparece hasta que se ingiere un Capítulo nuevo. Las 10 se cuentan después de ese filtro: las Series al día no ocupan lugares (#43). El spec #38 decía «menor número mayor que el actual» sin mirar las marcas; el usuario eligió saltar los Leídos el 2026-12-01, para no ofrecer un Capítulo terminado.
+- **Últimos capítulos**: 20 Series con `sort=latest`. Visitante anónimo también la ve. Se regenera como máximo cada 60 s; el poller de Capítulos corre cada 5 min, así que la deriva es menor a un ciclo. «Continúa leyendo» se resuelve por petición.
+- `/` con `q`, `genre` o `status` redirige a `/catalogo` conservando los parámetros.
+
+### Catálogo (`/catalogo`)
+
+- **Buscador** por título (`search.md`) y filtros por género y estado, con las reglas de arriba. La URL guarda `q`, `genre` y `status`.
+- **Todas las Series** visibles en rejilla, 48 por página. La página va en `page` (se omite en la primera); cambiar un criterio la descarta, y un valor fuera de rango muestra la página existente más cercana.
+- Sin términos ordena por último Capítulo; con términos, por relevancia.
+
+Con el Catálogo vacío las dos páginas muestran un aviso, sin secciones vacías. Sin «Destacados» ni «Recién añadido» (`Series.createdAt` es la fecha de ingesta y el backfill inicial los iguala).
 
 ## Ingesta
 
@@ -216,8 +224,10 @@ Una corrida anterior, antes del arreglo de identidad, dejó 973 Series para 896 
 - [ ] Dos páginas consecutivas no repiten ni saltan Series con datos estables.
 - [ ] Cada ítem incluye `latestChapter` (o `null`) y no expone campos internos.
 - [ ] `/api/genres` devuelve la lista ordenada y sin duplicados.
-- [ ] La home muestra «Últimos capítulos» y géneros para un visitante anónimo.
-- [ ] La home muestra «Continúa leyendo» solo con sesión y Progreso.
+- [ ] El inicio muestra «Últimos capítulos» a un visitante anónimo, sin buscador ni filtros.
+- [ ] `/catalogo` busca, filtra y pagina; la URL guarda filtros y página.
+- [ ] `/` con `q`, `genre` o `status` redirige a `/catalogo` conservándolos.
+- [ ] El inicio muestra «Continúa leyendo» solo con sesión y Progreso.
 - [ ] Ni los filtros ni el orden hacen peticiones a Olympus.
 
 ## Riesgos

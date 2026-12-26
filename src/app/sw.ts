@@ -68,7 +68,7 @@ const serwist = new Serwist({
     // Catálogo y Búsqueda: solo con red, sin fallback (offline-pwa.md).
     {
       matcher: ({ url, sameOrigin, request }) =>
-        sameOrigin && url.pathname === "/" && isDocument(request, url, sameOrigin),
+        sameOrigin && (url.pathname === "/" || url.pathname === "/catalogo") && isDocument(request, url, sameOrigin),
       handler: new NetworkOnly(),
     },
     // Serie y Biblioteca: stale-while-revalidate.

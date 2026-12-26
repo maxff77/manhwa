@@ -110,8 +110,10 @@ test("el Catálogo es network-only: sin conexión cae en la página offline", as
 }) => {
   await waitForServiceWorker(page);
   await context.setOffline(true);
-  await page.goto("/");
-  await expect(page.getByRole("heading", { level: 1, name: "Sin conexión" })).toBeVisible();
+  for (const path of ["/", "/catalogo"]) {
+    await page.goto(path);
+    await expect(page.getByRole("heading", { level: 1, name: "Sin conexión" })).toBeVisible();
+  }
   await context.setOffline(false);
 });
 

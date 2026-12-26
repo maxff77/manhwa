@@ -1159,7 +1159,7 @@ test("la vista pública es una vitrina numerada en el orden curado, con el Capí
     await expect(visitante.getByRole("link", { name: "Biblioteca" })).toBeVisible();
     await expect(visitante.getByText("Crea tus propias Colecciones en Suki")).toBeVisible();
     await expect(visitante.getByRole("link", { name: "Crear cuenta" })).toHaveAttribute("href", "/registro");
-    await expect(visitante.getByRole("link", { name: "Explorar el Catálogo" })).toHaveAttribute("href", "/");
+    await expect(visitante.getByRole("link", { name: "Explorar el Catálogo" })).toHaveAttribute("href", "/catalogo");
 
     // El Progreso del dueño cambia mientras lee: sin caché, la siguiente carga lo refleja.
     const siguiente = await prisma.chapter.create({

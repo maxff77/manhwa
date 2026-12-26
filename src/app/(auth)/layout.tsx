@@ -29,7 +29,7 @@ export default async function AuthLayout({ children }: { children: React.ReactNo
 
   return (
     <>
-      <SiteHeader back={{ href: "/", label: "Catálogo" }} account={false} wide />
+      <SiteHeader back={{ href: "/catalogo", label: "Catálogo" }} account={false} wide />
       <div className="lg:grid lg:min-h-[calc(100dvh-4rem)] lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]">
         <aside className="relative hidden overflow-hidden border-r border-separator bg-surface-secondary lg:flex lg:flex-col lg:justify-end">
           <div aria-hidden="true" className="absolute inset-0 grid grid-cols-4 gap-3 px-3">

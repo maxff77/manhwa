@@ -86,7 +86,7 @@ export default async function SharedCollectionPage({ params }: Params) {
                 <NextLink href="/registro" className={buttonVariants({ variant: "secondary" })}>
                   Crear cuenta
                 </NextLink>
-                <NextLink href="/" className={buttonVariants({ variant: "ghost" })}>
+                <NextLink href="/catalogo" className={buttonVariants({ variant: "ghost" })}>
                   Explorar el Catálogo
                 </NextLink>
               </div>

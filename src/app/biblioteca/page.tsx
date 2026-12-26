@@ -50,7 +50,7 @@ export default async function BibliotecaPage() {
 
   return (
     <div className="flex min-h-dvh flex-col">
-      <SiteHeader back={{ href: "/", label: "Catálogo" }} />
+      <SiteHeader back={{ href: "/catalogo", label: "Catálogo" }} current="biblioteca" />
       <main
         id="contenido"
         className="mx-auto flex w-full max-w-6xl flex-1 flex-col gap-8 px-4 pt-8 pb-16 sm:px-6 sm:pt-10"
@@ -130,7 +130,7 @@ export default async function BibliotecaPage() {
               </Card.Description>
             </Card.Header>
             <Card.Footer>
-              <NextLink href="/" className={buttonVariants({ size: "lg" })}>
+              <NextLink href="/catalogo" className={buttonVariants({ size: "lg" })}>
                 Explorar el Catálogo
               </NextLink>
             </Card.Footer>

@@ -167,7 +167,7 @@ export default async function SeriesPage({ params }: Params) {
           />
         ) : null}
       </div>
-      <SiteHeader back={{ href: "/", label: "Catálogo" }} />
+      <SiteHeader back={{ href: "/catalogo", label: "Catálogo" }} />
 
       {/* El margen de abajo deja sacar el último botón de debajo de un Toast. */}
       <main

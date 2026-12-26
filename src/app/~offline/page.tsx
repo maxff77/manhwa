@@ -17,7 +17,7 @@ export default function OfflinePage() {
       {/* El shell de DESIGN.md también aquí: esta página se sirve como documento
           y el Usuario aterriza en ella directamente. Sin sesión que leer: la
           barra no pide cuenta (una navegación sin red no puede resolverla). */}
-      <SiteHeader back={{ href: "/", label: "Catálogo" }} account={false} />
+      <SiteHeader back={{ href: "/catalogo", label: "Catálogo" }} account={false} />
       <main
         id="contenido"
         className="mx-auto flex w-full max-w-6xl flex-1 flex-col gap-8 px-4 pt-8 pb-16 sm:px-6 sm:pt-10"

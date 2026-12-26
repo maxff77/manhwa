@@ -7,7 +7,7 @@ Spec del ticket [#15](https://github.com/maxff77/manhwa/issues/15). Cómo busca 
 - **Solo Catálogo**: busca sobre las Series ya ingestadas en la DB. No busca en la Biblioteca del Usuario ni en Colecciones.
 - **Solo títulos**: `title` y `originalTitle`. Sinopsis y autores quedan fuera de la búsqueda textual; los géneros y el estado filtran en `docs/specs/catalog.md`.
 - **Sin fuzzy**: no hay tolerancia a erratas, sinónimos ni transliteraciones en v1.
-- **Fuera de este spec**: filtros, orden sin `q` y página de inicio; se definen en `docs/specs/catalog.md`.
+- **Fuera de este spec**: filtros, orden sin `q`, inicio y página del Catálogo; se definen en `docs/specs/catalog.md`.
 
 ## Datos
 

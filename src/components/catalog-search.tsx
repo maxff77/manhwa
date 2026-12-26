@@ -5,9 +5,9 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState, useTransition } from "react";
 
 /**
- * Buscador del Catálogo: la consulta vive en la URL (`/?q=...`), así que se
- * comparte y sobrevive a recargar. Conserva los filtros activos y descarta el
- * cursor: cambiar cualquier criterio invalida la paginación (catalog.md).
+ * Buscador del Catálogo: la consulta vive en la URL (`/catalogo?q=...`), así que se
+ * comparte y sobrevive a recargar. Conserva los filtros activos y descarta la
+ * página: cambiar cualquier criterio invalida la paginación (catalog.md).
  */
 export function CatalogSearch() {
   const router = useRouter();
@@ -24,12 +24,13 @@ export function CatalogSearch() {
     startTransition(() => {
       const query = new URLSearchParams(params.toString());
       query.delete("cursor");
+      query.delete("page");
       if (next.trim()) query.set("q", next);
       else query.delete("q");
       // sort no aplica en modo búsqueda (search.md): fuera al buscar.
       if (next.trim()) query.delete("sort");
       const qs = query.toString();
-      router.push(qs ? `/?${qs}` : "/", { scroll: false });
+      router.push(qs ? `/catalogo?${qs}` : "/catalogo", { scroll: false });
     });
   }
 

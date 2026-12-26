@@ -24,7 +24,7 @@ function CheckIcon() {
 
 /**
  * Filtro de géneros de varios a la vez: la selección vive en la URL
- * (`/?genre=A&genre=B`), así que se comparte y sobrevive a recargar.
+ * (`/catalogo?genre=A&genre=B`), así que se comparte y sobrevive a recargar.
  */
 export function GenreFilter({
   genres,
@@ -63,14 +63,15 @@ export function GenreFilter({
           const next = genres.map((genre) => genre.id).filter((id) => keys.has(id));
           startTransition(() => {
             setCurrent(next);
-            // Conserva la Búsqueda y el resto de filtros; descarta el cursor:
+            // Conserva la Búsqueda y el resto de filtros; descarta la página:
             // cambiar un criterio invalida la paginación (catalog.md).
             const query = new URLSearchParams(params.toString());
             query.delete("cursor");
+            query.delete("page");
             query.delete("genre");
             for (const id of next) query.append("genre", id);
             const qs = query.toString();
-            router.push(qs ? `/?${qs}` : "/", { scroll: false });
+            router.push(qs ? `/catalogo?${qs}` : "/catalogo", { scroll: false });
           });
         }}
       >
