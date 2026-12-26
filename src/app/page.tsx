@@ -11,7 +11,7 @@ import { SiteHeader } from "@/components/site-header";
 import { Prisma } from "@/generated/prisma/client";
 import { prisma } from "@/lib/db";
 import { ownCovers } from "@/lib/image-url";
-import { STATUS_LABEL, chapterNumber, genreLabel, timeAgo } from "@/lib/format";
+import { chapterNumber, genreLabel, timeAgo } from "@/lib/format";
 import { normalizeTitle } from "@/lib/normalize";
 import { getSession } from "@/lib/session";
 
@@ -333,7 +333,7 @@ function ShelvesView({ shelves }: { shelves: Shelves }) {
           moreHref={`/?${new URLSearchParams({ genre })}`}
         >
           {items.map((serie) => (
-            <li key={serie.slug} className="w-36 shrink-0 snap-start sm:w-40">
+            <li key={serie.slug} className="w-40 shrink-0 snap-start">
               <SeriesItem serie={serie} now={now} />
             </li>
           ))}
@@ -418,7 +418,7 @@ function Results({
           }
         />
       ) : (
-        <ul className="grid grid-cols-2 gap-x-3 gap-y-6 sm:grid-cols-3 sm:gap-x-4 md:grid-cols-4 lg:grid-cols-6">
+        <ul className="grid grid-cols-2 gap-x-3 gap-y-8 sm:grid-cols-3 sm:gap-x-4 md:grid-cols-4 lg:grid-cols-6">
           {items.map((serie, index) => (
             <li key={serie.slug}>
               <SeriesItem serie={serie} now={now} eager={index < 4} />
@@ -455,6 +455,11 @@ function EmptyCard({
 function SeriesItem({ serie, now, eager = false }: { serie: SeriesRow; now: number; eager?: boolean }) {
   const chapter =
     serie.latestNumber === null ? null : `Capítulo ${chapterNumber.format(serie.latestNumber)}`;
+  const published = serie.latestAt ? (
+    <time dateTime={serie.latestAt.toISOString()}>{timeAgo(serie.latestAt, now)}</time>
+  ) : (
+    "Sin fecha"
+  );
   return (
     <CoverCard
       // El slug es la identidad estable de la Serie: los flujos guardados anclan
@@ -463,22 +468,11 @@ function SeriesItem({ serie, now, eager = false }: { serie: SeriesRow; now: numb
       href={`/series/${serie.slug}`}
       title={serie.title}
       coverUrl={serie.coverUrl}
-      chapter={chapter}
+      status={serie.status}
+      chapter={chapter ?? "Sin Capítulos"}
+      detail={chapter ? published : null}
       eager={eager}
-    >
-      <span className="text-xs text-muted">
-        {chapter ? <span className="sr-only">{chapter}, </span> : null}
-        {STATUS_LABEL[serie.status] ?? serie.status}
-        {" · "}
-        {chapter === null ? (
-          "Sin Capítulos"
-        ) : serie.latestAt ? (
-          <time dateTime={serie.latestAt.toISOString()}>{timeAgo(serie.latestAt, now)}</time>
-        ) : (
-          "Sin fecha"
-        )}
-      </span>
-    </CoverCard>
+    />
   );
 }
 
@@ -504,13 +498,12 @@ function ContinueItem({ row, eager }: { row: ContinueRow; eager: boolean }) {
       href={`/series/${row.slug}/capitulo/${row.externalId}`}
       title={row.title}
       coverUrl={row.coverUrl}
+      status={row.status}
       chapter={chapter}
+      // aria-hidden: la barra ya lleva «Página N de M» al nombre del enlace.
+      detail={total > 0 ? <span aria-hidden="true">{`Página ${current} de ${total}`}</span> : null}
       eager={eager}
     >
-      <span className="text-xs text-muted">
-        <span className="sr-only">{chapter}, </span>
-        {STATUS_LABEL[row.status] ?? row.status}
-      </span>
       {total > 0 ? (
         // El avance va en aria-valuetext: al calcular el nombre del enlace desde
         // su contenido, Chrome toma el valor de la barra, no su aria-label
@@ -521,6 +514,9 @@ function ContinueItem({ row, eager }: { row: ContinueRow; eager: boolean }) {
           value={current}
           maxValue={total}
           valueLabel={`Página ${current} de ${total}`}
+          // Cabe en el hueco bajo la portada: el título queda a la misma altura
+          // que en las tarjetas sin barra.
+          className="-mt-3 -mb-2.5"
         >
           <ProgressBar.Track>
             <ProgressBar.Fill />

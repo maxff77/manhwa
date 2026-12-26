@@ -1,16 +1,27 @@
-import { Chip } from "@heroui/react";
 import NextLink from "next/link";
 
+import { FadeImg } from "@/components/deck-rail";
+import { STATUS_LABEL } from "@/lib/format";
+
+const EASE = "ease-[cubic-bezier(0.23,1,0.32,1)] motion-reduce:transition-none";
+
 /**
- * Tarjeta de portada de una Serie: la usan el Catálogo, «Continúa leyendo» y la
- * Biblioteca. El color lo pone la portada; sin ella, la inicial del título.
+ * Tarjeta de una Serie: la usan el Catálogo, «Continúa leyendo» y la
+ * Biblioteca. La portada va entera, sin nada encima ni caja alrededor, y
+ * proyecta una sombra con sus propios colores; el texto queda sobre la página.
+ * 7:12 es la proporción de 9 de cada 10 portadas de Olympus: a 2:3 se cortaba el
+ * título dibujado en ellas.
+ * `children` es la barra de avance: se ve pegada a la portada, pero en el DOM va
+ * al final para que el nombre del enlace diga antes la Serie y el Capítulo.
  */
 export function CoverCard({
   testId,
   href,
   title,
   coverUrl,
+  status,
   chapter,
+  detail,
   eager,
   children,
 }: {
@@ -18,26 +29,32 @@ export function CoverCard({
   href: string;
   title: string;
   coverUrl: string | null;
-  chapter: string | null;
+  status: string;
+  chapter: string;
+  detail?: React.ReactNode;
   eager: boolean;
-  children: React.ReactNode;
+  children?: React.ReactNode;
 }) {
+  const loading = eager ? "eager" : "lazy";
   return (
     <NextLink
       data-testid={testId}
       href={href}
-      className="group flex flex-col gap-2 rounded-lg text-foreground no-underline outline-none focus-visible:status-focused"
+      className={`group isolate flex flex-col gap-3.5 text-foreground no-underline outline-none transition-[scale] duration-160 active:scale-[0.98] ${EASE}`}
     >
-      <div className="relative aspect-2/3 overflow-hidden rounded-lg bg-surface-tertiary">
+      <span
+        className={`relative isolate -z-10 block aspect-7/12 rounded-2xl bg-surface-tertiary transition-[translate] duration-200 group-focus-visible:status-focused after:absolute after:inset-0 after:rounded-2xl after:ring-1 after:ring-foreground/10 after:ring-inset pointer-fine:group-hover:-translate-y-1 motion-reduce:translate-none ${EASE}`}
+      >
         {coverUrl ? (
-          <img
-            alt=""
-            src={coverUrl}
-            loading={eager ? "eager" : "lazy"}
-            decoding="async"
-            referrerPolicy="no-referrer"
-            className="size-full object-cover transition-transform duration-200 ease-out group-hover:scale-[1.03] motion-reduce:transition-none"
-          />
+          <>
+            {/* La sombra es la propia portada desenfocada: cada Serie proyecta su color. */}
+            <FadeImg
+              src={coverUrl}
+              loading={loading}
+              className="absolute inset-x-[6%] -bottom-2.5 -z-10 h-1/2 w-[88%] object-cover object-bottom opacity-45 blur-lg saturate-150 pointer-fine:group-hover:opacity-80"
+            />
+            <FadeImg src={coverUrl} loading={loading} className="absolute inset-0 size-full rounded-2xl object-cover" />
+          </>
         ) : (
           <span
             aria-hidden="true"
@@ -46,21 +63,14 @@ export function CoverCard({
             {title.replace(/^[^\p{L}\p{N}]+/u, "").charAt(0) || "?"}
           </span>
         )}
-        {chapter ? (
-          <Chip
-            aria-hidden="true"
-            color="accent"
-            variant="primary"
-            size="sm"
-            className="absolute bottom-2 left-2 rounded-md tabular-nums"
-          >
-            {chapter}
-          </Chip>
-        ) : null}
-      </div>
-      {/* Dos líneas reservadas: la línea de estado queda alineada en todo el carril. */}
-      <span className="line-clamp-2 min-h-[2lh] text-sm leading-snug font-medium group-hover:underline group-hover:underline-offset-2">
-        {title}
+      </span>
+      <span className="order-last flex flex-col gap-1">
+        <span className="line-clamp-2 text-sm leading-snug font-semibold text-pretty break-words">{title}</span>
+        <span className="flex flex-wrap gap-x-1.5 text-[0.8125rem] leading-snug tabular-nums">
+          <span className="font-medium">{chapter}</span>
+          {detail ? <span className="text-muted">{detail}</span> : null}
+        </span>
+        <span className="text-xs text-muted">Cómic · {STATUS_LABEL[status] ?? status}</span>
       </span>
       {children}
     </NextLink>

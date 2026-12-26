@@ -88,7 +88,7 @@ export function Rail({
   const pager = useScrollPager();
 
   return (
-    <section aria-labelledby={headingId} className="flex flex-col gap-2">
+    <section aria-labelledby={headingId} className="flex flex-col gap-1">
       <div className="flex min-h-10 items-center justify-between gap-4 px-4 sm:px-6">
         <h2 id={headingId} className="text-xl font-semibold tracking-tight text-balance">
           {title}
@@ -129,8 +129,9 @@ export function Rail({
         onVisibilityChange={pager.onVisibilityChange}
         className="snap-x snap-mandatory scroll-px-4 sm:scroll-px-6"
       >
-        {/* py-1: el anillo de foco sobresale 4 px y el carril recorta lo que se sale. */}
-        <ul className="flex w-max gap-3 px-4 py-1 sm:gap-4 sm:px-6">{children}</ul>
+        {/* py-2: el carril recorta lo que se sale, y la tarjeta sube 4 px con el
+            ratón encima además de los 4 px de su anillo de foco. */}
+        <ul className="flex w-max gap-3 px-4 py-2 sm:gap-4 sm:px-6">{children}</ul>
       </ScrollShadow>
     </section>
   );

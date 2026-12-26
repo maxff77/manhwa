@@ -11,7 +11,7 @@ import { SiteHeader } from "@/components/site-header";
 import { type CollectionCard, loadCollectionCards } from "@/lib/collections";
 import { prisma } from "@/lib/db";
 import { ownCovers } from "@/lib/image-url";
-import { STATUS_LABEL, chapterNumber } from "@/lib/format";
+import { chapterNumber } from "@/lib/format";
 import { getSession } from "@/lib/session";
 
 // Por petición: la Biblioteca es del Usuario y el service worker del shell
@@ -136,7 +136,7 @@ export default async function BibliotecaPage() {
             </Card.Footer>
           </Card>
         ) : (
-          <ul className="grid grid-cols-2 gap-x-3 gap-y-6 sm:grid-cols-3 sm:gap-x-4 md:grid-cols-4 lg:grid-cols-6">
+          <ul className="grid grid-cols-2 gap-x-3 gap-y-8 sm:grid-cols-3 sm:gap-x-4 md:grid-cols-4 lg:grid-cols-6">
             {follows.map((row, index) => (
               <li key={row.slug}>
                 <FollowItem row={row} eager={index < 4} />
@@ -174,19 +174,16 @@ function CollectionItem({ row, eager }: { row: CollectionCard; eager: boolean })
 
 function FollowItem({ row, eager }: { row: FollowRow; eager: boolean }) {
   const chapter =
-    row.number === null ? null : `Capítulo ${chapterNumber.format(row.number)}`;
+    row.number === null ? "Sin empezar" : `Capítulo ${chapterNumber.format(row.number)}`;
   return (
     <CoverCard
       testId={`biblioteca-${row.slug}`}
       href={`/series/${row.slug}`}
       title={row.title}
       coverUrl={row.coverUrl}
+      status={row.status}
       chapter={chapter}
       eager={eager}
-    >
-      <span className="text-xs text-muted">
-        {STATUS_LABEL[row.status] ?? row.status}
-      </span>
-    </CoverCard>
+    />
   );
 }

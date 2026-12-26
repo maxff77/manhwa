@@ -15,7 +15,7 @@ Contenido real: 896 Series, 64 géneros (Acción cubre 759), títulos de hasta 1
 
 THESIS: La home es una estantería de carriles de portadas: lo nuevo primero, después un carril por género grande. Rechaza la rejilla única de 20 tarjetas con los géneros como lista de enlaces al pie.
 
-OWN-WORLD: Monocromo Uber de DESIGN.md: lienzo gris 97 %, texto casi negro, acento negro (blanco en oscuro), radios de 4 px, Geist. El único color lo ponen las portadas 2:3 a sangre; el chip negro «Capítulo N» se apoya sobre la portada. Filtro de géneros como TagGroup de HeroUI; el seleccionado es sólido negro con marca de verificación.
+OWN-WORLD: Monocromo Uber de DESIGN.md: lienzo gris 97 %, texto casi negro, acento negro (blanco en oscuro), radios de 4 px, Geist. El único color lo ponen las portadas, enteras a 7:12 y con una sombra de sus propios colores; título, Capítulo y tipo van debajo, sobre la página, sin caja ni nada encima del dibujo (2026-12-25). Filtro de géneros como TagGroup de HeroUI; el seleccionado es sólido negro con marca de verificación.
 
 STORY: El visitante ve en un vistazo qué salió y cuándo («hace 2 días»), toca una portada y llega a la Serie. Si quiere un género, marca uno o varios chips y la home se convierte en la rejilla filtrada, con URL compartible.
 

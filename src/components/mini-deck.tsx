@@ -3,7 +3,7 @@ import { FadeImg } from "@/components/deck-rail";
 /**
  * Mini-mazo de una Colección (#49): la primera portada delante y hasta dos
  * asomando detrás, desplazadas arriba a la derecha y sin giros. Ocupa una caja
- * 2:3, la misma que una portada de Seguimientos. Sin portadas, un contorno
+ * 2:3. Sin portadas, un contorno
  * neutro con «Vacía»; `ghost` dibuja el mazo de ejemplo del estado vacío.
  */
 export function MiniDeck({
