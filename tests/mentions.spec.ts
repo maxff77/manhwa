@@ -107,7 +107,7 @@ test("al escribir @ se sugiere un participante y la Mención publicada se resalt
   await mencionables("beto");
   await prisma.comment.create({ data: { seriesId: serie.id, authorId: "beto", body: "primero" } });
   await verifiedUser(page.request, ANA);
-  await page.goto(`/series/${serie.slug}`);
+  await page.goto(`/series/${serie.slug}#comentarios`);
 
   const field = page.getByRole("textbox", { name: "Tu Comentario" });
   await field.pressSequentially("hola @Be");

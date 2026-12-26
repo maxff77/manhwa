@@ -197,7 +197,7 @@ test("un Moderador atiende la cola: oculta, restaura desde el Hilo, bloquea y de
     await expect(page.getByRole("button", { name: "Restaurar" })).toBeVisible();
     expect(await visibles()).toBe(0);
 
-    await page.goto(`/series/${serie.slug}`);
+    await page.goto(`/series/${serie.slug}#comentarios`);
     const hilo = page.getByRole("region", { name: "Comentarios" });
     await expect(hilo.getByText("Oculto por moderación")).toBeVisible();
     await hilo.getByRole("button", { name: "Restaurar" }).click();

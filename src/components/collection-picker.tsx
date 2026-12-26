@@ -97,7 +97,7 @@ export function CollectionPicker({ seriesId, collections }: { seriesId: string; 
         data-testid="colecciones-serie"
         variant="secondary"
         size="lg"
-        className="text-foreground [--button-bg:color-mix(in_oklab,var(--foreground)_16%,transparent)] [--button-bg-hover:color-mix(in_oklab,var(--foreground)_26%,transparent)] lg:w-auto lg:px-6"
+        fullWidth
       >
         <svg aria-hidden="true" fill="none" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.75" viewBox="0 0 24 24"><path d="M4 7h7l2 2h7v10H4z" /><path d="M4 7V5h6l2 2" /></svg>
         {saved === 0 ? "Colecciones" : saved === 1 ? "En 1 Colección" : `En ${saved} Colecciones`}

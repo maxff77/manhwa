@@ -118,7 +118,7 @@ test("en la página de la Serie se reporta un Comentario ajeno y el repetido se 
   const ana = await playwright.request.newContext({ baseURL });
   try {
     const { serie } = await comentarioAjeno(page.request, ana);
-    await page.goto(`/series/${serie.slug}`);
+    await page.goto(`/series/${serie.slug}#comentarios`);
     const hilo = page.getByRole("region", { name: "Comentarios" });
     const dialogo = page.getByRole("dialog", { name: "Reportar Comentario" });
 

@@ -50,7 +50,7 @@ export function ChapterMenu({
           aria-label={`Acciones del ${label}`}
           // Puntos en vertical: caben junto a números largos («17,15», «1234») en la casilla de 76 px.
           // Color y hover del <li>: el gris de `ghost` dejaba los puntos blancos sin contraste en «Nuevo».
-          className="absolute top-1.5 right-0.5 size-6 min-w-6 rounded-md text-current after:absolute after:-inset-2.5 after:content-[''] hover:bg-current/10"
+          className="absolute top-1.5 right-0.5 size-6 min-w-6 rounded-md text-current after:absolute after:-inset-2.5 after:content-[''] hover:bg-current/10 in-data-selecting:hidden"
         >
           <svg aria-hidden="true" viewBox="0 0 16 16" fill="currentColor" className="size-4">
             <circle cx="8" cy="3" r="1.25" />

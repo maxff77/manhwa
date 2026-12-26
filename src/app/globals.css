@@ -105,7 +105,7 @@ html.dark {
   --accent-soft-foreground: oklch(0.9848 0 0);
 }
 
-/* Página de Serie: el color de la portada inunda la cabecera al cargar. Solo
+/* Página de Serie: el color de la portada inunda la página al cargar. Solo
    se anima el fondo desenfocado; el texto nunca depende de la animación. */
 @keyframes cover-wash {
   from {
@@ -186,6 +186,195 @@ html.dark {
 .serie-actions .button svg:not([data-slot="spinner"] svg) {
   width: calc(var(--spacing) * 4.4);
   height: calc(var(--spacing) * 4.4);
+}
+
+/* Página de Serie: la portada desenfocada queda fija detrás de todo y las
+   superficies son capas translúcidas sobre ella. Se redefinen los tokens dentro
+   de `.serie` para que los componentes de HeroUI y el Hilo las tomen sin clases
+   propias; los menús y diálogos se abren fuera y conservan los suyos.
+   El brillo y el velo van juntos: con una portada blanca (oscuro) o negra (claro)
+   el texto secundario sigue por encima de 4,5:1. */
+.serie {
+  --cover-w: 14.375rem;
+  --cover-gain: 1.15;
+  --veil: 74%;
+  position: relative;
+  isolation: isolate;
+  --muted: color-mix(in oklab, var(--foreground) 82%, transparent);
+  --surface: oklch(100% 0 0 / 0.6);
+  --surface-secondary: oklch(100% 0 0 / 0.85);
+  --surface-tertiary: oklch(100% 0 0 / 0.7);
+  --field-background: oklch(100% 0 0 / 0.7);
+  --field-placeholder: var(--muted);
+  --default: color-mix(in oklab, var(--foreground) 9%, transparent);
+  --default-hover: color-mix(in oklab, var(--foreground) 16%, transparent);
+  --border: color-mix(in oklab, var(--foreground) 16%, transparent);
+  --separator: color-mix(in oklab, var(--foreground) 12%, transparent);
+}
+
+.dark .serie {
+  --cover-gain: 0.8;
+  --veil: 66%;
+  --muted: color-mix(in oklab, var(--foreground) 86%, transparent);
+  --surface: oklch(100% 0 0 / 0.1);
+  --surface-secondary: oklch(100% 0 0 / 0.17);
+  --surface-tertiary: oklch(100% 0 0 / 0.14);
+  --field-background: oklch(100% 0 0 / 0.1);
+  --default: oklch(100% 0 0 / 0.13);
+  --default-hover: oklch(100% 0 0 / 0.2);
+}
+
+.serie-wash {
+  position: fixed;
+  inset: 0;
+  height: 100lvh;
+  z-index: -1;
+  overflow: hidden;
+  background-color: var(--background);
+}
+
+.serie-wash img {
+  position: absolute;
+  inset: -12%;
+  /* Sin esto, el `max-width: 100%` de Tailwind deja la derecha sin color. */
+  max-width: none;
+  width: 124%;
+  height: 124%;
+  object-fit: cover;
+  filter: blur(48px) saturate(1.8) brightness(var(--cover-gain));
+}
+
+.serie-wash::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    to bottom,
+    color-mix(in oklab, var(--background) var(--veil), transparent),
+    color-mix(in oklab, var(--background) calc(var(--veil) + 6%), transparent) 70%
+  );
+}
+
+/* La barra de la app deja pasar el color en vez de cortarlo con una franja. */
+.serie .nh-bar {
+  background-color: transparent;
+  border-color: transparent;
+}
+
+.serie .nh-center {
+  background-color: var(--surface);
+}
+
+/* HeroUI pinta el texto de ejemplo al 70 %: sobre un fondo de color baja de 4,5:1. */
+.serie input::placeholder {
+  color: var(--muted);
+  opacity: 1;
+}
+
+/* Las pestañas y los tramos marcan lo elegido con el acento, como toda selección. */
+.serie-tab[data-selected="true"] {
+  color: var(--accent-foreground);
+}
+
+.serie-pick[data-selected="true"] {
+  --toggle-button-bg-selected: var(--accent);
+  --toggle-button-bg-selected-hover: var(--accent);
+  --toggle-button-bg-selected-pressed: var(--accent);
+  --toggle-button-fg-selected: var(--accent-foreground);
+}
+
+/* Barra de pestañas pegada: el fondo aparece solo entonces. En el móvil, encima
+   de las pestañas entra la Serie con su botón de seguir leyendo; ese hueco solapa
+   lo que hay arriba, así que sin pegar no se ve ni recibe toques. */
+.serie-bar {
+  pointer-events: none;
+}
+
+.serie-bar > * {
+  pointer-events: auto;
+}
+
+.serie-bar::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background-color: color-mix(in oklab, var(--background) 72%, transparent);
+  backdrop-filter: blur(20px) saturate(1.6);
+  border-bottom: 1px solid var(--separator);
+  opacity: 0;
+  transition: opacity 160ms ease;
+}
+
+.serie-bar[data-stuck="true"]::before {
+  opacity: 1;
+}
+
+.serie-mini {
+  opacity: 0;
+  transform: translateY(-0.5rem);
+  transition:
+    opacity 140ms ease,
+    transform 140ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+.serie-mini[inert] {
+  pointer-events: none;
+}
+
+.serie-bar[data-stuck="true"] .serie-mini {
+  opacity: 1;
+  transform: none;
+  transition-duration: 200ms;
+}
+
+/* Los enlaces a un Comentario paran debajo de la barra pegada, no detrás. */
+.serie #comentarios,
+.serie .comment-row {
+  scroll-margin-top: 7.75rem;
+}
+
+/* Las Reacciones pueden llegar mientras la pestaña sube: sin esto, Chrome compensa
+   su altura bajando la página y el título queda detrás de la barra (medido: 82 px). */
+.serie #comentarios {
+  overflow-anchor: none;
+}
+
+@media (min-width: 64rem) {
+  .serie-bar::before {
+    inset-inline: -1rem;
+    border-radius: 0 0 calc(var(--radius) * 3) calc(var(--radius) * 3);
+  }
+
+  .serie #comentarios,
+  .serie .comment-row {
+    scroll-margin-top: 5.25rem;
+  }
+
+  /* Portada y botones comparten columna: cada uno con su `top`, sin envoltorio,
+     para que en el móvil el título quede entre los dos. En pantallas bajas no
+     caben fijos y se van con la página. */
+  .serie-actions {
+    margin-top: calc(var(--cover-w) * 12 / 7 + 1.25rem);
+  }
+
+  @media (min-height: 47rem) {
+    .serie-cover,
+    .serie-actions {
+      position: sticky;
+      top: 1.5rem;
+    }
+
+    .serie-actions {
+      top: calc(var(--cover-w) * 12 / 7 + 2.75rem);
+    }
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .serie-mini {
+    transform: none;
+  }
 }
 
 /* Barra de la app (SiteHeader): una fila densa de herramienta con la navegación

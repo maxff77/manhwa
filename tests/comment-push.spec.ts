@@ -96,7 +96,7 @@ test("tras el primer Comentario se ofrece el push una sola vez y Ajustes lo apag
   const toggle = page.getByRole("switch", { name: "Push de Respuestas y Menciones" });
   await expect(toggle).not.toBeChecked();
 
-  await page.goto(`/series/${serie.slug}`);
+  await page.goto(`/series/${serie.slug}#comentarios`);
   await page.getByRole("textbox", { name: "Tu Comentario" }).fill("primero");
   await page.getByRole("button", { name: "Publicar" }).click();
   await page.getByRole("button", { name: "Activar", exact: true }).click();

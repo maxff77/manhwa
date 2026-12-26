@@ -121,7 +121,7 @@ test("Recientes y Mejores paginan por cursor y rechazan una huella ajena (#70)",
 
 test("en la página de la Serie se publica, el spoiler se revela y el HTML es texto (#70)", async ({ page }) => {
   const serie = await seedSeries();
-  await page.goto(`/series/${serie.slug}`);
+  await page.goto(`/series/${serie.slug}#comentarios`);
   const hilo = page.getByRole("region", { name: "Comentarios" });
   await expect(hilo.getByText("Aún no hay Comentarios")).toBeVisible();
   await expect(hilo.getByRole("link", { name: "Entrar" })).toHaveAttribute("href", `/entrar?next=/series/${serie.slug}`);
@@ -202,7 +202,7 @@ for (const hilo_de of ["la Serie", "el Capítulo"]) {
     const { serie } = await serieLegible();
     await prisma.user.create({ data: { id: "bea", name: "Bea", email: "bea@example.com", username: "bea_lectora" } });
     await sinUsername(page.request);
-    await page.goto(hilo_de === "la Serie" ? `/series/${serie.slug}` : `/series/${serie.slug}/capitulo/capitulo-1`);
+    await page.goto(hilo_de === "la Serie" ? `/series/${serie.slug}#comentarios` : `/series/${serie.slug}/capitulo/capitulo-1`);
 
     const hilo = page.getByRole("region", { name: "Comentarios" });
     const texto = hilo.getByRole("textbox", { name: "Tu Comentario" });
@@ -272,7 +272,7 @@ for (const { cuenta, nueva, ventana, ago, libre } of LIMITES) {
 
 test("en la página de la Serie el autor elimina su Comentario tras confirmar (#72)", async ({ page }) => {
   const serie = await seedSeries();
-  await page.goto(`/series/${serie.slug}`);
+  await page.goto(`/series/${serie.slug}#comentarios`);
   await verifiedUser(page.request, ANA);
   await page.reload();
   const hilo = page.getByRole("region", { name: "Comentarios" });
@@ -449,7 +449,7 @@ test("una Respuesta cuelga de otra a cualquier profundidad y un ancestro oculto 
 
 test("en la página de la Serie se responde, se carga el resto de 10 en 10 y la lápida conserva las Respuestas (#73)", async ({ page }) => {
   const serie = await seedSeries();
-  await page.goto(`/series/${serie.slug}`);
+  await page.goto(`/series/${serie.slug}#comentarios`);
   await verifiedUser(page.request, ANA);
   const { id: authorId } = await prisma.user.findUniqueOrThrow({ where: { email: ANA.email } });
   const padre = await prisma.comment.create({ data: { seriesId: serie.id, authorId, body: "padre", createdAt: new Date("2026-01-01") } });
@@ -504,7 +504,7 @@ for (const { nombre, ancho, corte } of [
       });
       parentId = row.id;
     }
-    await page.goto(`/series/${serie.slug}`);
+    await page.goto(`/series/${serie.slug}#comentarios`);
     const hilo = page.getByRole("region", { name: "Comentarios" });
     await expect(hilo.getByRole("article").first()).toContainText("nivel 1");
     // La vista previa trae el nivel 2 y, al abrir una rama, también la vista previa de sus hijos:
@@ -588,7 +588,7 @@ test("en la página de la Serie se reacciona, se cambia y se quita; sin sesión 
   const { id } = await prisma.comment.create({ data: { seriesId: serie.id, body: "uno" } });
   await prisma.user.create({ data: { id: "bea", name: "Bea", email: "bea@example.com", username: "bea_lectora" } });
   await prisma.commentReaction.create({ data: { commentId: id, userId: "bea", type: "LOVE" } });
-  await page.goto(`/series/${serie.slug}`);
+  await page.goto(`/series/${serie.slug}#comentarios`);
   const comentario = page.getByRole("region", { name: "Comentarios" }).getByRole("article");
   await expect(comentario.getByLabel("Reacciones")).toHaveText("❤️ 1");
   await expect(comentario.getByRole("radio")).toHaveCount(0);
@@ -618,7 +618,7 @@ test("una Reacción hecha tras responder sigue ahí al continuar el hilo y al vo
     });
     parentId = row.id;
   }
-  await page.goto(`/series/${serie.slug}`);
+  await page.goto(`/series/${serie.slug}#comentarios`);
   await verifiedUser(page.request, ANA);
   await page.reload();
   const hilo = page.getByRole("region", { name: "Comentarios" });
@@ -699,7 +699,7 @@ test("en la página de la Serie el autor edita su Comentario y queda «editado»
   await verifiedUser(page.request, ANA);
   await page.request.post(`/api/series/${serie.id}/comments`, { data: { body: "con errata" } });
 
-  await page.goto(`/series/${serie.slug}`);
+  await page.goto(`/series/${serie.slug}#comentarios`);
   const hilo = page.getByRole("region", { name: "Comentarios" });
   await hilo.getByRole("button", { name: "Editar" }).click();
   await hilo.getByRole("textbox", { name: "Editar tu Comentario" }).fill("sin errata");
@@ -756,7 +756,7 @@ test("en la Serie y en el Capítulo la barra de Reacción de Hilo va aparte; sin
   const barra = page.getByLabel("Reacción de Hilo");
   const boton = (name: string) => barra.getByRole("radio", { name, exact: true });
 
-  await page.goto(`/series/${serie.slug}`);
+  await page.goto(`/series/${serie.slug}#comentarios`);
   await expect(barra).toHaveText("❤️ 1");
   await expect(barra.getByRole("radio")).toHaveCount(0);
 

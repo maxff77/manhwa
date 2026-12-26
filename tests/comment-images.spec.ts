@@ -175,7 +175,7 @@ test("más de una imagen, o un campo image que no es un archivo, se rechaza (#81
 
 test("en la página de la Serie se adjunta una imagen con spoiler, borrosa hasta pulsarla (#82)", async ({ page }) => {
   const serie = await cuentaAntigua(page.request);
-  await page.goto(`/series/${serie.slug}`);
+  await page.goto(`/series/${serie.slug}#comentarios`);
   const hilo = page.getByRole("region", { name: "Comentarios" });
 
   await hilo.getByRole("textbox", { name: "Tu Comentario" }).fill("mirad");
@@ -193,7 +193,7 @@ test("en la página de la Serie se adjunta una imagen con spoiler, borrosa hasta
 test("una cuenta con menos de 24 h lee por qué no puede adjuntar y conserva el borrador (#82)", async ({ page }) => {
   const serie = await seedSeries();
   await verifiedUser(page.request, ANA);
-  await page.goto(`/series/${serie.slug}`);
+  await page.goto(`/series/${serie.slug}#comentarios`);
   const hilo = page.getByRole("region", { name: "Comentarios" });
   const texto = hilo.getByRole("textbox", { name: "Tu Comentario" });
 

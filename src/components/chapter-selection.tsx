@@ -227,7 +227,12 @@ export function SelectButton() {
   const { active, enter } = useSelection();
   if (active) return null;
   return (
-    <Button size="sm" variant="secondary" onPress={enter}>
+    <Button
+      size="sm"
+      variant="secondary"
+      onPress={enter}
+      className="relative after:absolute after:inset-x-0 after:-inset-y-1 after:content-['']"
+    >
       Seleccionar
     </Button>
   );
@@ -260,6 +265,7 @@ export function ChapterItem({
   return (
     <li
       className={className}
+      data-selecting={active || undefined}
       onPointerDown={(event) => {
         fired.current = false;
         if (active || event.pointerType === "mouse") return;
@@ -357,10 +363,11 @@ export function ChapterPick({
       isDisabled={locked}
       isSelected={locked || selected.has(number)}
       onChange={() => toggle(number)}
-      className="absolute inset-0 z-10 cursor-pointer rounded-lg bg-background/50"
+      className="absolute inset-0 z-10 cursor-pointer rounded-xl data-[selected=true]:shadow-[inset_0_0_0_2px_var(--accent)]"
     >
       <Checkbox.Content className="flex size-full items-start justify-end p-2">
-        <Checkbox.Control>
+        {/* Fondo opaco: en «Nuevo» la casilla es del color del acento y el recuadro se perdería. */}
+        <Checkbox.Control className="bg-background">
           <Checkbox.Indicator />
         </Checkbox.Control>
       </Checkbox.Content>
@@ -378,7 +385,7 @@ export function ChapterState({ id, externalId }: { id: string; externalId: strin
     return (
       <span
         data-testid={`capitulo-estado-${externalId}`}
-        className="absolute right-1 bottom-0.5 z-20 flex items-center gap-0.5 text-xs text-danger tabular-nums"
+        className="tile-state absolute right-1 bottom-0.5 z-20 flex items-center gap-0.5 text-xs text-danger tabular-nums"
       >
         Error
         <Button
@@ -411,7 +418,7 @@ export function ChapterState({ id, externalId }: { id: string; externalId: strin
   return (
     <span
       data-testid={`capitulo-estado-${externalId}`}
-      className="pointer-events-none absolute right-2 bottom-1.5 text-xs text-current tabular-nums"
+      className="tile-state pointer-events-none absolute right-1 bottom-2.5 left-2.5 truncate text-xs leading-none text-current tabular-nums lg:left-3"
     >
       {text}
     </span>

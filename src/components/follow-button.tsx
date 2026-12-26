@@ -55,10 +55,11 @@ export function FollowButton({
 
   if (!following) {
     return (
-      <div className="col-span-2 flex flex-col gap-2 lg:col-span-1">
+      // `contents`: el botón ocupa su celda junto a Colecciones; el texto y el aviso, la fila de debajo.
+      <div className="contents">
         {/* alerts.md §Permiso: la explicación corta va ANTES del clic, para que
             el diálogo del navegador no llegue sin contexto. Nunca se pide al cargar. */}
-        <p className="text-sm text-pretty text-muted">
+        <p className="order-last col-span-full text-xs text-pretty text-muted max-lg:text-center">
           Al seguir, este dispositivo te avisa de los Capítulos nuevos. El navegador pedirá permiso.
         </p>
         <Button
@@ -68,7 +69,6 @@ export function FollowButton({
           fullWidth
           isPending={pending}
           onPress={followAndAsk}
-          className="lg:w-auto lg:px-6"
         >
           <svg aria-hidden="true" fill="none" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.75" viewBox="0 0 24 24"><path d="M6 4h12v16l-6-4-6 4z" /></svg>
           Seguir
@@ -79,20 +79,20 @@ export function FollowButton({
   }
 
   return (
-    <div className="col-span-2 flex items-center gap-3 lg:col-span-1">
+    <div className="contents">
       <Button
         data-testid="seguir-serie"
         variant="secondary"
         size="lg"
+        fullWidth
         isPending={pending}
         onPress={() => send({ method: "DELETE" })}
-        className="lg:px-6"
       >
         <svg aria-hidden="true" fill="none" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.75" viewBox="0 0 24 24"><path d="M6 4h12v16l-6-4-6 4z" /><path d="m9 10 2 2 4-4" /></svg>
         Siguiendo
       </Button>
       <Switch
-        aria-label="Alertas de Capítulos nuevos"
+        className="order-last col-span-full py-1.5"
         isSelected={selected}
         isDisabled={pending}
         onChange={(next) => {
@@ -113,7 +113,8 @@ export function FollowButton({
         {/* Anatomía documentada (switch.mdx): Control DENTRO de Content.
             Content es el SwitchButton que lleva el rol switch; sin él solo
             hay spans decorativos y ningún control accesible. */}
-        <Switch.Content>
+        <Switch.Content className="w-full justify-between text-sm lg:text-[0.8125rem]">
+          Alertas de Capítulos nuevos
           <Switch.Control>
             <Switch.Thumb />
           </Switch.Control>
@@ -131,7 +132,7 @@ function PushNotice({ notice }: { notice: PushResult | null }) {
   if (!notice || notice.kind === "subscribed") return null;
   const text = pushMessage(notice);
   return (
-    <Alert status="warning" role="status" className="lg:max-w-md">
+    <Alert status="warning" role="status" className="order-last col-span-full">
       <Alert.Indicator />
       <Alert.Content>
         <Alert.Description className="text-foreground">{text}</Alert.Description>
