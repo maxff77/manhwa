@@ -1,6 +1,7 @@
 import type { Page } from "@playwright/test";
 
 import { prisma } from "../src/lib/db";
+import { loadFeatured } from "../src/lib/featured";
 import { verifiedUser } from "./support/auth";
 import { expect, test } from "./support/db";
 import { seedSeries } from "./support/seed";
@@ -135,4 +136,27 @@ test("con sesión y sin señales se ve lo general", async ({ page }) => {
   await page.goto("/");
 
   await expect(featuredOf(page)).toContainText("Una Serie muy conocida");
+});
+
+test("con una sola conocida entre las coincidencias, la destacada sigue cambiando de día", async () => {
+  await prisma.user.create({ data: { id: "ana", name: "ana", email: "ana@example.com" } });
+  await started("ana", (await serie("golpes", ACTION)).id);
+  for (const slug of ["subo-de-nivel-solo", "accion-a", "accion-b"]) await serie(slug, ACTION);
+
+  const featured = new Set<string>();
+  for (let day = 1; day <= 14; day++) {
+    featured.add((await loadFeatured(Date.UTC(2026, 0, day), "ana"))!.featured.slug);
+  }
+
+  expect(featured.size).toBeGreaterThan(1);
+});
+
+test("no dice «Popular» de una Serie que nadie sigue ni lee", async ({ page }) => {
+  const userId = await signedIn(page, "ana");
+  await started(userId, (await serie("golpes", ACTION)).id);
+  await serie("nueva", ["Acción"]);
+
+  await page.goto("/");
+
+  await expect(featuredOf(page)).toContainText("Más de Acción");
 });

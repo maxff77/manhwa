@@ -136,10 +136,12 @@ function reasonFor(serie: Candidate, signals: Signal[], weights: Map<string, num
   const [cause] = [...signals].sort((a, b) => overlap(b) - overlap(a));
   if (overlap(cause) >= 2) return `${CAUSE[cause.kind]} ${cause.title}`;
   const [genre] = shared.sort((a, b) => weights.get(b)! - weights.get(a)!);
-  return `Popular en ${genreLabel(genre)}`;
+  // «Popular» solo si es conocida o alguien la sigue o la lee.
+  const popular = serie.popularity > 0 || KNOWN_SERIES.includes(serie.slug);
+  return `${popular ? "Popular en" : "Más de"} ${genreLabel(genre)}`;
 }
 
-type Pick = Candidate & { reason?: string };
+type Proposal = Candidate & { reason?: string };
 
 /**
  * Destacada del día y recomendadas. Con señales salen de los géneros del Usuario
@@ -165,8 +167,8 @@ export async function loadFeatured(now: number, userId?: string) {
     .sort((a, b) => b.score - a.score || Number(known(b.serie)) - Number(known(a.serie)));
   const personal = matches.length > 0;
 
-  let picks: Pick[];
-  let pool: Pick[];
+  let picks: Proposal[];
+  let pool: Proposal[];
   if (personal) {
     picks = matches.map(({ serie }) => ({ ...serie, reason: reasonFor(serie, signals, weights) }));
     // El corte va por puntuación, no por posición: lo que hagan otros Usuarios
@@ -179,11 +181,12 @@ export async function loadFeatured(now: number, userId?: string) {
   }
 
   // Entre las conocidas si hay: ese conjunto no cambia cuando alguien sigue otra
-  // Serie a media tarde.
+  // Serie a media tarde. El grupo personal ya es estable, y con una sola conocida
+  // saldría la misma todos los días: ahí hacen falta dos.
   const knownPool = pool.filter(known);
   const day = new Date(now).toISOString().slice(0, 10);
   const seed = personal ? `${day}:${userId}` : day;
-  const [featured] = [...(knownPool.length > 0 ? knownPool : pool)].sort((a, b) =>
+  const [featured] = [...(knownPool.length > (personal ? 1 : 0) ? knownPool : pool)].sort((a, b) =>
     dailyRank(seed, a.slug).localeCompare(dailyRank(seed, b.slug)),
   );
   if (!featured) return null;
