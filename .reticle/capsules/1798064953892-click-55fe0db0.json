@@ -1,0 +1,25 @@
+{
+  "version": 1,
+  "origin": "failed-assert",
+  "expected": "PUT /api/push/comments → 204",
+  "observed": "no request to /api/push/comments",
+  "steps": [
+    {
+      "tool": "reticle_act",
+      "anchor": {
+        "kind": "testid",
+        "value": "",
+        "source": {
+          "file": "src/components/account-settings.tsx",
+          "line": 48,
+          "column": 4
+        }
+      },
+      "action": "click"
+    }
+  ],
+  "id": "1798064953892-click-55fe0db0",
+  "createdAt": 1798064953893,
+  "seen": 1,
+  "lastSeenAt": 1798064953893
+}

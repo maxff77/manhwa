@@ -158,13 +158,7 @@ export default async function SeriesPage({ params }: Params) {
       {/* La portada, enorme y desenfocada, tiñe toda la página; el velo garantiza el contraste. */}
       <div aria-hidden="true" className="serie-wash">
         {cover ? (
-          <img
-            alt=""
-            src={cover}
-            decoding="async"
-            referrerPolicy="no-referrer"
-            className="motion-safe:animate-[cover-wash_1100ms_cubic-bezier(0.16,1,0.3,1)_both]"
-          />
+          <img alt="" src={cover} decoding="async" referrerPolicy="no-referrer" />
         ) : null}
       </div>
       <SiteHeader back={{ href: "/catalogo", label: "Catálogo" }} />

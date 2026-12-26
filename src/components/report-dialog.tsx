@@ -13,9 +13,33 @@ const ERRORS: Record<string, string> = {
   CANNOT_REPORT_OWN: "No puedes reportar tu propio Comentario.",
 };
 
-/** «Reportar» un Comentario ajeno (#79), con su diálogo. */
-export function ReportButton({ commentId, className }: { commentId: string; className: string }) {
-  const [open, setOpen] = useState(false);
+/** Reportar un Comentario ajeno (#79). Se abre desde su menú «⋯». */
+export function ReportDialog({
+  commentId,
+  isOpen,
+  onOpenChange,
+}: {
+  commentId: string;
+  isOpen: boolean;
+  onOpenChange: (open: boolean) => void;
+}) {
+  return (
+    <Modal.Backdrop isOpen={isOpen} onOpenChange={onOpenChange}>
+      <Modal.Container>
+        <Modal.Dialog className="sm:max-w-sm">
+          <Modal.CloseTrigger aria-label="Cerrar" />
+          <Modal.Header>
+            <Modal.Heading>Reportar Comentario</Modal.Heading>
+          </Modal.Header>
+          {/* Se monta al abrir: cada vez empieza en blanco. */}
+          <ReportForm commentId={commentId} onDone={() => onOpenChange(false)} />
+        </Modal.Dialog>
+      </Modal.Container>
+    </Modal.Backdrop>
+  );
+}
+
+function ReportForm({ commentId, onDone }: { commentId: string; onDone: () => void }) {
   const [reason, setReason] = useState("");
   const [note, setNote] = useState("");
   const [pending, setPending] = useState(false);
@@ -33,7 +57,7 @@ export function ReportButton({ commentId, className }: { commentId: string; clas
     const data = await res?.json().catch(() => null);
     setPending(false);
     if (res?.status === 201) {
-      setOpen(false);
+      onDone();
       toast.success("Reporte enviado. Un Moderador lo revisará.");
     } else if (res?.status === 429) {
       const minutes = Math.ceil((Number(res.headers.get("Retry-After")) || 60) / 60);
@@ -49,64 +73,39 @@ export function ReportButton({ commentId, className }: { commentId: string; clas
   }
 
   return (
-    <>
-      <Button
-        size="sm"
-        variant="ghost"
-        className={className}
-        onPress={() => {
-          setReason("");
-          setNote("");
-          setError("");
-          setOpen(true);
-        }}
-      >
-        Reportar
-      </Button>
-      <Modal.Backdrop isOpen={open} onOpenChange={setOpen}>
-        <Modal.Container>
-          <Modal.Dialog className="sm:max-w-sm">
-            <Modal.CloseTrigger aria-label="Cerrar" />
-            <Modal.Header>
-              <Modal.Heading>Reportar Comentario</Modal.Heading>
-            </Modal.Header>
-            <Form onSubmit={submit}>
-              <Modal.Body className="flex flex-col gap-4 p-1">
-                <RadioGroup name="reason" variant="secondary" value={reason} onChange={setReason}>
-                  <Label>Motivo</Label>
-                  {Object.entries(REASONS).map(([value, label]) => (
-                    <Radio key={value} value={value}>
-                      <Radio.Content>
-                        <Radio.Control>
-                          <Radio.Indicator />
-                        </Radio.Control>
-                        {label}
-                      </Radio.Content>
-                    </Radio>
-                  ))}
-                </RadioGroup>
-                <TextField fullWidth name="note" value={note} onChange={setNote}>
-                  <Label>Nota (opcional)</Label>
-                  <TextArea rows={3} variant="secondary" />
-                </TextField>
-                {error ? (
-                  <p role="alert" className="text-sm text-danger">
-                    {error}
-                  </p>
-                ) : null}
-              </Modal.Body>
-              <Modal.Footer>
-                <Button slot="close" variant="tertiary">
-                  Cancelar
-                </Button>
-                <Button type="submit" isPending={pending} isDisabled={!reason}>
-                  Enviar Reporte
-                </Button>
-              </Modal.Footer>
-            </Form>
-          </Modal.Dialog>
-        </Modal.Container>
-      </Modal.Backdrop>
-    </>
+    <Form onSubmit={submit}>
+      <Modal.Body className="flex flex-col gap-4 p-1">
+        <RadioGroup name="reason" variant="secondary" value={reason} onChange={setReason}>
+          <Label>Motivo</Label>
+          {Object.entries(REASONS).map(([value, label]) => (
+            <Radio key={value} value={value}>
+              <Radio.Content>
+                <Radio.Control>
+                  <Radio.Indicator />
+                </Radio.Control>
+                {label}
+              </Radio.Content>
+            </Radio>
+          ))}
+        </RadioGroup>
+        <TextField fullWidth name="note" value={note} onChange={setNote}>
+          <Label>Nota (opcional)</Label>
+          <TextArea rows={3} variant="secondary" />
+        </TextField>
+        {error ? (
+          <p role="alert" className="text-sm text-danger">
+            {error}
+          </p>
+        ) : null}
+      </Modal.Body>
+      <Modal.Footer>
+        <Button slot="close" variant="tertiary">
+          Cancelar
+        </Button>
+        <Button type="submit" isPending={pending} isDisabled={!reason}>
+          Enviar Reporte
+        </Button>
+      </Modal.Footer>
+    </Form>
   );
 }

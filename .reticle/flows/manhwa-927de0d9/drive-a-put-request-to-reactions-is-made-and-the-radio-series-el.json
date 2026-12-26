@@ -2,14 +2,14 @@
   "version": 2,
   "name": "drive-a-put-request-to-reactions-is-made-and-the-radio-series-el",
   "projectId": "manhwa-927de0d9",
-  "createdAt": 1797897833168,
+  "createdAt": 1798083690025,
   "steps": [
     {
       "tool": "reticle_act_sequence",
       "anchor": {
         "kind": "role",
         "role": "radio",
-        "name": "👍",
+        "name": "Bueno",
         "within": [
           "region"
         ]
@@ -20,7 +20,7 @@
           "anchor": {
             "kind": "role",
             "role": "radio",
-            "name": "👍",
+            "name": "Bueno",
             "within": [
               "region"
             ]
@@ -28,8 +28,8 @@
           "args": {},
           "action": "click",
           "source": {
-            "file": "src/components/comment-thread.tsx",
-            "line": 648
+            "file": "src/components/comment-reactions.tsx",
+            "line": 246
           },
           "expect": {
             "kind": "allOf",
@@ -44,7 +44,7 @@
                 "kind": "element",
                 "query": {
                   "role": "radio",
-                  "name": "👍 1"
+                  "name": "Bueno, 1"
                 }
               }
             ]
@@ -56,7 +56,7 @@
           "anchor": {
             "kind": "role",
             "role": "radio",
-            "name": "👍 1",
+            "name": "Bueno, 1",
             "within": [
               "region"
             ]
@@ -64,8 +64,8 @@
           "args": {},
           "action": "click",
           "source": {
-            "file": "src/components/comment-thread.tsx",
-            "line": 648
+            "file": "src/components/comment-reactions.tsx",
+            "line": 246
           },
           "expect": {
             "kind": "allOf",
@@ -80,7 +80,7 @@
                 "kind": "element",
                 "query": {
                   "role": "radio",
-                  "name": "👍"
+                  "name": "Bueno"
                 }
               }
             ]
@@ -88,20 +88,17 @@
           "writes": true
         }
       ],
-      "page": "/series/el-hijo-menor-del-maestro-de-la-espada",
-      "writes": true
+      "timeoutMs": 12000,
+      "writes": true,
+      "source": {
+        "file": "src/components/comment-reactions.tsx",
+        "line": 249
+      }
     }
   ],
   "startPath": "/series/el-hijo-menor-del-maestro-de-la-espada",
-  "intent": "A PUT request to /reactions is made and the radio \"👍 1\" appears, then a DELETE request to /reactions is made and the radio \"👍\" appears",
-  "intentDerived": true,
+  "intent": "A signed-in user can say what they thought of the Serie with one Reaction in the bar above the thread, and remove it.",
   "requires": [
-    {
-      "kind": "route",
-      "pathname": "/series/el-hijo-menor-del-maestro-de-la-espada"
-    }
-  ],
-  "ensures": [
     {
       "kind": "route",
       "pathname": "/series/el-hijo-menor-del-maestro-de-la-espada"
@@ -109,5 +106,6 @@
   ],
   "author": {
     "agent": "claude-code"
-  }
+  },
+  "intentId": "flow:drive-a-put-request-to-reactions-is-made-and-the-radio-series-el"
 }

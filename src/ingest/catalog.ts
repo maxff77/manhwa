@@ -4,6 +4,7 @@ import type {
   Source,
   SeriesStatus,
 } from "../generated/prisma/client";
+import { isWebUrl } from "../lib/image-url";
 import { normalizeTitle } from "../lib/normalize";
 import {
   SourceError,
@@ -69,13 +70,24 @@ async function freeSlug(db: Prisma.TransactionClient, title: string): Promise<st
   }
 }
 
-function detailData(detail: SourceSeriesDetail, summary: SourceSeriesSummary) {
+/** Sin portada utilizable devuelve `undefined`: Prisma conserva la que ya había. */
+function usableCover(url: string | undefined, externalId: string, log: IngestDeps["log"]) {
+  if (!url || isWebUrl(url)) return url || undefined;
+  log({ event: "cover-rejected", externalId, coverUrl: url });
+  return undefined;
+}
+
+function detailData(
+  detail: SourceSeriesDetail,
+  summary: SourceSeriesSummary,
+  log: IngestDeps["log"],
+) {
   const status = detail.status ?? summary.status;
   return {
     title: detail.title,
     titleNormalized: normalizeTitle(detail.title),
     ...(detail.synopsis !== undefined ? { synopsis: detail.synopsis } : {}),
-    coverSourceUrl: detail.coverUrl ?? summary.coverUrl ?? null,
+    coverSourceUrl: usableCover(detail.coverUrl ?? summary.coverUrl, summary.externalId, log),
     genres: detail.genres,
     authors: detail.authors,
     year: detail.year ?? null,
@@ -109,7 +121,7 @@ export async function ingestSeries(
         data: {
           title: summary.title,
           titleNormalized: normalizeTitle(summary.title),
-          coverSourceUrl: summary.coverUrl ?? null,
+          coverSourceUrl: usableCover(summary.coverUrl, summary.externalId, log),
           ...(summary.status ? { status: STATUS[summary.status] } : {}),
         },
       }),
@@ -120,7 +132,7 @@ export async function ingestSeries(
 
   const detail = await source.getSeries(summary.externalId);
   const recent = await source.listRecentChapters(summary.externalId);
-  const data = detailData(detail, summary);
+  const data = detailData(detail, summary, log);
 
   // Serie + vínculo + Capítulos en una sola transacción: un corte no puede
   // dejar una Serie sin SeriesSource ocupando el slug para siempre (#21).
@@ -269,7 +281,7 @@ export async function syncSeries(deps: IngestDeps, slug: string): Promise<void> 
     await db.$transaction(async (tx) => {
       await tx.series.update({
         where: { id: serie.id },
-        data: detailData(detail, detail),
+        data: detailData(detail, detail, log),
       });
       // El número también es único por Serie y Fuente. Si otro segmento de URL
       // ya lo ocupa (la Fuente cambió el slug del Capítulo), ese registro se

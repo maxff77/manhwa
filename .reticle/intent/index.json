@@ -187,6 +187,12 @@
       "subject": "cuentas-registro-y-verificacion"
     },
     {
+      "id": "flow:drive-a-put-request-to-reactions-is-made-and-the-radio-series-el",
+      "statement": "A signed-in user can say what they thought of the Serie with one Reacti…",
+      "status": "proved",
+      "subject": "drive-a-put-request-to-reactions-is-made"
+    },
+    {
       "id": "flow:drive-a-signed-in-usuario-deletes-a-download-from-the",
       "statement": "A signed-in Usuario deletes a Download from the Biblioteca. The row but…",
       "status": "proposed",
@@ -319,9 +325,15 @@
       "subject": "drive-una-descarga-manual-nunca-se-borra"
     },
     {
-      "id": "flow:editar-el-propio-comentario",
-      "statement": "An author can correct their own comment within 15 minutes. The thread s…",
+      "id": "flow:drive-una-tarjeta-de-serie-del-cat-logo-lleva-a-la-p-g",
+      "statement": "Una tarjeta de Serie del Catálogo lleva a la página de esa Serie",
       "status": "proposed",
+      "subject": "drive-una-tarjeta-de-serie-del-cat-logo"
+    },
+    {
+      "id": "flow:editar-el-propio-comentario",
+      "statement": "An author can publish a comment, correct it within 15 minutes from the…",
+      "status": "proved",
       "subject": "editar-el-propio-comentario"
     },
     {
@@ -393,7 +405,7 @@
     {
       "id": "flow:mencionar-participante-del-hilo",
       "statement": "Al escribir @ en un Comentario se sugiere a un participante del Hilo y…",
-      "status": "proposed",
+      "status": "proved",
       "subject": "mencionar-participante-del-hilo"
     },
     {
@@ -495,6 +507,12 @@
     {
       "id": "inline:the-colecciones-button-on-a-serie-page-says-in-h-fe061395",
       "statement": "The Colecciones button on a Serie page says in how many Colecciones the…",
+      "status": "proved",
+      "subject": "series"
+    },
+    {
+      "id": "inline:una-tarjeta-de-serie-del-cat-logo-lleva-a-la-p-g-d38a2526",
+      "statement": "Una tarjeta de Serie del Catálogo lleva a la página de esa Serie",
       "status": "proved",
       "subject": "series"
     },

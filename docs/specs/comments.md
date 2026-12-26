@@ -4,8 +4,8 @@ Spec del ticket [#11](https://github.com/maxff77/manhwa/issues/11). Cómo se com
 
 ## Alcance
 
-- **Entra**: hilo por Capítulo y por Serie, Respuestas anidadas sin límite de profundidad, Reacciones con emojis en Comentarios y sobre la Serie o el Capítulo, menciones `@username`, edición durante 15 minutos, una imagen adjunta por Comentario, Notificaciones in-app con push opcional de Respuestas y Menciones, Reportes y moderación manual, bloqueo de comentarios por cuenta.
-- **No entra**: widget externo, email de Respuestas/Menciones, historial de ediciones, perfiles públicos, reacciones negativas, GIF animados, Markdown, moderación automática o con IA, bloqueo entre Usuarios, cambio de username.
+- **Entra**: hilo por Capítulo y por Serie, Respuestas anidadas sin límite de profundidad, Reacciones con emojis en Comentarios y sobre la Serie o el Capítulo, menciones `@username`, edición durante 15 minutos, una imagen adjunta por Comentario, negrita, cursiva, enlaces y spoilers, Notificaciones in-app con push opcional de Respuestas y Menciones, Reportes y moderación manual, bloqueo de comentarios por cuenta.
+- **No entra**: widget externo, email de Respuestas/Menciones, historial de ediciones, perfiles públicos, reacciones negativas, GIF animados, más formato que negrita, cursiva, enlace y spoiler, moderación automática o con IA, bloqueo entre Usuarios, cambio de username.
 - **Depende de**: `User.username` y `User.role`, definidos en `docs/specs/auth.md` (actualizada por este ticket).
 
 ## Superficie
@@ -32,6 +32,9 @@ Spec del ticket [#11](https://github.com/maxff77/manhwa/issues/11). Cómo se com
 - Presentación del árbol:
   - La sangría se corta en el **nivel 4** en escritorio y en el **nivel 3** en pantallas menores de 640 px. A partir de ahí se muestra «continuar este hilo», que abre esa rama como hilo propio (raíz = ese Comentario) y reinicia la sangría.
   - Las ramas se cargan bajo demanda (§ API).
+  - Plegar una rama la esconde sin perder lo cargado ni los borradores.
+  - Lo que uno publica se le muestra al momento: su Comentario, el primero, también en «Mejores»; su Respuesta, al final de la rama, aunque queden otras por cargar o la rama esté cortada por «continuar este hilo». Con una rama abierta como hilo propio, publicar un Comentario devuelve al Hilo completo.
+  - Un texto muy largo se corta con «Leer más».
 - Orden de las Respuestas: **cronológico ascendente** en todos los niveles.
 - Orden del primer nivel: **Recientes** (defecto) o **Mejores** (`likeCount` descendente; desempate por fecha descendente y `id`).
 
@@ -40,11 +43,13 @@ Spec del ticket [#11](https://github.com/maxff77/manhwa/issues/11). Cómo se com
 - Set fijo: 👍 ❤️ 😂 😮 😢. Sin reacciones negativas.
 - Una Reacción por Usuario y Comentario; se puede cambiar o quitar. Permitida en el propio Comentario.
 - `Comment.likeCount` es el total de Reacciones de cualquier tipo y ordena «Mejores». Se mantiene denormalizado en la misma transacción que crea o borra la Reacción; cambiar de emoji no lo mueve.
+- En el Comentario el ❤️ está siempre a la vista; los demás emojis salen solo si alguien los usó, y «Más Reacciones» abre los cinco. La Reacción se pinta al momento y se deshace, con aviso, si el servidor no la guarda.
+- Sin sesión, pulsar una Reacción lleva a Entrar y devuelve al mismo Comentario (o a la barra de Hilo).
 - Donde esta spec dice «Me gusta», `likeCount` o `likedByMe`, se refiere a las Reacciones: el nodo devuelve además `reactions` (conteo por emoji) y `myReaction` (o `null`), que sustituye a `likedByMe`.
 
 ### Reacción de Hilo
 
-- Barra encima del Hilo de la Serie y del Hilo de cada Capítulo, con el mismo set.
+- Barra encima del Hilo de la Serie y del Hilo de cada Capítulo, con el mismo set: los cinco emojis siempre a la vista, con nombre, conteo y un relleno que marca su parte de los votos («¿Qué te pareció el Capítulo?»).
 - Una por Usuario en cada Serie y en cada Capítulo; se puede cambiar o quitar. Los conteos son públicos; reaccionar exige sesión.
 - Los conteos de la Serie y de sus Capítulos son independientes.
 
@@ -57,9 +62,12 @@ Spec del ticket [#11](https://github.com/maxff77/manhwa/issues/11). Cómo se com
 
 ### Formato del texto
 
-- Texto plano, 1–2.000 caracteres Unicode tras recortar; solo espacios → `400 EMPTY_BODY`.
-- Saltos de línea conservados; se eliminan caracteres de control salvo `\n`. Sin HTML ni Markdown. Las URLs quedan como texto no clicable.
-- **Spoiler** `>!texto!<`, oculto hasta pulsarlo; el editor ofrece un botón que lo inserta. Los marcadores sin cerrar se muestran literales.
+- Se guarda como texto con marcas, 1–2.000 caracteres Unicode tras recortar, marcas incluidas; sin nada que leer (solo espacios o marcas) → `400 EMPTY_BODY`.
+- Saltos de línea conservados; se eliminan caracteres de control salvo `\n`. Sin HTML.
+- Cuatro marcas, y ninguna más: `**negrita**`, `*cursiva*`, `[texto](https://…)` y **Spoiler** `>!texto!<`, oculto hasta pulsarlo. Una marca sin cerrar se muestra literal, y `\` delante de un signo lo deja como texto. La gramática vive en `src/lib/comment-format.ts`.
+- El editor enseña el formato mientras se escribe; nadie tiene que saberse las marcas. Se descarga al tocar el campo; sin él, el campo sigue publicando texto.
+- **Enlaces**: solo `http` y `https`, con `rel="nofollow ugc noopener noreferrer"`. Al lado del texto se ve siempre el dominio de destino. Una dirección escrita suelta por API queda como texto. Solo cuentas con más de 24 h, al publicar y al editar → `403 LINKS_TOO_NEW`.
+- La campana y el push muestran el texto sin marcas; la cola de moderación, con formato, spoilers destapados y destino de los enlaces.
 - Render por tokens a componentes React; nunca `dangerouslySetInnerHTML`.
 - **Edición**: el autor edita su Comentario hasta 15 minutos después de `createdAt`; se guarda `editedAt` y la UI muestra «editado». Sin historial. Las Menciones nuevas notifican solo a los usernames que no estaban antes; a quien ya fue avisado no se le repite. Las Respuestas existentes no se tocan.
 - El autor puede eliminar; un Moderador también.
@@ -70,7 +78,11 @@ Spec del ticket [#11](https://github.com/maxff77/manhwa/issues/11). Cómo se com
 - El servidor la reencodea a WebP de hasta 1600 px por lado, lo que elimina el EXIF.
 - Se guarda en R2 y se sirve desde una ruta `/api` propia en nuestro dominio: la CSP `img-src 'self'` no cambia y la ruta no puede caer bajo la regla NetworkFirst por defecto de Serwist.
 - Solo cuentas con más de 24 h; máximo 10 imágenes al día por cuenta.
-- Casilla «Spoiler»: la imagen se ve borrosa hasta pulsarla.
+- Antes de publicar se ve en miniatura, con «Tapar como spoiler» y «Quitar».
+- Con spoiler, la imagen se ve borrosa hasta pulsarla. Destapada, pulsarla la abre a pantalla completa, con zoom. Se cierra con «Cerrar», Escape, el gesto «atrás» o arrastrándola arriba o abajo con el dedo.
+- Una imagen mucho más alta que ancha se recorta por arriba en el Hilo, con «Ver completa».
+- El tamaño va en el nombre del archivo guardado (`…-1600x800.webp`), sin columna propia, y viaja como `width` y `height`: el Hilo reserva el sitio antes de descargarla. Las imágenes anteriores no lo traen.
+- Sin recortar, girar, pegar ni arrastrar un archivo para adjuntarlo.
 - Ocultar el Comentario oculta la imagen; restaurar la devuelve. Eliminar (autor o Moderador) borra el archivo de R2 y no se conserva para auditoría.
 
 ## Autenticación y límites
@@ -110,7 +122,7 @@ Spec del ticket [#11](https://github.com/maxff77/manhwa/issues/11). Cómo se com
   "likedByMe": false,
   "replyCount": 12,
   "mentions": ["ana"],
-  "image": { "url": "/api/comments/cuid/image", "spoiler": false },
+  "image": { "url": "/api/comments/cuid/image", "spoiler": false, "width": 1600, "height": 800 },
   "replies": []
 }
 ```
@@ -388,6 +400,8 @@ Además:
 - [ ] Los límites de frecuencia de Comentarios y Reportes devuelven `429` con `Retry-After`.
 - [ ] Borrar la cuenta anonimiza sus Comentarios y conserva los hilos.
 - [ ] Un spoiler está oculto hasta pulsarlo; un `<script>` en el cuerpo se muestra como texto.
+- [ ] Negrita, cursiva, enlace y spoiler se ven igual al escribir, publicados y al volver a editar.
+- [ ] Un enlace con `javascript:` u otro protocolo queda como texto; una cuenta de menos de 24 h recibe `403 LINKS_TOO_NEW` al publicar y al editar.
 - [ ] Las Notificaciones se marcan leídas y no listan Comentarios ocultos.
 - [ ] Borrar un Capítulo o una Serie elimina sus Comentarios en cascada.
 
@@ -409,7 +423,8 @@ Además:
 - Perfiles públicos de Usuario y páginas de historial de Comentarios.
 - Historial de ediciones.
 - Reacciones negativas o emojis fuera del set; GIF animados.
-- Markdown enriquecido más allá del spoiler.
+- Listas, títulos, citas, código o cualquier formato aparte de negrita, cursiva, enlace y spoiler.
+- Recortar, girar o dibujar sobre la imagen; pegarla o arrastrarla.
 - Moderación automática o con IA; auto-ocultar por umbral de Reportes.
 - Bloqueo o silenciamiento entre Usuarios.
 - Cambio de username.

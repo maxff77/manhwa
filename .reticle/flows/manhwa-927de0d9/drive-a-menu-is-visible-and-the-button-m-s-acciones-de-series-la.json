@@ -1,0 +1,110 @@
+{
+  "version": 2,
+  "name": "drive-a-menu-is-visible-and-the-button-m-s-acciones-de-series-la",
+  "projectId": "manhwa-927de0d9",
+  "createdAt": 1798294175825,
+  "steps": [
+    {
+      "tool": "reticle_act_sequence",
+      "anchor": {
+        "kind": "role",
+        "role": "button",
+        "name": "Más acciones del Comentario de @maxff9778",
+        "within": [
+          "listitem",
+          "list"
+        ]
+      },
+      "steps": [
+        {
+          "tool": "reticle_act",
+          "anchor": {
+            "kind": "role",
+            "role": "button",
+            "name": "Más acciones del Comentario de @maxff9778",
+            "within": [
+              "listitem",
+              "list"
+            ]
+          },
+          "args": {},
+          "action": "click",
+          "source": {
+            "file": "src/components/comment-thread.tsx",
+            "line": 313
+          },
+          "expect": {
+            "kind": "allOf",
+            "predicates": [
+              {
+                "kind": "element",
+                "query": {
+                  "role": "menu"
+                },
+                "state": "visible"
+              },
+              {
+                "kind": "element",
+                "query": {
+                  "role": "button",
+                  "name": "Más acciones del Comentario de @maxff9778"
+                },
+                "state": "inViewport"
+              }
+            ]
+          }
+        },
+        {
+          "tool": "reticle_act",
+          "anchor": {
+            "kind": "role",
+            "role": "document"
+          },
+          "args": {
+            "key": "Escape"
+          },
+          "action": "press",
+          "expect": {
+            "kind": "allOf",
+            "predicates": [
+              {
+                "kind": "element",
+                "query": {
+                  "role": "menu"
+                },
+                "absent": true
+              },
+              {
+                "kind": "element",
+                "query": {
+                  "role": "button",
+                  "name": "Más acciones del Comentario de @maxff9778"
+                },
+                "state": "inViewport"
+              }
+            ]
+          }
+        }
+      ],
+      "page": "/series/la-vida-del-cazador-de-clase-s-entre-monstruos#comentarios"
+    }
+  ],
+  "startPath": "/series/la-vida-del-cazador-de-clase-s-entre-monstruos#comentarios",
+  "intent": "A menu is visible and the button \"Más acciones del Comentario de @maxff9778\" is inViewport, then a menu does not appear and the button \"Más acciones del Comentario de @maxff9778\" is inViewport",
+  "intentDerived": true,
+  "requires": [
+    {
+      "kind": "route",
+      "pathname": "/series/la-vida-del-cazador-de-clase-s-entre-monstruos#comentarios"
+    }
+  ],
+  "ensures": [
+    {
+      "kind": "route",
+      "pathname": "/series/la-vida-del-cazador-de-clase-s-entre-monstruos#comentarios"
+    }
+  ],
+  "author": {
+    "agent": "claude-code"
+  }
+}

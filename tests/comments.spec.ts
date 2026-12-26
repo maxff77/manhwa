@@ -1,4 +1,4 @@
-import type { APIRequestContext } from "@playwright/test";
+import type { APIRequestContext, Locator, Page } from "@playwright/test";
 
 import { prisma } from "../src/lib/db";
 import { expect, test } from "./support/db";
@@ -119,24 +119,31 @@ test("Recientes y Mejores paginan por cursor y rechazan una huella ajena (#70)",
   for (const response of await Promise.all(ajenas)) expect(response.status()).toBe(400);
 });
 
+/** Elige una acción del menú «⋯» de un Comentario. */
+async function accion(page: Page, comentario: Locator, name: string) {
+  await comentario.getByRole("button", { name: /^Más acciones/ }).click();
+  await page.getByRole("menuitem", { name }).click();
+}
+
 test("en la página de la Serie se publica, el spoiler se revela y el HTML es texto (#70)", async ({ page }) => {
   const serie = await seedSeries();
   await page.goto(`/series/${serie.slug}#comentarios`);
   const hilo = page.getByRole("region", { name: "Comentarios" });
   await expect(hilo.getByText("Aún no hay Comentarios")).toBeVisible();
-  await expect(hilo.getByRole("link", { name: "Entrar" })).toHaveAttribute("href", `/entrar?next=/series/${serie.slug}`);
+  // La caja sin sesión lleva a Entrar y vuelve a este Hilo.
+  await expect(hilo.getByRole("link", { name: "Entrar" })).toHaveAttribute("href", `/entrar?next=${encodeURIComponent(`/series/${serie.slug}#comentarios`)}`);
 
   await verifiedUser(page.request, ANA);
   await page.reload();
   const texto = hilo.getByRole("textbox", { name: "Tu Comentario" });
   await texto.fill("<script>alert(1)</script> ");
-  await hilo.getByRole("button", { name: "Spoiler" }).click();
+  await hilo.getByRole("button", { name: "Spoiler", exact: true }).click();
   await page.keyboard.type("muere al final");
   await hilo.getByRole("button", { name: "Publicar" }).click();
 
   await expect(hilo.getByRole("article")).toContainText("<script>alert(1)</script>");
   await expect(hilo.getByRole("article")).toContainText("@ana_lectora");
-  await expect(texto).toHaveValue("");
+  await expect(texto).toHaveText("");
   await expect(hilo.getByRole("article")).not.toContainText("muere al final");
   await hilo.getByRole("button", { name: "Mostrar spoiler" }).click();
   await expect(hilo.getByRole("article")).toContainText("muere al final");
@@ -225,7 +232,7 @@ for (const hilo_de of ["la Serie", "el Capítulo"]) {
 
     await expect(dialogo).toBeHidden();
     // El borrador sigue ahí: solo falta publicar.
-    await expect(texto).toHaveValue("mi primer comentario");
+    await expect(texto).toHaveText("mi primer comentario");
     await hilo.getByRole("button", { name: "Publicar" }).click();
     await expect(hilo.getByRole("article")).toContainText("@ana_nueva");
   });
@@ -280,13 +287,13 @@ test("en la página de la Serie el autor elimina su Comentario tras confirmar (#
   await hilo.getByRole("button", { name: "Publicar" }).click();
   await expect(hilo.getByRole("article")).toContainText("me arrepiento");
 
-  await hilo.getByRole("button", { name: "Eliminar" }).click();
+  await accion(page, hilo.getByRole("article"), "Eliminar");
   const dialogo = page.getByRole("alertdialog", { name: "¿Eliminar tu Comentario?" });
   await dialogo.getByRole("button", { name: "Cancelar" }).click();
   await expect(dialogo).toBeHidden();
   await expect(hilo.getByRole("article")).toContainText("me arrepiento");
 
-  await hilo.getByRole("button", { name: "Eliminar" }).click();
+  await accion(page, hilo.getByRole("article"), "Eliminar");
   await dialogo.getByRole("button", { name: "Eliminar" }).click();
   await expect(hilo.getByRole("article")).toHaveCount(0);
   await expect(hilo.getByText("Aún no hay Comentarios")).toBeVisible();
@@ -482,9 +489,10 @@ test("en la página de la Serie se responde, se carga el resto de 10 en 10 y la 
     .getByRole("button", { name: "Publicar" })
     .click();
   await expect(hilo.getByRole("article").last()).toContainText("mi respuesta");
+  await expect(hilo.getByRole("article").first().getByRole("button", { name: "Responder" })).toBeFocused();
 
   // Eliminar el padre con Respuestas deja la lápida y conserva las Respuestas.
-  await hilo.getByRole("article").first().getByRole("button", { name: "Eliminar" }).click();
+  await accion(page, hilo.getByRole("article").first(), "Eliminar");
   await page.getByRole("alertdialog").getByRole("button", { name: "Eliminar" }).click();
   await expect(hilo.getByRole("article").first()).toContainText("Comentario eliminado");
   await expect(hilo.getByRole("article").last()).toContainText("mi respuesta");
@@ -590,22 +598,31 @@ test("en la página de la Serie se reacciona, se cambia y se quita; sin sesión 
   await prisma.commentReaction.create({ data: { commentId: id, userId: "bea", type: "LOVE" } });
   await page.goto(`/series/${serie.slug}#comentarios`);
   const comentario = page.getByRole("region", { name: "Comentarios" }).getByRole("article");
-  await expect(comentario.getByLabel("Reacciones")).toHaveText("❤️ 1");
-  await expect(comentario.getByRole("radio")).toHaveCount(0);
+  // Sin sesión se ve el conteo; pulsar el corazón lleva a Entrar y vuelve a este Comentario.
+  await expect(comentario.getByRole("button")).toHaveCount(0);
+  await expect(comentario.getByRole("link", { name: "Me encanta, 1. Entra para reaccionar" })).toHaveAttribute(
+    "href",
+    `/entrar?next=${encodeURIComponent(`/series/${serie.slug}#comentario-${id}`)}`,
+  );
 
   await verifiedUser(page.request, ANA);
   await page.reload();
-  const boton = (name: string) => comentario.getByRole("radio", { name, exact: true });
-  await boton("❤️ 1").click();
-  await expect(boton("❤️ 2")).toBeChecked();
-  await boton("😂").click();
-  await expect(boton("😂 1")).toBeChecked();
-  await expect(boton("❤️ 1")).not.toBeChecked();
+  const boton = (name: string) => comentario.getByRole("button", { name, exact: true });
+  await boton("Me encanta, 1").click();
+  await expect(boton("Me encanta, 2")).toHaveAttribute("aria-pressed", "true");
+  // Las demás solo salen si alguien las usó: se eligen en el selector.
+  await expect(boton("Divertido")).toHaveCount(0);
+  await boton("Más Reacciones").click();
+  await page.getByRole("dialog", { name: "Elige tu Reacción" }).getByRole("radio", { name: "Divertido" }).click();
+  await expect(boton("Divertido, 1")).toHaveAttribute("aria-pressed", "true");
+  await expect(boton("Me encanta, 1")).toHaveAttribute("aria-pressed", "false");
+  await expect.poll(() => prisma.commentReaction.count({ where: { type: "LAUGH" } })).toBe(1);
 
   await page.reload();
-  await expect(boton("😂 1")).toBeChecked();
-  await boton("😂 1").click();
-  await expect(boton("😂")).not.toBeChecked();
+  await expect(boton("Divertido, 1")).toHaveAttribute("aria-pressed", "true");
+  await boton("Divertido, 1").click();
+  await expect(boton("Divertido, 1")).toHaveCount(0);
+  await expect.poll(() => prisma.commentReaction.count({ where: { type: "LAUGH" } })).toBe(0);
   expect(await prisma.commentReaction.count()).toBe(1);
 });
 
@@ -638,12 +655,13 @@ test("una Reacción hecha tras responder sigue ahí al continuar el hilo y al vo
     .getByRole("button", { name: "Publicar" })
     .click();
   await expect(hilo.getByRole("textbox", { name: "Tu Respuesta" })).toHaveCount(0);
-  await nivel4.getByRole("radio", { name: "👍", exact: true }).click();
-  const marcada = nivel4.getByRole("radio", { name: "👍 1", exact: true });
-  await expect(marcada).toBeChecked();
+  await nivel4.getByRole("button", { name: "Más Reacciones" }).click();
+  await page.getByRole("dialog", { name: "Elige tu Reacción" }).getByRole("radio", { name: "Bueno" }).click();
+  const marcada = nivel4.getByRole("button", { name: "Bueno, 1", exact: true });
+  await expect(marcada).toHaveAttribute("aria-pressed", "true");
 
   await hilo.getByRole("button", { name: "Continuar este hilo" }).click();
-  await expect(marcada).toBeChecked();
+  await expect(marcada).toHaveAttribute("aria-pressed", "true");
   await hilo.getByRole("button", { name: "Volver al Hilo completo" }).click();
   // Al volver, las ramas se montan de nuevo desde la vista previa.
   for (const nivel of [3, 4]) {
@@ -651,7 +669,7 @@ test("una Reacción hecha tras responder sigue ahí al continuar el hilo y al vo
     if ((await articulo.count()) === 0) await hilo.getByRole("button", { name: /Ver .*Respuesta/ }).first().click();
     await expect(articulo).toBeVisible();
   }
-  await expect(marcada).toBeChecked();
+  await expect(marcada).toHaveAttribute("aria-pressed", "true");
 });
 
 test("solo el autor edita, y solo durante 15 minutos (#75)", async ({ request, playwright, baseURL }) => {
@@ -701,11 +719,12 @@ test("en la página de la Serie el autor edita su Comentario y queda «editado»
 
   await page.goto(`/series/${serie.slug}#comentarios`);
   const hilo = page.getByRole("region", { name: "Comentarios" });
-  await hilo.getByRole("button", { name: "Editar" }).click();
-  await hilo.getByRole("textbox", { name: "Editar tu Comentario" }).fill("sin errata");
-  // El editor de edición también inserta el spoiler.
-  await hilo.getByRole("article").getByRole("button", { name: "Spoiler" }).click();
-  await expect(hilo.getByRole("textbox", { name: "Editar tu Comentario" })).toHaveValue(/>!.*!</);
+  await accion(page, hilo.getByRole("article"), "Editar");
+  await expect(hilo.locator(".ProseMirror")).toHaveText("con errata");
+  // El cursor espera al final del texto, listo para seguir.
+  await expect(hilo.locator(".ProseMirror")).toBeFocused();
+  await page.keyboard.type(" más");
+  await expect(hilo.locator(".ProseMirror")).toHaveText("con errata más");
   await hilo.getByRole("textbox", { name: "Editar tu Comentario" }).fill("sin errata");
   await hilo.getByRole("button", { name: "Guardar" }).click();
 
@@ -757,24 +776,211 @@ test("en la Serie y en el Capítulo la barra de Reacción de Hilo va aparte; sin
   const boton = (name: string) => barra.getByRole("radio", { name, exact: true });
 
   await page.goto(`/series/${serie.slug}#comentarios`);
-  await expect(barra).toHaveText("❤️ 1");
-  await expect(barra.getByRole("radio")).toHaveCount(0);
+  // Las cinco siempre a la vista; sin sesión llevan a Entrar y vuelven a este Hilo.
+  await expect(barra.getByRole("link")).toHaveCount(5);
+  await expect(barra.getByRole("link", { name: "Me encanta, 1. Entra para reaccionar" })).toHaveAttribute(
+    "href",
+    `/entrar?next=${encodeURIComponent(`/series/${serie.slug}#comentarios`)}`,
+  );
 
   await verifiedUser(page.request, ANA);
   await page.reload();
-  await boton("❤️ 1").click();
-  await expect(boton("❤️ 2")).toBeChecked();
-  await boton("😂").click();
-  await expect(boton("😂 1")).toBeChecked();
+  await boton("Me encanta, 1").click();
+  await expect(boton("Me encanta, 2")).toBeChecked();
+  await expect.poll(() => prisma.threadReaction.count({ where: { type: "LOVE" } })).toBe(2);
+  await boton("Divertido").click();
+  await expect(boton("Divertido, 1")).toBeChecked();
+  await expect.poll(() => prisma.threadReaction.count({ where: { type: "LAUGH" } })).toBe(1);
   await page.reload();
-  await expect(boton("😂 1")).toBeChecked();
+  await expect(boton("Divertido, 1")).toBeChecked();
 
   // El Capítulo lleva su propio conteo.
   await page.goto(`/series/${serie.slug}/capitulo/capitulo-1`);
-  await expect(boton("😂")).not.toBeChecked();
-  await boton("👍").click();
-  await expect(boton("👍 1")).toBeChecked();
-  await boton("👍 1").click();
-  await expect(boton("👍")).not.toBeChecked();
-  expect(await prisma.threadReaction.count()).toBe(2);
+  await expect(page.getByText("¿Qué te pareció el Capítulo?")).toBeVisible();
+  await expect(boton("Divertido")).not.toBeChecked();
+  await boton("Bueno").click();
+  await expect(boton("Bueno, 1")).toBeChecked();
+  await expect.poll(() => prisma.threadReaction.count()).toBe(3);
+  await boton("Bueno, 1").click();
+  await expect(boton("Bueno")).not.toBeChecked();
+  await expect.poll(() => prisma.threadReaction.count()).toBe(2);
+});
+
+test("los enlaces exigen una cuenta de 24 h, al publicar y al editar, y unas marcas sin texto no pasan", async ({ request }) => {
+  const serie = await seedSeries();
+  await verifiedUser(request, ANA);
+  const url = `/api/series/${serie.id}/comments`;
+  const body = "mira [esto](https://ejemplo.com/x)";
+
+  const pronto = await request.post(url, { data: { body } });
+  expect(pronto.status()).toBe(403);
+  expect(await pronto.json()).toEqual({ error: "LINKS_TOO_NEW" });
+  // Una dirección suelta es texto, como siempre.
+  const { id } = await (await request.post(url, { data: { body: "mira https://ejemplo.com/x" } })).json();
+  expect((await request.patch(`/api/comments/${id}`, { data: { body } })).status()).toBe(403);
+
+  await prisma.user.update({ where: { email: ANA.email }, data: { createdAt: new Date("2026-01-01") } });
+  expect((await request.patch(`/api/comments/${id}`, { data: { body } })).status()).toBe(200);
+  // Solo marcas, sin nada que leer, cuenta como vacío.
+  const vacio = await request.patch(`/api/comments/${id}`, { data: { body: "[ ](https://ejemplo.com)" } });
+  expect(vacio.status()).toBe(400);
+  expect(await vacio.json()).toEqual({ error: "EMPTY_BODY" });
+});
+
+test("el formato se ve al escribir, se publica igual y se vuelve a abrir al editar", async ({ page }) => {
+  const serie = await seedSeries();
+  await verifiedUser(page.request, ANA);
+  await prisma.user.update({ where: { email: ANA.email }, data: { createdAt: new Date("2026-01-01") } });
+  await page.goto(`/series/${serie.slug}#comentarios`);
+  const hilo = page.getByRole("region", { name: "Comentarios" });
+  const texto = hilo.getByRole("textbox", { name: "Tu Comentario" });
+  const boton = (name: string) => hilo.getByRole("button", { name, exact: true });
+
+  await texto.click();
+  await expect(boton("Negrita")).toBeEnabled();
+  await page.keyboard.type("2 * 3 ");
+  await boton("Negrita").click();
+  await expect(boton("Negrita")).toHaveAttribute("aria-pressed", "true");
+  await page.keyboard.type("fuerte");
+  await boton("Negrita").click();
+  await boton("Cursiva").click();
+  await page.keyboard.type(" suave");
+  await boton("Cursiva").click();
+  await expect(texto.locator("strong")).toHaveText("fuerte");
+  await expect(texto.locator("em")).toHaveText(" suave");
+  await page.keyboard.type(" ");
+  // Escape cierra el cuadro del enlace y se sigue escribiendo.
+  await boton("Enlace").click();
+  await expect(page.getByRole("textbox", { name: "Dirección" })).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("textbox", { name: "Dirección" })).toHaveCount(0);
+  await expect(texto).toBeFocused();
+  await boton("Enlace").click();
+  await page.getByRole("textbox", { name: "Dirección" }).fill("ejemplo.com/x");
+  await page.getByRole("button", { name: "Aplicar" }).click();
+  await expect(texto.locator("a")).toHaveText("ejemplo.com/x");
+  await boton("Publicar").click();
+
+  const comentario = hilo.getByRole("article");
+  await expect(comentario.locator("strong")).toHaveText("fuerte");
+  await expect(comentario.locator("em")).toHaveText("suave");
+  const enlace = comentario.getByRole("link", { name: "ejemplo.com/x" });
+  await expect(enlace).toHaveAttribute("href", "https://ejemplo.com/x");
+  await expect(enlace).toHaveAttribute("rel", /nofollow/);
+  // El texto del enlace no es la dirección: se ve a dónde lleva.
+  await expect(comentario).toContainText("(ejemplo.com)");
+  const { body } = await prisma.comment.findFirstOrThrow();
+  expect(body).toBe("2 \\* 3 **fuerte** *suave* [ejemplo.com/x](https://ejemplo.com/x)");
+
+  await accion(page, comentario, "Editar");
+  await expect(comentario.locator(".ProseMirror strong")).toHaveText("fuerte");
+  await expect(comentario.locator(".ProseMirror a")).toHaveText("ejemplo.com/x");
+});
+
+test("la línea del hilo pliega la rama y lo escrito en «Responder» sobrevive a cerrarlo", async ({ page }) => {
+  const serie = await seedSeries();
+  const { id: parentId } = await prisma.comment.create({ data: { seriesId: serie.id, body: "padre" } });
+  await prisma.comment.create({ data: { seriesId: serie.id, parentId, body: "hija" } });
+  await page.goto(`/series/${serie.slug}#comentarios`);
+  await verifiedUser(page.request, ANA);
+  await page.reload();
+  const hilo = page.getByRole("region", { name: "Comentarios" });
+
+  // Plegar y desplegar con el teclado: el foco pasa de un botón al otro.
+  const plegar = hilo.getByRole("button", { name: "Plegar las Respuestas a Usuario eliminado" }).first();
+  const mostrar = hilo.getByRole("button", { name: "Mostrar 1 Respuesta" });
+  await plegar.click();
+  await expect(hilo.getByRole("article")).toHaveCount(1);
+  await expect(mostrar).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(hilo.getByRole("article")).toHaveCount(2);
+  await expect(plegar).toBeFocused();
+
+  const responder = hilo.getByRole("article").first().getByRole("button", { name: "Responder" });
+  const respuesta = hilo.getByRole("textbox", { name: "Tu Respuesta" });
+  await responder.click();
+  await expect(respuesta).toBeFocused();
+  await respuesta.fill("a medias");
+  await hilo.getByRole("button", { name: "Cancelar" }).click();
+  await expect(respuesta).toHaveCount(0);
+  await expect(responder).toBeFocused();
+  await responder.click();
+  await expect(respuesta).toHaveText("a medias");
+});
+
+test("lo que se responde o publica se ve al momento, con Respuestas sin cargar y también en «Mejores»", async ({ page }) => {
+  const serie = await seedSeries();
+  const { id: parentId } = await prisma.comment.create({ data: { seriesId: serie.id, body: "padre" } });
+  await prisma.comment.createMany({
+    data: Array.from({ length: 5 }, (_, i) => ({ seriesId: serie.id, parentId, body: `vieja ${i + 1}`, createdAt: new Date(Date.UTC(2026, 0, 1, 0, i)) })),
+  });
+  await page.goto(`/series/${serie.slug}#comentarios`);
+  await verifiedUser(page.request, ANA);
+  await page.reload();
+  const hilo = page.getByRole("region", { name: "Comentarios" });
+
+  await hilo.getByRole("article").first().getByRole("button", { name: "Responder" }).click();
+  await hilo.getByRole("textbox", { name: "Tu Respuesta" }).fill("la mía");
+  await hilo.locator("form").filter({ has: page.getByRole("textbox", { name: "Tu Respuesta" }) }).getByRole("button", { name: "Publicar" }).click();
+  await expect(hilo.getByRole("article").last()).toContainText("la mía");
+  await expect(hilo.getByText("Respuesta publicada")).toBeAttached();
+
+  // Al cargar las que faltaban queda la última y no sale dos veces.
+  await hilo.getByRole("button", { name: "Ver 3 Respuestas más" }).click();
+  await expect(hilo.getByRole("article")).toHaveCount(7);
+  await expect(hilo.getByRole("article").last()).toContainText("la mía");
+
+  await prisma.comment.updateMany({ data: { createdAt: new Date(Date.UTC(2026, 0, 2)) } }); // fuera del límite de frecuencia
+  await hilo.getByRole("radio", { name: "Mejores" }).click();
+  const texto = hilo.getByRole("textbox", { name: "Tu Comentario" });
+  await texto.fill("recién llegado");
+  await hilo.getByRole("button", { name: "Publicar" }).click();
+  await expect(hilo.getByRole("article").first()).toContainText("recién llegado");
+  // La caja se recoge y suelta el foco: en el móvil baja el teclado.
+  await expect(hilo.getByRole("toolbar", { name: "Formato" })).toHaveCount(0);
+  await expect(texto).not.toBeFocused();
+});
+
+test("lo publicado también se ve en el corte de la sangría y con una rama abierta aparte", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const serie = await seedSeries();
+  let parentId: string | null = null;
+  for (const [i, body] of ["nivel 1", "nivel 2", "nivel 3", "nivel 4"].entries()) {
+    const row: { id: string } = await prisma.comment.create({ data: { seriesId: serie.id, parentId, body, createdAt: new Date(Date.UTC(2026, 0, 1, 0, i)) } });
+    parentId = row.id;
+  }
+  await verifiedUser(page.request, ANA);
+  await page.goto(`/series/${serie.slug}#comentarios`);
+  const hilo = page.getByRole("region", { name: "Comentarios" });
+  const nivel3 = hilo.getByRole("article").filter({ hasText: "nivel 3" });
+  await expect(hilo.getByRole("article").first()).toBeVisible();
+  if ((await nivel3.count()) === 0) await hilo.getByRole("button", { name: /^Ver .*Respuesta/ }).click();
+
+  await nivel3.getByRole("button", { name: "Responder" }).click();
+  await hilo.getByRole("textbox", { name: "Tu Respuesta" }).fill("la mía");
+  await hilo.locator("form").filter({ has: page.getByRole("textbox", { name: "Tu Respuesta" }) }).getByRole("button", { name: "Publicar" }).click();
+  await expect(hilo.getByRole("article").last()).toContainText("la mía");
+
+  await hilo.getByRole("button", { name: "Continuar este hilo" }).click();
+  await expect(hilo.getByRole("article").first()).toContainText("nivel 3");
+  await expect(hilo.getByRole("article").last()).toContainText("la mía");
+  await prisma.comment.updateMany({ data: { createdAt: new Date(Date.UTC(2026, 0, 2)) } }); // fuera del límite de frecuencia
+  await hilo.getByRole("textbox", { name: "Tu Comentario" }).fill("uno general");
+  await hilo.getByRole("button", { name: "Publicar" }).click();
+  await expect(hilo.getByRole("article").first()).toContainText("uno general");
+  await expect(hilo.getByRole("button", { name: "Volver al Hilo completo" })).toHaveCount(0);
+});
+
+test("un Comentario muy largo se corta con «Leer más»", async ({ page }) => {
+  const serie = await seedSeries();
+  await prisma.comment.create({ data: { seriesId: serie.id, body: `inicio${"\n".repeat(200)}fin` } });
+  await page.goto(`/series/${serie.slug}#comentarios`);
+  const comentario = page.getByRole("region", { name: "Comentarios" }).getByRole("article");
+  const alto = async () => (await comentario.boundingBox())!.height;
+
+  await expect(comentario.getByRole("button", { name: "Leer más" })).toBeVisible();
+  expect(await alto()).toBeLessThan(500);
+  await comentario.getByRole("button", { name: "Leer más" }).click();
+  await expect(comentario.getByRole("button", { name: "Leer más" })).toHaveCount(0);
+  expect(await alto()).toBeGreaterThan(3000);
 });

@@ -189,9 +189,9 @@ html.dark {
 }
 
 /* Página de Serie: la portada desenfocada queda fija detrás de todo y las
-   superficies son capas translúcidas sobre ella. Se redefinen los tokens dentro
-   de `.serie` para que los componentes de HeroUI y el Hilo las tomen sin clases
-   propias; los menús y diálogos se abren fuera y conservan los suyos.
+   superficies son capas translúcidas sobre ella. Se redefinen los tokens en
+   `body`, no en `.serie`, porque los menús y diálogos se abren fuera de ella: así
+   los componentes de HeroUI y el Hilo las toman sin clases propias.
    El brillo y el velo van juntos: con una portada blanca (oscuro) o negra (claro)
    el texto secundario sigue por encima de 4,5:1. */
 .serie {
@@ -200,6 +200,9 @@ html.dark {
   --veil: 74%;
   position: relative;
   isolation: isolate;
+}
+
+body:has(.serie) {
   --muted: color-mix(in oklab, var(--foreground) 82%, transparent);
   --surface: oklch(100% 0 0 / 0.6);
   --surface-secondary: oklch(100% 0 0 / 0.85);
@@ -215,6 +218,9 @@ html.dark {
 .dark .serie {
   --cover-gain: 0.8;
   --veil: 66%;
+}
+
+.dark body:has(.serie) {
   --muted: color-mix(in oklab, var(--foreground) 86%, transparent);
   --surface: oklch(100% 0 0 / 0.1);
   --surface-secondary: oklch(100% 0 0 / 0.17);
@@ -244,6 +250,12 @@ html.dark {
   filter: blur(48px) saturate(1.8) brightness(var(--cover-gain));
 }
 
+@media (prefers-reduced-motion: no-preference) {
+  .serie-wash img {
+    animation: cover-wash 1100ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  }
+}
+
 .serie-wash::after {
   content: "";
   position: absolute;
@@ -266,7 +278,7 @@ html.dark {
 }
 
 /* HeroUI pinta el texto de ejemplo al 70 %: sobre un fondo de color baja de 4,5:1. */
-.serie input::placeholder {
+body:has(.serie) input::placeholder {
   color: var(--muted);
   opacity: 1;
 }
@@ -290,24 +302,38 @@ html.dark {
   pointer-events: none;
 }
 
-.serie-bar > * {
+.serie-bar > :not(.serie-bar-back) {
   pointer-events: auto;
 }
 
-.serie-bar::before {
-  content: "";
+/* El fondo de la barra es el mismo de la página, recortado a su hueco: la portada
+   va en `position: fixed`, así que encaja con la de detrás. Un velo propio encima
+   del de la página oscurecía dos veces y se veía negro. Aquí no caben `transform`,
+   `filter` ni `backdrop-filter`: moverían la portada de sitio. */
+.serie-bar-back {
   position: absolute;
-  inset: 0;
+  inset: 0 0 -0.75rem;
   z-index: -1;
-  background-color: color-mix(in oklab, var(--background) 72%, transparent);
-  backdrop-filter: blur(20px) saturate(1.6);
-  border-bottom: 1px solid var(--separator);
+  mask-image: linear-gradient(to top, transparent, black 1.25rem);
   opacity: 0;
   transition: opacity 160ms ease;
 }
 
-.serie-bar[data-stuck="true"]::before {
+.serie-bar[data-stuck="true"] .serie-bar-back {
   opacity: 1;
+}
+
+/* Los menús, globos y avisos son un cristal casi opaco: lo que tienen detrás apenas
+   cambia su contraste. Lo poco que dejan pasar va amplificado (en claro, `invert`
+   amplifica hacia lo oscuro) para que se note el color de la portada. Los diálogos
+   siguen sólidos: su telón aparece con `opacity` y hasta que acaba no hay desenfoque. */
+body:has(.serie) :is(.popover, .dropdown__popover, .tooltip, .toast) {
+  background-color: color-mix(in oklab, var(--overlay) 90%, transparent);
+  backdrop-filter: blur(40px) saturate(1.6) invert(1) brightness(3) invert(1);
+}
+
+.dark body:has(.serie) :is(.popover, .dropdown__popover, .tooltip, .toast) {
+  backdrop-filter: blur(40px) saturate(1.4) brightness(5);
 }
 
 .serie-mini {
@@ -341,9 +367,8 @@ html.dark {
 }
 
 @media (min-width: 64rem) {
-  .serie-bar::before {
+  .serie-bar-back {
     inset-inline: -1rem;
-    border-radius: 0 0 calc(var(--radius) * 3) calc(var(--radius) * 3);
   }
 
   .serie #comentarios,
@@ -580,5 +605,221 @@ html.dark {
 @media (prefers-reduced-motion: reduce) {
   .nh-pill {
     transition: none;
+  }
+}
+
+/* Hilo de Comentarios. La línea sale del avatar de quien escribe, baja por su
+   rama y se dobla hacia cada Respuesta; pulsarla pliega la rama. `--rail` es la
+   distancia del borde de las Respuestas al centro del avatar del que cuelgan. */
+.comment {
+  --avatar: 2rem;
+  --gap: 0.75rem;
+  --thread-line: var(--border);
+  position: relative;
+}
+.comment[data-nested] {
+  --avatar: 1.5rem;
+  --gap: 0.5rem;
+}
+.comment-row {
+  display: grid;
+  grid-template-columns: var(--avatar) minmax(0, 1fr);
+  column-gap: var(--gap);
+}
+.comment-avatar {
+  width: var(--avatar);
+  height: var(--avatar);
+}
+.comment[data-nested] > .comment-row .comment-avatar {
+  font-size: 0.6875rem;
+}
+.comment-branch {
+  --rail: calc(var(--gap) + var(--avatar) / 2 + 0.5px);
+  position: relative;
+  margin-left: calc(var(--avatar) + var(--gap));
+}
+.comment-branch > li {
+  position: relative;
+  padding-top: 0.25rem;
+}
+/* El codo llega a la mitad del avatar (24 px) o del botón (32 px). */
+.comment-branch > li::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: calc(var(--rail) * -1);
+  width: calc(var(--rail) - 0.25rem);
+  height: 1rem;
+  border-bottom: 1px solid var(--thread-line);
+  border-left: 1px solid var(--thread-line);
+  border-bottom-left-radius: 0.5rem;
+}
+.comment-branch > li:has(> .button)::before {
+  height: 1.375rem;
+}
+.comment-branch > li:not(:last-child)::after,
+.comment-through::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: calc(var(--rail) * -1);
+  border-left: 1px solid var(--thread-line);
+}
+/* Cubre la línea por debajo del avatar. No es la única vía de lectura: plegar es opcional. */
+.comment-fold {
+  position: absolute;
+  top: calc(var(--avatar) + 0.25rem);
+  bottom: 0;
+  left: 0;
+  width: var(--avatar);
+  cursor: pointer;
+  border-radius: var(--radius);
+  outline: none;
+}
+.comment-fold:focus-visible {
+  outline: 2px solid var(--focus);
+}
+.comment:has(> .comment-fold:focus-visible) {
+  --thread-line: var(--foreground);
+}
+@media (hover: hover) {
+  .comment:has(> .comment-fold:hover) {
+    --thread-line: var(--foreground);
+  }
+}
+
+/* Lo recién publicado: entra desde la caja y deja un rastro que se apaga. La sombra
+   sin desenfoque agranda el fondo sin mover el texto. */
+@keyframes comment-new {
+  from {
+    opacity: 0;
+    transform: translateY(-0.5rem);
+  }
+}
+@keyframes comment-wash {
+  from,
+  30% {
+    background-color: var(--wash);
+    box-shadow: 0 0 0 0.5rem var(--wash);
+  }
+}
+.comment[data-new] > .comment-row {
+  --wash: color-mix(in oklab, var(--foreground) 7%, transparent);
+  border-radius: var(--radius);
+  animation:
+    comment-new 260ms cubic-bezier(0.23, 1, 0.32, 1),
+    comment-wash 1.8s ease-out;
+}
+
+/* La caja de escribir: lo que se ve es como se va a leer. El spoiler queda
+   legible para quien escribe, con el fondo que lo delata. */
+.comment-field .ProseMirror {
+  /* 5 rem abierta; en reposo, una línea. */
+  min-height: var(--field-height, 0);
+  /* Con más texto se recorre por dentro: «Publicar» sigue a la vista. */
+  max-height: min(24rem, 50dvh);
+  overflow-y: auto;
+  padding: 0.625rem 0.75rem;
+  outline: none;
+  overflow-wrap: anywhere;
+}
+.comment-field strong {
+  font-weight: 600;
+}
+.comment-field a {
+  font-weight: 500;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.comment-field [data-spoiler] {
+  border-radius: calc(var(--radius) * 0.5);
+  background: color-mix(in oklab, var(--foreground) 14%, transparent);
+  box-shadow: inset 0 -1px 0 var(--foreground);
+  padding-inline: 0.125rem;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}
+
+/* Un spoiler se destapa como tinta que se retira en el orden de lectura: el texto es del
+   mismo color que la tinta, así que aparece por donde ella se va. */
+@keyframes spoiler-ink {
+  from {
+    background-size: 100% 100%;
+  }
+}
+.spoiler-ink {
+  border-radius: calc(var(--radius) * 0.5);
+  background: linear-gradient(var(--foreground), var(--foreground)) no-repeat right / 0 100% var(--surface-tertiary);
+  padding-inline: 0.25rem;
+  animation: spoiler-ink 520ms cubic-bezier(0.65, 0, 0.35, 1);
+}
+
+/* La Reacción recién puesta salta una vez y suelta un aro. */
+@keyframes reaction-pop {
+  from {
+    transform: scale(0.6);
+  }
+  45% {
+    transform: scale(1.3);
+  }
+}
+@keyframes reaction-ring {
+  from {
+    opacity: 0.7;
+    transform: scale(0.5);
+  }
+}
+.reaction-pop {
+  position: relative;
+  display: inline-block;
+  animation: reaction-pop 340ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.reaction-pop::after {
+  content: "";
+  position: absolute;
+  inset: -0.375em;
+  border: 1px solid var(--accent);
+  border-radius: 50%;
+  opacity: 0;
+  transform: scale(1.5);
+  pointer-events: none;
+  animation: reaction-ring 480ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* La parte de los votos que se lleva cada Reacción de la barra, como nivel de relleno.
+   Se recorta en vez de crecer: las esquinas siguen siendo las de la casilla. */
+.reaction-share {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  background: color-mix(in oklab, var(--foreground) 11%, transparent);
+  clip-path: inset(calc(100% - var(--share)) 0 0 0);
+  transition: clip-path 420ms cubic-bezier(0.23, 1, 0.32, 1);
+  @starting-style {
+    clip-path: inset(100% 0 0 0);
+  }
+}
+
+/* El fondo del visor de imágenes oscurece la página mientras la imagen viaja (comment-body.tsx). */
+@keyframes viewer-dim {
+  from {
+    background-color: transparent;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .reaction-pop,
+  .reaction-pop::after,
+  .spoiler-ink {
+    animation: none;
+  }
+  .reaction-share {
+    transition: none;
+  }
+  /* El rastro se queda: dice cuál es el tuyo sin mover nada. */
+  .comment[data-new] > .comment-row {
+    animation-name: none, comment-wash;
   }
 }

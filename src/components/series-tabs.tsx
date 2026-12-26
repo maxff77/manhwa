@@ -116,6 +116,9 @@ export function SeriesTabs({
     >
       <div ref={mark} aria-hidden="true" className="relative -top-14 -mb-px h-px lg:top-0" />
       <div className="serie-bar sticky top-0 z-20 -mx-4 -mt-14 px-4 pb-2 sm:-mx-6 sm:px-6 lg:mx-0 lg:mt-0 lg:px-0 lg:pt-3 lg:pb-3" data-stuck={stuck}>
+        <div aria-hidden="true" className="serie-bar-back">
+          <div className="serie-wash">{cover ? <img alt="" src={cover} decoding="async" referrerPolicy="no-referrer" /> : null}</div>
+        </div>
         <div inert={!stuck} className="serie-mini flex h-14 items-center gap-3 lg:hidden">
           {cover ? (
             <img alt="" src={cover} decoding="async" className="aspect-7/12 h-10 rounded-md object-cover" />
@@ -144,7 +147,8 @@ export function SeriesTabs({
       <Tabs.Panel id="capitulos" className={`mt-0 p-0 pt-3 ${room}`}>
         {chapters}
       </Tabs.Panel>
-      <Tabs.Panel id="comentarios" shouldForceMount={visited} className={`mt-0 p-0 pt-3 inert:hidden ${room}`}>
+      {/* `data-inert` solo lo lleva la pestaña no elegida. `inert:` también valdría con un menú o un diálogo abierto y escondería el Hilo. */}
+      <Tabs.Panel id="comentarios" shouldForceMount={visited} className={`mt-0 p-0 pt-3 data-inert:hidden ${room}`}>
         <CommentThread url={`/api/series/${seriesId}/comments`} next={`/series/${slug}`} />
       </Tabs.Panel>
       <Tabs.Panel id="ficha" className={`mt-0 p-0 pt-5 ${room}`}>

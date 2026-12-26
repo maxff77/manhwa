@@ -122,7 +122,8 @@ test("en la página de la Serie se reporta un Comentario ajeno y el repetido se 
     const hilo = page.getByRole("region", { name: "Comentarios" });
     const dialogo = page.getByRole("dialog", { name: "Reportar Comentario" });
 
-    await hilo.getByRole("button", { name: "Reportar" }).click();
+    await hilo.getByRole("button", { name: /^Más acciones/ }).click();
+    await page.getByRole("menuitem", { name: "Reportar" }).click();
     await expect(dialogo.getByRole("button", { name: "Enviar Reporte" })).toBeDisabled();
     // El radio de HeroUI queda oculto bajo su control: se pulsa la etiqueta.
     await dialogo.getByText("Spam", { exact: true }).click();
@@ -132,7 +133,8 @@ test("en la página de la Serie se reporta un Comentario ajeno y el repetido se 
     await expect(page.getByText("Reporte enviado")).toBeVisible();
     expect(await prisma.commentReport.findFirstOrThrow()).toMatchObject({ reason: "SPAM", note: "enlaces" });
 
-    await hilo.getByRole("button", { name: "Reportar" }).click();
+    await hilo.getByRole("button", { name: /^Más acciones/ }).click();
+    await page.getByRole("menuitem", { name: "Reportar" }).click();
     await dialogo.getByText("Abuso", { exact: true }).click();
     await dialogo.getByRole("button", { name: "Enviar Reporte" }).click();
     await expect(dialogo.getByRole("alert")).toContainText("Ya reportaste este Comentario");

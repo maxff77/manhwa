@@ -1,4 +1,4 @@
-import { readdir } from "node:fs/promises";
+import { readdir, rename } from "node:fs/promises";
 import { join } from "node:path";
 
 import type { APIRequestContext } from "@playwright/test";
@@ -29,7 +29,8 @@ test("la Imagen adjunta se sirve como WebP de hasta 1600 px y sin EXIF (#81)", a
   });
   expect(created.status()).toBe(201);
   const { id, image } = await created.json();
-  expect(image).toEqual({ url: `/api/comments/${id}/image`, spoiler: true });
+  // El tamaño viaja con el nodo: el Hilo reserva el sitio antes de descargarla.
+  expect(image).toEqual({ url: `/api/comments/${id}/image`, spoiler: true, width: 1600, height: 800 });
 
   const served = await request.get(image.url);
   expect(served.status()).toBe(200);
@@ -179,8 +180,10 @@ test("en la página de la Serie se adjunta una imagen con spoiler, borrosa hasta
   const hilo = page.getByRole("region", { name: "Comentarios" });
 
   await hilo.getByRole("textbox", { name: "Tu Comentario" }).fill("mirad");
-  await hilo.getByLabel("Adjuntar imagen").setInputFiles({ name: "a.jpg", mimeType: "image/jpeg", buffer: await jpegGrande() });
-  await hilo.getByRole("checkbox", { name: "Spoiler" }).check({ force: true });
+  await hilo.locator("input[type=file]").setInputFiles({ name: "a.jpg", mimeType: "image/jpeg", buffer: await jpegGrande() });
+  await expect(hilo.getByAltText("Vista previa de a.jpg")).toBeVisible();
+  await hilo.getByText("Tapar como spoiler").click();
+  await expect(hilo.getByRole("switch", { name: "Tapar como spoiler" })).toBeChecked();
   await hilo.getByRole("button", { name: "Publicar" }).click();
 
   const imagen = hilo.getByAltText("Imagen adjunta de @ana_lectora");
@@ -188,6 +191,38 @@ test("en la página de la Serie se adjunta una imagen con spoiler, borrosa hasta
   await expect(imagen).toHaveCSS("filter", /blur/);
   await hilo.getByRole("button", { name: "Mostrar imagen con spoiler" }).click();
   await expect(imagen).not.toHaveCSS("filter", /blur/);
+
+  // Ya destapada, pulsarla la abre a pantalla completa; ahí se amplía y se cierra.
+  await hilo.getByRole("button", { name: "Ampliar: Imagen adjunta de @ana_lectora" }).click();
+  const visor = page.getByRole("dialog", { name: "Imagen adjunta de @ana_lectora" });
+  const ancho = () => visor.getByRole("img").evaluate((img) => (img as HTMLImageElement).offsetWidth);
+  await expect(visor.getByRole("img")).toBeVisible();
+  const ajustada = await ancho();
+  await visor.getByRole("button", { name: "Ampliar la imagen" }).click();
+  expect(await ancho()).toBeGreaterThan(ajustada * 2);
+  await page.keyboard.press("Escape");
+  await expect(visor).toHaveCount(0);
+  await expect(imagen).toBeVisible();
+});
+
+test("una imagen guardada sin su tamaño se ve y se abre igual", async ({ page }) => {
+  const serie = await cuentaAntigua(page.request);
+  const { id } = await (await page.request.post(`/api/series/${serie.id}/comments`, {
+    multipart: { body: "mirad", image: { name: "a.jpg", mimeType: "image/jpeg", buffer: await jpegGrande() } },
+  })).json();
+  // Como las anteriores a guardar el tamaño en el nombre: la API no lo da.
+  const { imageKey } = await prisma.comment.findUniqueOrThrow({ where: { id } });
+  const dir = process.env.COMMENT_IMAGES_DIR!;
+  const vieja = imageKey!.replace(/-\d+x\d+(?=\.webp$)/, "");
+  await rename(join(dir, imageKey!), join(dir, vieja));
+  await prisma.comment.update({ where: { id }, data: { imageKey: vieja } });
+
+  await page.goto(`/series/${serie.slug}#comentarios`);
+  const hilo = page.getByRole("region", { name: "Comentarios" });
+  await hilo.getByRole("button", { name: "Ampliar: Imagen adjunta de @ana_lectora" }).click();
+  const imagen = page.getByRole("dialog").getByRole("img");
+  await expect(imagen).toHaveJSProperty("naturalWidth", 1600);
+  await expect.poll(() => imagen.evaluate((img) => (img as HTMLImageElement).offsetWidth / (img as HTMLImageElement).offsetHeight)).toBeCloseTo(2, 1);
 });
 
 test("una cuenta con menos de 24 h lee por qué no puede adjuntar y conserva el borrador (#82)", async ({ page }) => {
@@ -198,11 +233,11 @@ test("una cuenta con menos de 24 h lee por qué no puede adjuntar y conserva el 
   const texto = hilo.getByRole("textbox", { name: "Tu Comentario" });
 
   await texto.fill("mirad");
-  await hilo.getByLabel("Adjuntar imagen").setInputFiles({ name: "a.jpg", mimeType: "image/jpeg", buffer: await jpegGrande() });
+  await hilo.locator("input[type=file]").setInputFiles({ name: "a.jpg", mimeType: "image/jpeg", buffer: await jpegGrande() });
   await hilo.getByRole("button", { name: "Publicar" }).click();
 
   await expect(hilo.getByRole("alert")).toHaveText("Podrás adjuntar imágenes cuando tu cuenta cumpla 24 h.");
-  await expect(texto).toHaveValue("mirad");
+  await expect(texto).toHaveText("mirad");
   await hilo.getByRole("button", { name: "Quitar" }).click();
   await hilo.getByRole("button", { name: "Publicar" }).click();
   await expect(hilo.getByRole("article").getByText("mirad")).toBeVisible();

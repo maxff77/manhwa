@@ -8,9 +8,20 @@ import sharp from "sharp";
 export const IMAGE_TYPE = "image/webp";
 export const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
 
-/** La Imagen adjunta tal como viaja en el nodo de un Comentario (#81). */
-export const imageOf = (row: { id: string; imageKey: string | null; imageSpoiler: boolean }) =>
-  row.imageKey ? { url: `/api/comments/${encodeURIComponent(row.id)}/image`, spoiler: row.imageSpoiler } : null;
+/**
+ * La Imagen adjunta tal como viaja en el nodo de un Comentario (#81). El tamaño va en el nombre del
+ * archivo (`…-900x1200.webp`): el Hilo le reserva el sitio y no salta al cargarla.
+ */
+export const imageOf = (row: { id: string; imageKey: string | null; imageSpoiler: boolean }) => {
+  if (!row.imageKey) return null;
+  const [, width, height] = /-(\d+)x(\d+)\.webp$/.exec(row.imageKey) ?? [];
+  return {
+    url: `/api/comments/${encodeURIComponent(row.id)}/image`,
+    spoiler: row.imageSpoiler,
+    // Las subidas antes de guardar el tamaño no lo traen.
+    ...(width && { width: Number(width), height: Number(height) }),
+  };
+};
 
 /**
  * Reencodea a WebP de hasta 1600 px por lado, o null si no es un JPEG, PNG o WebP fijo.
@@ -26,7 +37,7 @@ export async function reencode(file: Blob) {
       .rotate()
       .resize({ width: 1600, height: 1600, fit: "inside", withoutEnlargement: true })
       .webp()
-      .toBuffer();
+      .toBuffer({ resolveWithObject: true });
   } catch {
     return null;
   }
@@ -44,8 +55,8 @@ async function r2(key: string, init: RequestInit) {
 
 const local = (key: string) => process.env.COMMENT_IMAGES_DIR && join(process.env.COMMENT_IMAGES_DIR, key);
 
-export async function putImage(data: Buffer) {
-  const key = `comments/${randomUUID()}.webp`;
+export async function putImage({ data, info }: { data: Buffer; info: { width: number; height: number } }) {
+  const key = `comments/${randomUUID()}-${info.width}x${info.height}.webp`;
   const path = local(key);
   if (path) {
     await mkdir(dirname(path), { recursive: true });

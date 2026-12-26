@@ -2,7 +2,7 @@
   "version": 2,
   "name": "editar-el-propio-comentario",
   "projectId": "manhwa-927de0d9",
-  "createdAt": 1797895849127,
+  "createdAt": 1798083684286,
   "steps": [
     {
       "tool": "reticle_act_sequence",
@@ -25,13 +25,42 @@
               "region"
             ]
           },
-          "args": {
-            "value": "Comentario de prueba con errata"
-          },
-          "action": "fill",
+          "args": {},
+          "action": "click",
           "source": {
-            "file": "src/components/comment-thread.tsx",
-            "line": 523
+            "file": "src/components/comment-editor.tsx",
+            "line": 253
+          },
+          "expect": {
+            "kind": "element",
+            "query": {
+              "role": "button",
+              "name": "Negrita"
+            },
+            "state": "enabled"
+          }
+        },
+        {
+          "tool": "reticle_act",
+          "anchor": {
+            "kind": "role",
+            "role": "textbox",
+            "name": "Tu Comentario",
+            "within": [
+              "region"
+            ]
+          },
+          "args": {
+            "text": "Comentario de prueba"
+          },
+          "action": "insertText",
+          "source": {
+            "file": "src/components/comment-editor.tsx",
+            "line": 269
+          },
+          "expect": {
+            "kind": "text",
+            "contains": "Comentario de prueba"
           }
         },
         {
@@ -47,14 +76,26 @@
           "args": {},
           "action": "click",
           "source": {
-            "file": "src/components/comment-thread.tsx",
-            "line": 538
+            "file": "src/components/comment-editor.tsx",
+            "line": 356
           },
           "expect": {
-            "kind": "net",
-            "method": "POST",
-            "urlContains": "/comments",
-            "status": 201
+            "kind": "allOf",
+            "predicates": [
+              {
+                "kind": "net",
+                "method": "POST",
+                "urlContains": "/comments",
+                "status": 201
+              },
+              {
+                "kind": "element",
+                "query": {
+                  "role": "button",
+                  "name": "Más acciones del Comentario de @reticle_login"
+                }
+              }
+            ]
           },
           "writes": true
         },
@@ -63,7 +104,7 @@
           "anchor": {
             "kind": "role",
             "role": "button",
-            "name": "Editar",
+            "name": "Más acciones del Comentario de @reticle_login",
             "within": [
               "listitem",
               "list"
@@ -73,7 +114,32 @@
           "action": "click",
           "source": {
             "file": "src/components/comment-thread.tsx",
-            "line": 279
+            "line": 255
+          },
+          "expect": {
+            "kind": "element",
+            "query": {
+              "role": "menuitem",
+              "name": "Editar"
+            }
+          }
+        },
+        {
+          "tool": "reticle_act",
+          "anchor": {
+            "kind": "role",
+            "role": "menuitem",
+            "name": "Editar",
+            "within": [
+              "menu",
+              "dialog"
+            ]
+          },
+          "args": {},
+          "action": "click",
+          "source": {
+            "file": "src/app/layout.tsx",
+            "line": 38
           },
           "expect": {
             "kind": "element",
@@ -95,12 +161,16 @@
             ]
           },
           "args": {
-            "value": "Comentario de prueba sin errata"
+            "text": " sin errata"
           },
-          "action": "fill",
+          "action": "insertText",
           "source": {
-            "file": "src/components/comment-thread.tsx",
-            "line": 439
+            "file": "src/components/comment-editor.tsx",
+            "line": 269
+          },
+          "expect": {
+            "kind": "text",
+            "contains": "Comentario de prueba sin errata"
           }
         },
         {
@@ -117,8 +187,8 @@
           "args": {},
           "action": "click",
           "source": {
-            "file": "src/components/comment-thread.tsx",
-            "line": 453
+            "file": "src/components/comment-editor.tsx",
+            "line": 356
           },
           "expect": {
             "kind": "allOf",
@@ -140,14 +210,102 @@
             ]
           },
           "writes": true
+        },
+        {
+          "tool": "reticle_act",
+          "anchor": {
+            "kind": "role",
+            "role": "button",
+            "name": "Más acciones del Comentario de @reticle_login",
+            "within": [
+              "listitem",
+              "list"
+            ]
+          },
+          "args": {},
+          "action": "click",
+          "source": {
+            "file": "src/components/comment-thread.tsx",
+            "line": 255
+          },
+          "expect": {
+            "kind": "element",
+            "query": {
+              "role": "menuitem",
+              "name": "Eliminar"
+            }
+          }
+        },
+        {
+          "tool": "reticle_act",
+          "anchor": {
+            "kind": "role",
+            "role": "menuitem",
+            "name": "Eliminar",
+            "within": [
+              "menu",
+              "dialog"
+            ]
+          },
+          "args": {},
+          "action": "click",
+          "source": {
+            "file": "src/app/layout.tsx",
+            "line": 38
+          },
+          "expect": {
+            "kind": "element",
+            "query": {
+              "role": "alertdialog",
+              "name": "¿Eliminar tu Comentario?"
+            }
+          }
+        },
+        {
+          "tool": "reticle_act",
+          "anchor": {
+            "kind": "role",
+            "role": "button",
+            "name": "Eliminar",
+            "within": [
+              "alertdialog"
+            ]
+          },
+          "args": {},
+          "action": "click",
+          "source": {
+            "file": "src/app/layout.tsx",
+            "line": 38
+          },
+          "expect": {
+            "kind": "allOf",
+            "predicates": [
+              {
+                "kind": "net",
+                "method": "DELETE",
+                "urlContains": "/api/comments/",
+                "status": 204
+              },
+              {
+                "kind": "text",
+                "contains": "Comentario de prueba sin errata",
+                "absent": true
+              }
+            ]
+          },
+          "writes": true
         }
       ],
-      "timeoutMs": 20000,
-      "writes": true
+      "timeoutMs": 15000,
+      "writes": true,
+      "source": {
+        "file": "src/components/comment-editor.tsx",
+        "line": 318
+      }
     }
   ],
   "startPath": "/series/el-hijo-menor-del-maestro-de-la-espada",
-  "intent": "An author can correct their own comment within 15 minutes. The thread shows the new text with the mark editado.",
+  "intent": "An author can publish a comment, correct it within 15 minutes from the actions menu, see the mark editado, and delete it after a confirmation.",
   "requires": [
     {
       "kind": "route",

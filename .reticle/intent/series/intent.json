@@ -472,6 +472,43 @@
         "route": "/series/el-hijo-menor-del-maestro-de-la-espada"
       },
       "updatedAt": 1796581415594
+    },
+    "inline:una-tarjeta-de-serie-del-cat-logo-lleva-a-la-p-g-d38a2526": {
+      "binding": {
+        "kind": "allOf",
+        "predicates": [
+          {
+            "kind": "route",
+            "pathname": "/series/el-invencible-mumu"
+          },
+          {
+            "kind": "element",
+            "query": {
+              "name": "El Invencible Mumu",
+              "role": "heading"
+            }
+          }
+        ]
+      },
+      "declaredAt": 1798257685351,
+      "id": "inline:una-tarjeta-de-serie-del-cat-logo-lleva-a-la-p-g-d38a2526",
+      "provenBy": {
+        "at": 1798258112364,
+        "grade": "presence",
+        "runId": "drive-d41250db65cc395a",
+        "verdictId": "reticle_act_and_wait:1798258112364"
+      },
+      "state": "proved",
+      "statement": "Una tarjeta de Serie del Catálogo lleva a la página de esa Serie",
+      "status": "proved",
+      "subject": "series",
+      "surface": {
+        "files": [
+          "src/app/page.tsx"
+        ],
+        "route": "/series/el-invencible-mumu"
+      },
+      "updatedAt": 1798258112641
     }
   },
   "subject": "series",

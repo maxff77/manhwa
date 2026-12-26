@@ -1,6 +1,7 @@
 import sharp from "sharp";
 
 import type { PrismaClient } from "../generated/prisma/client";
+import { isWebUrl } from "../lib/image-url";
 import { SourceError, type SourceAdapter } from "../sources/types";
 import { AD_HASHES } from "./ad-list";
 
@@ -29,6 +30,8 @@ export async function syncChapterPages(
   let pages;
   try {
     pages = await source.getChapterPages(seriesExternalId, chapterExternalId);
+    const bad = pages.find((page) => !isWebUrl(page.url));
+    if (bad) throw new SourceError("PARSE", `Página sin dirección web: ${bad.url}`);
   } catch (error) {
     if (!(error instanceof SourceError)) throw error;
     const persisted = await db.page.count({ where: { chapterId } });

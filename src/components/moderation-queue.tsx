@@ -4,6 +4,7 @@ import { AlertDialog, Button, Chip, Input, Label, Spinner, TextField, toast } fr
 import NextLink from "next/link";
 import { useCallback, useEffect, useState } from "react";
 
+import { CommentBody } from "@/components/comment-body";
 import type { CommentReportReason, CommentStatus } from "@/generated/prisma/enums";
 
 interface QueuedComment {
@@ -38,9 +39,7 @@ function Quote({ comment }: { comment: QueuedComment }) {
         {name(comment.author?.username)}
         {STATUS[comment.status] ? <Chip size="sm">{STATUS[comment.status]}</Chip> : null}
       </p>
-      <p className="text-sm break-words whitespace-pre-wrap">
-        {comment.status === "DELETED" ? "Comentario eliminado" : comment.body}
-      </p>
+      {comment.status === "DELETED" ? <p className="text-sm">Comentario eliminado</p> : <CommentBody text={comment.body} uncovered />}
     </div>
   );
 }

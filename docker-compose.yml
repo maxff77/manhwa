@@ -1,3 +1,6 @@
+# Nombre fijo: una copia del repo en otra carpeta reutiliza este contenedor en vez de crear otro.
+name: manhwa
+
 services:
   db:
     image: postgres:17-alpine

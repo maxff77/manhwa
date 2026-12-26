@@ -2,7 +2,8 @@ import { after, NextResponse } from "next/server";
 
 import { CommentReportReason } from "@/generated/prisma/enums";
 import type { Prisma } from "@/generated/prisma/client";
-import { EDIT_WINDOW_MS } from "@/lib/comment-edit";
+import { EDIT_WINDOW_MS, NEW_ACCOUNT_MS } from "@/lib/comment-edit";
+import { hasLink, MAX_BODY, plainComment } from "@/lib/comment-format";
 import { getImage, IMAGE_TYPE, imageOf, MAX_IMAGE_BYTES, putImage, reencode, removeImage } from "@/lib/comment-images";
 import { prisma } from "@/lib/db";
 import { MAX_MENTIONS, mentionedIn } from "@/lib/mentions";
@@ -266,12 +267,13 @@ const bodyField = async (request: Request) =>
   ((await request.json().catch(() => null)) as { body?: unknown } | null)?.body;
 
 /** El texto de un Comentario ya limpio y a quién menciona (#78), o la respuesta 400 que lo rechaza. */
-async function readBody(raw: unknown) {
+async function readBody(raw: unknown, viewer: { createdAt: Date }) {
   if (typeof raw !== "string") return fail("body debe ser texto", 400);
   // Texto plano: se conservan los saltos de línea y se quita el resto de controles.
   const body = raw.replace(/\r\n?/g, "\n").replace(/(?!\n)\p{Cc}/gu, "").trim();
-  if (body === "") return fail("EMPTY_BODY", 400);
-  if ([...body].length > 2000) return fail("BODY_TOO_LONG", 400);
+  if (plainComment(body).trim() === "") return fail("EMPTY_BODY", 400);
+  if ([...body].length > MAX_BODY) return fail("BODY_TOO_LONG", 400);
+  if (hasLink(body) && Date.now() - viewer.createdAt.getTime() < NEW_ACCOUNT_MS) return fail("LINKS_TOO_NEW", 403);
   const mentioned = await usersNamed(mentionedIn(body));
   if (mentioned.length > MAX_MENTIONS) return fail("TOO_MANY_MENTIONS", 400);
   return { body, mentioned };
@@ -288,7 +290,7 @@ export async function createComment(request: Request, thread: ThreadRef & { pare
   const form = request.headers.get("content-type")?.startsWith("multipart/form-data")
     ? await request.formData().catch(() => null)
     : null;
-  const text = await readBody(form ? form.get("body") : await bodyField(request));
+  const text = await readBody(form ? form.get("body") : await bodyField(request), viewer);
   if (text instanceof NextResponse) return text;
   const { body } = text;
   if (!viewer.username) return fail("USERNAME_REQUIRED", 409);
@@ -301,13 +303,13 @@ export async function createComment(request: Request, thread: ThreadRef & { pare
   if (file) {
     if (Date.now() - viewer.createdAt.getTime() < DAY * 1000) return fail("ACCOUNT_TOO_NEW", 403);
     if (file.size > MAX_IMAGE_BYTES) return fail("IMAGE_TOO_LARGE", 400);
-    const data = await reencode(file);
-    if (!data) return fail("INVALID_IMAGE", 400);
+    const encoded = await reencode(file);
+    if (!encoded) return fail("INVALID_IMAGE", 400);
     // Se sube antes de la transacción (no se espera a R2 con el cerrojo tomado) y se borra si no se publica.
     image = {
-      imageKey: await putImage(data),
+      imageKey: await putImage(encoded),
       imageType: IMAGE_TYPE,
-      imageBytes: data.length,
+      imageBytes: encoded.data.length,
       imageSpoiler: form!.get("spoiler") === "true",
     };
   }
@@ -468,7 +470,7 @@ export async function editComment(request: Request, id: string) {
   const editedAt = new Date();
   if (editedAt.getTime() - comment.createdAt.getTime() > EDIT_WINDOW_MS) return fail("EDIT_WINDOW_CLOSED", 403);
 
-  const text = await readBody(await bodyField(request));
+  const text = await readBody(await bodyField(request), viewer);
   if (text instanceof NextResponse) return text;
   const { body } = text;
   // Condicional: si se ocultó o eliminó entre la lectura y esta escritura, no se toca.

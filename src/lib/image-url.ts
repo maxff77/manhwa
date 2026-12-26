@@ -1,3 +1,6 @@
+/** Solo una URL absoluta http(s) se puede pedir a la Fuente. */
+export const isWebUrl = (url: string) => URL.canParse(url) && /^https?:/.test(url);
+
 /**
  * URLs propias de las imágenes de lectura online (#60, #61). La URL de origen vive en
  * la base de datos; la propia se calcula al responder, así que si la Fuente
@@ -23,6 +26,12 @@ export const ownCovers = <T extends { slug: string; coverUrl: string | null }>(r
 export const coverAbsoluteUrl = (slug: string) =>
   new URL(coverUrl(slug), process.env.BETTER_AUTH_URL ?? "http://localhost:3000").href;
 
+/** Deja en el registro qué URL de origen falló y por qué (status o error de red). */
+export function logImageFailure(sourceUrl: string, upstream: Response | Error) {
+  const reason = upstream instanceof Error ? String(upstream.cause ?? upstream) : upstream.status;
+  console.log(JSON.stringify({ event: "image-failed", sourceUrl, reason }));
+}
+
 /**
  * Reenvía en streaming una imagen de la Fuente (Páginas y portadas): sin guardar
  * ni bufferizar, caché larga solo del navegador. 502 si la Fuente no la entrega.
@@ -33,8 +42,9 @@ export async function streamImage(sourceUrl: string, what: "Página" | "portada"
     cache: "no-store",
     // Ruta pública: sin tope, una Fuente lenta dejaría conexiones abiertas.
     signal: AbortSignal.timeout(15_000),
-  }).catch(() => null);
-  if (!upstream?.ok || !upstream.body) {
+  }).catch((error: Error) => error);
+  if (upstream instanceof Error || !upstream.ok || !upstream.body) {
+    logImageFailure(sourceUrl, upstream);
     return Response.json({ error: `La Fuente no entregó la ${what}` }, { status: 502 });
   }
   return new Response(upstream.body, {

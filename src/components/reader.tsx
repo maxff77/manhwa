@@ -374,7 +374,7 @@ export function Reader() {
     };
     let atEnd = true;
     // Visita por permalink de un Comentario (#77): `arriving` hasta volver a las Páginas.
-    const byPermalink = window.location.hash.startsWith("#comentario-");
+    const byPermalink = /^#comentario(s$|-)/.test(window.location.hash);
     let arriving = byPermalink;
     // ponytail: sin reintento si falla el PUT; la marca se corrige al recargar y la cola offline es #32.
     const markRead = () => {

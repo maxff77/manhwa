@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 
 import type { Prisma } from "@/generated/prisma/client";
 import { sendPush } from "@/ingest/alerts";
+import { plainComment } from "@/lib/comment-format";
 import { prisma } from "@/lib/db";
 import { createPushSender } from "@/lib/push";
 import { getSession } from "@/lib/session";
@@ -61,7 +62,7 @@ function commentUrl({ id, series, chapter }: CommentLocation) {
 }
 
 // El extracto no destapa spoilers: en el panel no hay cómo pulsarlos.
-const excerptOf = (body: string) => [...body.replace(/>![\s\S]+?!</g, "[spoiler]")].slice(0, 120).join("");
+const excerptOf = (body: string) => [...plainComment(body)].slice(0, 120).join("");
 
 /**
  * Push de las Notificaciones recién creadas (#83), solo a quien lo activó y

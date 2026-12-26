@@ -6,14 +6,19 @@
       },
       "declaredAt": 1797900842071,
       "id": "flow:mencionar-participante-del-hilo",
-      "state": "bound",
+      "provenBy": {
+        "at": 1798127453982,
+        "grade": "asserted",
+        "verdictId": "flow_replay:mencionar-participante-del-hilo:1798127453982"
+      },
+      "state": "proved",
       "statement": "Al escribir @ en un Comentario se sugiere a un participante del Hilo y la Mención publicada lo nombra (#78).",
-      "status": "proposed",
+      "status": "proved",
       "subject": "mencionar-participante-del-hilo",
       "surface": {
         "flow": "mencionar-participante-del-hilo"
       },
-      "updatedAt": 1797900842086
+      "updatedAt": 1798127454024
     }
   },
   "subject": "mencionar-participante-del-hilo",

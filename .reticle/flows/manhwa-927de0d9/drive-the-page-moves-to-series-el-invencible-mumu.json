@@ -1,0 +1,47 @@
+{
+  "version": 2,
+  "name": "drive-the-page-moves-to-series-el-invencible-mumu",
+  "projectId": "manhwa-927de0d9",
+  "createdAt": 1798257128170,
+  "steps": [
+    {
+      "tool": "reticle_act",
+      "anchor": {
+        "kind": "testid",
+        "value": "serie-el-invencible-mumu",
+        "source": {
+          "file": "src/app/page.tsx",
+          "line": 324,
+          "column": 10
+        }
+      },
+      "args": {},
+      "action": "click",
+      "expect": {
+        "kind": "route",
+        "pathname": "/series/el-invencible-mumu"
+      },
+      "timeoutMs": 55000,
+      "page": "/",
+      "endPage": "/series/el-invencible-mumu"
+    }
+  ],
+  "startPath": "/",
+  "intent": "The page moves to /series/el-invencible-mumu",
+  "intentDerived": true,
+  "requires": [
+    {
+      "kind": "route",
+      "pathname": "/"
+    }
+  ],
+  "ensures": [
+    {
+      "kind": "route",
+      "pathname": "/series/el-invencible-mumu"
+    }
+  ],
+  "author": {
+    "agent": "claude-code"
+  }
+}

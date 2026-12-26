@@ -152,7 +152,8 @@ function toSummary(item: OlympusSeries): SourceSeriesSummary {
   return {
     externalId,
     title: requireString(item.name, "name"),
-    ...(item.cover ? { coverUrl: item.cover } : {}),
+    // Olympus manda a veces la portada sin dominio (`/img/240/…`); una absoluta queda igual.
+    ...(item.cover ? { coverUrl: new URL(item.cover, BASE).href } : {}),
     url: seriesUrl(externalId),
     ...(status ? { status } : {}),
   };

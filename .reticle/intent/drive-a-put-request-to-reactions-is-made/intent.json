@@ -1,0 +1,26 @@
+{
+  "intents": {
+    "flow:drive-a-put-request-to-reactions-is-made-and-the-radio-series-el": {
+      "binding": {
+        "flow": "drive-a-put-request-to-reactions-is-made-and-the-radio-series-el"
+      },
+      "declaredAt": 1798083690026,
+      "id": "flow:drive-a-put-request-to-reactions-is-made-and-the-radio-series-el",
+      "provenBy": {
+        "at": 1798127418679,
+        "grade": "asserted",
+        "verdictId": "flow_replay:drive-a-put-request-to-reactions-is-made-and-the-radio-series-el:1798127418679"
+      },
+      "state": "proved",
+      "statement": "A signed-in user can say what they thought of the Serie with one Reaction in the bar above the thread, and remove it.",
+      "status": "proved",
+      "subject": "drive-a-put-request-to-reactions-is-made",
+      "surface": {
+        "flow": "drive-a-put-request-to-reactions-is-made-and-the-radio-series-el"
+      },
+      "updatedAt": 1798127418726
+    }
+  },
+  "subject": "drive-a-put-request-to-reactions-is-made",
+  "version": 1
+}

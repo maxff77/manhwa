@@ -16,11 +16,16 @@ function shellRevision(page: string) {
   return createHash("sha256").update(source).digest("hex").slice(0, 16);
 }
 
+/** El editor de Comentarios pesa más de 100 kB y publicar exige red: se descarga al tocarlo, no al instalar la app. */
+const isEditor = (url: string) =>
+  url.endsWith(".js") && readFileSync(url.replace(/^\/?_next/, ".next"), "utf-8").includes("ProseMirror-focused");
+
 export const { dynamic, dynamicParams, revalidate, generateStaticParams, GET } =
   createSerwistRoute({
     swSrc: "src/app/sw.ts",
     // esbuild nativo instalado como devDependency; el wasm no hace falta.
     useNativeEsbuild: true,
+    manifestTransforms: [(entries) => ({ manifest: entries.filter(({ url }) => !isEditor(url)), warnings: [] })],
     additionalPrecacheEntries: [
       { url: "/~offline", revision: shellRevision("/~offline") },
       { url: "/~reader", revision: shellRevision("/~reader") },

@@ -1,0 +1,59 @@
+{
+  "version": 2,
+  "name": "drive-una-tarjeta-de-serie-del-cat-logo-lleva-a-la-p-g",
+  "projectId": "manhwa-927de0d9",
+  "createdAt": 1798257807570,
+  "steps": [
+    {
+      "tool": "reticle_act",
+      "anchor": {
+        "kind": "testid",
+        "value": "serie-el-invencible-mumu",
+        "source": {
+          "file": "src/app/page.tsx",
+          "line": 423,
+          "column": 12
+        }
+      },
+      "args": {},
+      "action": "click",
+      "expect": {
+        "kind": "allOf",
+        "predicates": [
+          {
+            "kind": "route",
+            "pathname": "/series/el-invencible-mumu"
+          },
+          {
+            "kind": "element",
+            "query": {
+              "role": "heading",
+              "name": "El Invencible Mumu"
+            }
+          }
+        ]
+      },
+      "timeoutMs": 20000,
+      "page": "/?q=mumu",
+      "endPage": "/series/el-invencible-mumu"
+    }
+  ],
+  "startPath": "/?q=mumu",
+  "intent": "Una tarjeta de Serie del Catálogo lleva a la página de esa Serie",
+  "requires": [
+    {
+      "kind": "route",
+      "pathname": "/?q=mumu"
+    }
+  ],
+  "ensures": [
+    {
+      "kind": "route",
+      "pathname": "/series/el-invencible-mumu"
+    }
+  ],
+  "author": {
+    "agent": "claude-code"
+  },
+  "intentId": "flow:drive-una-tarjeta-de-serie-del-cat-logo-lleva-a-la-p-g"
+}

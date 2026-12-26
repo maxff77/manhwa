@@ -2,17 +2,16 @@
   "version": 2,
   "name": "mencionar-participante-del-hilo",
   "projectId": "manhwa-927de0d9",
-  "createdAt": 1797900842070,
+  "createdAt": 1798083700525,
   "steps": [
     {
       "tool": "reticle_act_sequence",
       "anchor": {
         "kind": "role",
-        "role": "button",
-        "name": "@reticle_lectora_b",
+        "role": "textbox",
+        "name": "Tu Comentario",
         "within": [
-          "listitem",
-          "list"
+          "region"
         ]
       },
       "steps": [
@@ -20,25 +19,73 @@
           "tool": "reticle_act",
           "anchor": {
             "kind": "role",
-            "role": "button",
+            "role": "textbox",
+            "name": "Tu Comentario",
+            "within": [
+              "region"
+            ]
+          },
+          "args": {},
+          "action": "focus",
+          "source": {
+            "file": "src/components/comment-editor.tsx",
+            "line": 269
+          },
+          "expect": {
+            "kind": "element",
+            "query": {
+              "role": "button",
+              "name": "Negrita"
+            },
+            "state": "enabled"
+          }
+        },
+        {
+          "tool": "reticle_act",
+          "anchor": {
+            "kind": "role",
+            "role": "textbox",
+            "name": "Tu Comentario",
+            "within": [
+              "region"
+            ]
+          },
+          "args": {
+            "text": "hola @reticle_lec"
+          },
+          "action": "insertText",
+          "source": {
+            "file": "src/components/comment-editor.tsx",
+            "line": 269
+          },
+          "expect": {
+            "kind": "element",
+            "query": {
+              "role": "option",
+              "name": "@reticle_lectora_b"
+            }
+          }
+        },
+        {
+          "tool": "reticle_act",
+          "anchor": {
+            "kind": "role",
+            "role": "option",
             "name": "@reticle_lectora_b",
             "within": [
-              "listitem",
-              "list"
+              "listbox",
+              "region"
             ]
           },
           "args": {},
           "action": "click",
           "source": {
-            "file": "src/components/mention-field.tsx",
-            "line": 67
+            "file": "src/components/comment-editor.tsx",
+            "line": 291
           },
           "expect": {
-            "kind": "element",
-            "query": {
-              "role": "textbox",
-              "name": "Tu Comentario"
-            }
+            "kind": "text",
+            "contains": "hola @reticle_lectora_b"
           }
         },
         {
@@ -54,8 +101,8 @@
           "args": {},
           "action": "click",
           "source": {
-            "file": "src/components/comment-thread.tsx",
-            "line": 590
+            "file": "src/components/comment-editor.tsx",
+            "line": 356
           },
           "expect": {
             "kind": "allOf",
@@ -69,21 +116,33 @@
               {
                 "kind": "text",
                 "contains": "@reticle_lectora_b"
+              },
+              {
+                "kind": "element",
+                "query": {
+                  "role": "button",
+                  "name": "Más acciones del Comentario de @reticle_login"
+                }
               }
             ]
           },
           "writes": true
         }
       ],
-      "writes": true
+      "timeoutMs": 12000,
+      "writes": true,
+      "source": {
+        "file": "src/components/comment-editor.tsx",
+        "line": 318
+      }
     }
   ],
-  "startPath": "/series/el-hijo-menor-del-maestro-de-la-espada?v=78",
+  "startPath": "/series/el-hijo-menor-del-maestro-de-la-espada",
   "intent": "Al escribir @ en un Comentario se sugiere a un participante del Hilo y la Mención publicada lo nombra (#78).",
   "requires": [
     {
       "kind": "route",
-      "pathname": "/series/el-hijo-menor-del-maestro-de-la-espada?v=78"
+      "pathname": "/series/el-hijo-menor-del-maestro-de-la-espada"
     }
   ],
   "author": {

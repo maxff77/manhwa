@@ -1,0 +1,18 @@
+{
+  "intents": {
+    "flow:drive-una-tarjeta-de-serie-del-cat-logo-lleva-a-la-p-g": {
+      "declaredAt": 1798257808858,
+      "id": "flow:drive-una-tarjeta-de-serie-del-cat-logo-lleva-a-la-p-g",
+      "state": "declared",
+      "statement": "Una tarjeta de Serie del Catálogo lleva a la página de esa Serie",
+      "status": "proposed",
+      "subject": "drive-una-tarjeta-de-serie-del-cat-logo",
+      "surface": {
+        "flow": "drive-una-tarjeta-de-serie-del-cat-logo-lleva-a-la-p-g"
+      },
+      "updatedAt": 1798257808862
+    }
+  },
+  "subject": "drive-una-tarjeta-de-serie-del-cat-logo",
+  "version": 1
+}

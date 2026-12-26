@@ -1,3 +1,5 @@
+import sharp from "sharp";
+
 import { prisma } from "../src/lib/db";
 import { verifiedUser } from "./support/auth";
 import { expect, test } from "./support/db";
@@ -139,6 +141,66 @@ test("las pestañas llevan a los Comentarios y conservan lo escrito", async ({ p
   await page.goto("/");
   await page.goto(`/series/academia-de-la-ascension#comentario-${comentario.id}`);
   await expect(page.locator(`#comentario-${comentario.id}`)).toBeInViewport();
+});
+
+test("abrir el menú o un diálogo de un Comentario no esconde el Hilo ni mueve la página", async ({ page }) => {
+  const serie = await seedSeries();
+  await verifiedUser(page.request, ANA);
+  const { id: authorId } = await prisma.user.findUniqueOrThrow({ where: { email: ANA.email } });
+  await prisma.comment.create({ data: { seriesId: serie.id, authorId, body: "Sigo aquí" } });
+  await page.goto(`/series/${serie.slug}#comentarios`);
+
+  // Por CSS: con algo abierto encima, el resto de la página sale del árbol de accesibilidad.
+  const boton = page.locator('button[aria-label^="Más acciones"]');
+  await boton.scrollIntoViewIfNeeded();
+  const scroll = await page.evaluate(() => window.scrollY);
+  await boton.click();
+  await expect(async () => {
+    const [b, m] = [await boton.boundingBox({ timeout: 500 }), await page.getByRole("menu").boundingBox({ timeout: 500 })];
+    // Pegado al botón, por debajo o por encima; nunca en la esquina de la pantalla.
+    expect(Math.min(Math.abs(m!.y - (b!.y + b!.height)), Math.abs(b!.y - (m!.y + m!.height)))).toBeLessThan(24);
+  }).toPass({ timeout: 3000 });
+  expect(await page.evaluate(() => window.scrollY)).toBe(scroll);
+
+  await page.getByRole("menuitem", { name: "Eliminar" }).click();
+  await expect(page.getByRole("alertdialog")).toBeVisible();
+  await expect(page.getByText("Sigo aquí")).toBeVisible();
+});
+
+test("la barra pegada y los menús toman el color de la portada, sin placas negras ni blancas", async ({ page }) => {
+  const portada = await sharp({ create: { width: 230, height: 394, channels: 3, background: "#c86a1e" } }).png().toBuffer();
+  await page.route("**/api/covers/**", (route) => route.fulfill({ body: portada, contentType: "image/png" }));
+  const serie = await seedSeries({ coverSourceUrl: "https://media.example/academia.webp" });
+  await verifiedUser(page.request, ANA);
+  const { id: authorId } = await prisma.user.findUniqueOrThrow({ where: { email: ANA.email } });
+  await prisma.comment.createMany({ data: Array.from({ length: 10 }, (_, i) => ({ seriesId: serie.id, authorId, body: `n.º ${i}` })) });
+  /** Color medio (R, G, B) de un trozo de la pantalla. */
+  const color = async (x: number, y: number, width: number, height: number) =>
+    (await sharp(await page.screenshot({ clip: { x, y, width, height } })).stats()).channels.slice(0, 3).map((c) => c.mean);
+
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto(`/series/${serie.slug}#comentarios`);
+  const barra = page.locator(".serie-bar");
+  await expect(barra).toHaveAttribute("data-stuck", "true");
+  for (const colorScheme of ["dark", "light"] as const) {
+    await page.emulateMedia({ colorScheme });
+    await expect(async () => {
+      const { x, y, width } = (await barra.boundingBox())!;
+      const [dentro, fuera] = [await color(x + width / 2, y + 3, 60, 5), await color(x + width + 30, y + 3, 30, 5)];
+      expect(Math.max(...dentro.map((v, i) => Math.abs(v - fuera[i])))).toBeLessThan(6);
+    }).toPass({ timeout: 5000 });
+
+    await page.locator('button[aria-label^="Más acciones"]').nth(1).click();
+    const menu = page.getByRole("menu");
+    await expect(async () => {
+      const { x, y, width, height } = (await menu.boundingBox())!;
+      const tono = await color(x + width - 40, y + 8, 25, height - 16);
+      // Un gris tiene los tres canales iguales.
+      expect(Math.max(...tono) - Math.min(...tono)).toBeGreaterThan(8);
+    }).toPass({ timeout: 5000 });
+    await page.keyboard.press("Escape");
+    await expect(menu).toHaveCount(0);
+  }
 });
 
 test("con más de 50 Capítulos hay tramos y se puede ir a un número", async ({ page }) => {

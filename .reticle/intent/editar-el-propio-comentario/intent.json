@@ -1,19 +1,30 @@
 {
   "intents": {
     "flow:editar-el-propio-comentario": {
+      "amended": [
+        {
+          "at": 1797895849127,
+          "statement": "An author can correct their own comment within 15 minutes. The thread shows the new text with the mark editado."
+        }
+      ],
       "binding": {
         "flow": "editar-el-propio-comentario"
       },
       "declaredAt": 1797895849127,
       "id": "flow:editar-el-propio-comentario",
-      "state": "bound",
-      "statement": "An author can correct their own comment within 15 minutes. The thread shows the new text with the mark editado.",
-      "status": "proposed",
+      "provenBy": {
+        "at": 1798127412856,
+        "grade": "asserted",
+        "verdictId": "flow_replay:editar-el-propio-comentario:1798127412856"
+      },
+      "state": "proved",
+      "statement": "An author can publish a comment, correct it within 15 minutes from the actions menu, see the mark editado, and delete it after a confirmation.",
+      "status": "proved",
       "subject": "editar-el-propio-comentario",
       "surface": {
         "flow": "editar-el-propio-comentario"
       },
-      "updatedAt": 1797895849142
+      "updatedAt": 1798127413027
     }
   },
   "subject": "editar-el-propio-comentario",

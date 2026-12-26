@@ -111,8 +111,9 @@ test("al escribir @ se sugiere un participante y la Mención publicada se resalt
 
   const field = page.getByRole("textbox", { name: "Tu Comentario" });
   await field.pressSequentially("hola @Be");
-  await page.getByRole("button", { name: "@beto" }).click();
-  await expect(field).toHaveValue("hola @beto ");
+  await expect(page.getByRole("option", { name: "@beto" })).toHaveAttribute("aria-selected", "true");
+  await page.keyboard.press("Enter");
+  await expect(field).toHaveText("hola @beto ", { useInnerText: true });
   await expect(field).toBeFocused();
   await field.pressSequentially("y @nadie");
   await page.getByRole("button", { name: "Publicar" }).click();

@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 
 import { prisma } from "@/lib/db";
+import { logImageFailure } from "@/lib/image-url";
 import { getSession } from "@/lib/session";
 
 export const dynamic = "force-dynamic";
@@ -30,8 +31,9 @@ export async function GET(_request: Request, { params }: Params) {
   // sin bufferizar la Página en memoria del servidor. El tamaño real lo mide el
   // cliente del cuerpo guardado: Next sirve esto chunked y descarta
   // Content-Length (medido en tests/offline-pages.spec.ts).
-  const upstream = await fetch(page.sourceUrl, { cache: "no-store" }).catch(() => null);
-  if (!upstream?.ok || !upstream.body) {
+  const upstream = await fetch(page.sourceUrl, { cache: "no-store" }).catch((error: Error) => error);
+  if (upstream instanceof Error || !upstream.ok || !upstream.body) {
+    logImageFailure(page.sourceUrl, upstream);
     return NextResponse.json({ error: "La Fuente no entregó la Página" }, { status: 502 });
   }
   return new Response(upstream.body, {
