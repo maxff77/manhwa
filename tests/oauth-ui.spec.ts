@@ -12,6 +12,8 @@ test("entrar con Google desde el formulario deja la sesión iniciada", async ({ 
 
   // Sin username, la barra nombra el enlace a Ajustes con el nombre del
   // proveedor: ya no lo pinta como texto visible (solo la inicial).
+  // Cuenta nueva: pasa por el paso de gustos (#91) antes del inicio.
+  await page.getByRole("button", { name: "Saltar" }).click();
   await expect(page).toHaveURL(/\/$/);
   await expect(
     page.getByRole("banner").getByRole("link", { name: "Ajustes de Lectora OAuth" }),

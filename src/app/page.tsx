@@ -11,6 +11,7 @@ import { loadFeatured } from "@/lib/featured";
 import { chapterNumber } from "@/lib/format";
 import { ownCovers } from "@/lib/image-url";
 import { catalogStats, loadSeries, type SeriesRow } from "@/lib/series-list";
+import { pendingTastes } from "@/lib/tastes";
 import { Prisma } from "@/generated/prisma/client";
 import { getSession } from "@/lib/session";
 
@@ -109,6 +110,8 @@ export default async function HomePage({
     redirect(`/catalogo?${query}`);
   }
   const session = await getSession();
+  // Usuario nuevo (email, Google o Discord): primero sus gustos (#91).
+  if (session && (await pendingTastes(session.user.id))) redirect("/gustos");
   const stats = await catalogStats();
   const continuing = session ? await loadContinue(session.user.id) : [];
   const latest = stats.total > 0 ? await loadLatest(stats.fingerprint) : [];

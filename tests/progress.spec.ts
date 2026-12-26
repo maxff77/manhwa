@@ -1,6 +1,6 @@
 import { prisma } from "../src/lib/db";
 import { expect, test } from "./support/db";
-import { lastEmailTo, linkFrom, signIn, signUp, verifiedUser } from "./support/auth";
+import { lastEmailTo, linkFrom, signIn, signUp, skipTastes, verifiedUser } from "./support/auth";
 import { seedSeries } from "./support/seed";
 import { startImageFixture, type ImageFixture } from "./support/images";
 
@@ -188,6 +188,7 @@ async function lectoraEnNavegador(
   const input = { email: "ana@example.com", password: PASSWORD, username: "ana_lectora" };
   expect((await signUp(request, input)).status()).toBe(200);
   const url = linkFrom(await lastEmailTo(request, input.email));
+  await skipTastes(input.email);
   const nav = await page.goto(url);
   expect(nav?.status()).toBe(200);
   return prisma.user.findUniqueOrThrow({ where: { email: input.email } });

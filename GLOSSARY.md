@@ -28,6 +28,10 @@ _Avoid_: portada, hero, Serie del día
 Serie de la lista que mantiene el proyecto para proponer qué leer cuando aún no hay señales de los Usuarios.
 _Avoid_: famosa, popular
 
+**Gusto**:
+Serie conocida o género que un Usuario elige al crear su cuenta para orientar sus recomendaciones. Elegir una Serie como gusto no es un Seguimiento.
+_Avoid_: preferencia, favorito, interés
+
 **Fuente**:
 Sitio externo del que se obtiene contenido o metadata (Olympus, MangaDex).
 _Avoid_: scraper, proveedor, backend

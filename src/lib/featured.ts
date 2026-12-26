@@ -24,12 +24,12 @@ type Candidate = SeriesRow & {
   popularity: number;
 };
 
-/** Serie que dice algo de los gustos del Usuario: la lee, la sigue o la guardó (#90). */
+/** Serie que dice algo de los gustos del Usuario: la lee, la sigue, la guardó (#90) o la eligió como Gusto (#91). */
 type Signal = { id: string; title: string; genres: string[]; kind: number };
 
-const CAUSE = ["Porque leíste", "Porque sigues", "Porque guardaste"];
+const CAUSE = ["Porque leíste", "Porque sigues", "Porque guardaste", "Porque elegiste"];
 
-/** Primero lo leído, luego lo seguido y lo guardado; dentro de cada uno, lo más reciente. */
+/** Primero lo leído, luego lo seguido, lo guardado y lo elegido al registrarse (#91); dentro de cada uno, lo más reciente. */
 async function loadSignals(userId: string): Promise<Signal[]> {
   const rows = await prisma.$queryRaw<Signal[]>`
     SELECT s."id", s."title", s."genres", x."kind"
@@ -40,6 +40,7 @@ async function loadSignals(userId: string): Promise<Signal[]> {
       UNION ALL SELECT "seriesId", 1, "createdAt" FROM "follows" WHERE "userId" = ${userId}
       UNION ALL SELECT cs."seriesId", 2, cs."addedAt" FROM "collection_series" cs
         JOIN "collections" col ON col."id" = cs."collectionId" WHERE col."userId" = ${userId}
+      UNION ALL SELECT "seriesId", 3, NULL FROM "taste_series" WHERE "userId" = ${userId}
     ) x
     JOIN "series" s ON s."id" = x."seriesId"
     WHERE s."deletedAt" IS NULL AND NOT s."erotic"
@@ -120,10 +121,10 @@ async function firstChapter({ id, slug }: Candidate) {
   });
 }
 
-/** En cuántas señales sale cada género. «Otros» no dice nada de un gusto. */
-function genreWeights(signals: Signal[]) {
+/** En cuántas señales sale cada género; un género elegido cuenta como una más. «Otros» no dice nada de un gusto. */
+function genreWeights(signals: Signal[], chosen: string[]) {
   const weights = new Map<string, number>();
-  for (const genre of signals.flatMap((signal) => signal.genres)) {
+  for (const genre of [...signals.flatMap((signal) => signal.genres), ...chosen]) {
     if (genre.toLowerCase() !== "otros") weights.set(genre, (weights.get(genre) ?? 0) + 1);
   }
   return weights;
@@ -134,7 +135,8 @@ function reasonFor(serie: Candidate, signals: Signal[], weights: Map<string, num
   const shared = serie.genres.filter((genre) => weights.has(genre));
   const overlap = (signal: Signal) => shared.filter((genre) => signal.genres.includes(genre)).length;
   const [cause] = [...signals].sort((a, b) => overlap(b) - overlap(a));
-  if (overlap(cause) >= 2) return `${CAUSE[cause.kind]} ${cause.title}`;
+  // Sin Series que señalar (solo géneros elegidos) queda el motivo por género.
+  if (cause && overlap(cause) >= 2) return `${CAUSE[cause.kind]} ${cause.title}`;
   const [genre] = shared.sort((a, b) => weights.get(b)! - weights.get(a)!);
   // «Popular» solo si es conocida o alguien la sigue o la lee.
   const popular = serie.popularity > 0 || KNOWN_SERIES.includes(serie.slug);
@@ -149,7 +151,10 @@ type Proposal = Candidate & { reason?: string };
  */
 export async function loadFeatured(now: number, userId?: string) {
   const signals = userId ? await loadSignals(userId) : [];
-  const weights = genreWeights(signals);
+  const user = userId
+    ? await prisma.user.findUnique({ where: { id: userId }, select: { tasteGenres: true } })
+    : null;
+  const weights = genreWeights(signals, user?.tasteGenres ?? []);
   const candidates = ownCovers(
     await loadCandidates(
       [...weights.keys()],

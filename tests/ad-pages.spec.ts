@@ -1,5 +1,5 @@
 import { prisma } from "../src/lib/db";
-import { lastEmailTo, linkFrom, signUp } from "./support/auth";
+import { lastEmailTo, linkFrom, signUp, skipTastes } from "./support/auth";
 import { expect, test } from "./support/db";
 import { startImageFixture } from "./support/images";
 import { seedSeries } from "./support/seed";
@@ -49,6 +49,7 @@ test("con Páginas ocultas el Progreso lleva a la misma Página y no se cuentan"
   try {
     const input = { email: "ana@example.com", password: "una-clave-larga-123", username: "ana_lectora" };
     expect((await signUp(page.request, input)).status()).toBe(200);
+    await skipTastes(input.email);
     await page.goto(linkFrom(await lastEmailTo(page.request, input.email)));
     const user = await prisma.user.findUniqueOrThrow({ where: { email: input.email } });
     const { serie, chapter } = await serieConPublicidad(images.url);

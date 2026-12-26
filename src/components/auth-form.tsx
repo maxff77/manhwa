@@ -62,10 +62,16 @@ function next(): string {
   return new URLSearchParams(window.location.search).get("next") ?? "/";
 }
 
+/** Un Usuario nuevo pasa por sus gustos (#91) antes de volver a donde iba. */
+function throughTastes(): string {
+  const to = next();
+  return to === "/" ? "/gustos" : `/gustos?next=${encodeURIComponent(to)}`;
+}
+
 async function sendVerification(email: string): Promise<string | null> {
   const result = await authClient.sendVerificationEmail({
     email,
-    callbackURL: next(),
+    callbackURL: throughTastes(),
   });
   return result.error ? mensaje(codeOf(result.error)) : null;
 }
@@ -123,6 +129,7 @@ export function AuthForm({ mode }: { mode: "registro" | "login" }) {
     await authClient.signIn.social({
       provider,
       callbackURL: next(),
+      newUserCallbackURL: throughTastes(),
       errorCallbackURL: window.location.pathname,
     });
     setPending(null);
@@ -145,7 +152,7 @@ export function AuthForm({ mode }: { mode: "registro" | "login" }) {
           // Sin nombre, el servidor guarda la parte local del email (auth.ts).
           name: "",
           username: String(data.get("username") ?? ""),
-          callbackURL,
+          callbackURL: throughTastes(),
         })
       : // Sin callbackURL en la petición: Better Auth responde `redirect: true`
         // y su cliente hace window.location.href, una recarga completa que

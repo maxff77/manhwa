@@ -68,7 +68,15 @@ export function signOut(request: APIRequestContext) {
   return request.post("/api/auth/sign-out", { data: {}, headers: ORIGIN });
 }
 
-/** Registra, verifica el email con el enlace real y deja la sesión iniciada. */
+/** Da por respondido el paso de gustos (#91), para pruebas que no tratan de él. */
+export async function skipTastes(email: string) {
+  await prisma.user.update({ where: { email: email.toLowerCase() }, data: { tastesAt: new Date() } });
+}
+
+/**
+ * Registra, verifica el email con el enlace real y deja la sesión iniciada.
+ * La cuenta queda con el paso de gustos ya respondido (#91).
+ */
 export async function verifiedUser(
   request: APIRequestContext,
   input: SignUpInput,
@@ -80,4 +88,5 @@ export async function verifiedUser(
   expect(verified.status()).toBe(200);
   const user = await prisma.user.findUnique({ where: { email: input.email.toLowerCase() } });
   expect(user?.emailVerified).toBe(true);
+  await skipTastes(input.email);
 }
