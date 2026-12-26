@@ -4,7 +4,17 @@ import { CoverCard } from "@/components/cover-card";
 import { chapterNumber, timeAgo } from "@/lib/format";
 import type { SeriesRow } from "@/lib/series-list";
 
-export function SeriesItem({ serie, now, eager = false }: { serie: SeriesRow; now: number; eager?: boolean }) {
+export function SeriesItem({
+  serie,
+  now,
+  eager = false,
+  reason,
+}: {
+  serie: SeriesRow;
+  now: number;
+  eager?: boolean;
+  reason?: string;
+}) {
   const chapter =
     serie.latestNumber === null ? null : `Capítulo ${chapterNumber.format(serie.latestNumber)}`;
   const published = serie.latestAt ? (
@@ -24,6 +34,7 @@ export function SeriesItem({ serie, now, eager = false }: { serie: SeriesRow; no
       chapter={chapter ?? "Sin Capítulos"}
       detail={chapter ? published : null}
       eager={eager}
+      reason={reason}
     />
   );
 }

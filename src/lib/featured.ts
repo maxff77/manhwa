@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 
 import { prisma } from "@/lib/db";
+import { genreLabel } from "@/lib/format";
 import { ownCovers } from "@/lib/image-url";
 import { KNOWN_SERIES } from "@/lib/known-series";
 import type { SeriesRow } from "@/lib/series-list";
@@ -8,6 +9,8 @@ import { syncSeries } from "@/ingest/catalog";
 import { getSourceAdapter } from "@/sources/registry";
 
 const RECOMMENDED_SIZE = 12;
+/** La destacada personal sale de las de puntuación igual o mayor que la décima. */
+const PERSONAL_POOL = 10;
 
 // ponytail: memoria por proceso; sin ella, con la Fuente caída cada visita al inicio reintenta y espera.
 const RETRY_MS = 10 * 60_000;
@@ -21,12 +24,40 @@ type Candidate = SeriesRow & {
   popularity: number;
 };
 
+/** Serie que dice algo de los gustos del Usuario: la lee, la sigue o la guardó (#90). */
+type Signal = { id: string; title: string; genres: string[]; kind: number };
+
+const CAUSE = ["Porque leíste", "Porque sigues", "Porque guardaste"];
+
+/** Primero lo leído, luego lo seguido y lo guardado; dentro de cada uno, lo más reciente. */
+async function loadSignals(userId: string): Promise<Signal[]> {
+  const rows = await prisma.$queryRaw<Signal[]>`
+    SELECT s."id", s."title", s."genres", x."kind"
+    FROM (
+      SELECT "seriesId", 0 AS "kind", "updatedAt" AS "at" FROM "progress" WHERE "userId" = ${userId}
+      UNION ALL SELECT ch."seriesId", 0, r."createdAt" FROM "chapter_reads" r
+        JOIN "chapters" ch ON ch."id" = r."chapterId" WHERE r."userId" = ${userId}
+      UNION ALL SELECT "seriesId", 1, "createdAt" FROM "follows" WHERE "userId" = ${userId}
+      UNION ALL SELECT cs."seriesId", 2, cs."addedAt" FROM "collection_series" cs
+        JOIN "collections" col ON col."id" = cs."collectionId" WHERE col."userId" = ${userId}
+    ) x
+    JOIN "series" s ON s."id" = x."seriesId"
+    WHERE s."deletedAt" IS NULL AND NOT s."erotic"
+    ORDER BY x."kind", x."at" DESC
+  `;
+  const seen = new Set<string>();
+  return rows.filter((row) => !seen.has(row.id) && seen.add(row.id));
+}
+
 /**
- * Series conocidas más las seguidas o leídas, mejores primero. Los empates van
+ * Series conocidas, las seguidas o leídas y las de los géneros pedidos, sin las
+ * excluidas, mejores primero. Los empates van
  * por actualización reciente y número del Capítulo más alto; nunca por cuántos
  * Capítulos hay guardados, que en las no sincronizadas sale incompleto.
  */
-function loadCandidates(): Promise<Candidate[]> {
+// ponytail: con señales entran casi todas las Series con género y se puntúan en
+// memoria en cada visita; guardar el último Capítulo en Series si el inicio va lento.
+function loadCandidates(genres: string[], excluded: string[]): Promise<Candidate[]> {
   return prisma.$queryRaw<Candidate[]>`
     SELECT s."id", s."slug", s."title", s."synopsis", s."genres", s."coverSourceUrl" AS "coverUrl",
            s."status"::text AS "status", c."latestNumber", c."latestAt",
@@ -49,14 +80,15 @@ function loadCandidates(): Promise<Candidate[]> {
       GROUP BY x."seriesId"
     ) pop ON pop."seriesId" = s."id"
     WHERE s."deletedAt" IS NULL AND NOT s."erotic"
-      AND (s."slug" = ANY(${KNOWN_SERIES}) OR pop."total" > 0)
+      AND s."id" <> ALL(${excluded}::text[])
+      AND (s."slug" = ANY(${KNOWN_SERIES}) OR pop."total" > 0 OR s."genres" && ${genres}::text[])
     ORDER BY "popularity" DESC, c."latestAt" DESC NULLS LAST, c."topNumber" DESC NULLS LAST, s."slug"
   `;
 }
 
-// Gana el menor hash de (día, slug): no depende del orden, así que un Capítulo
+// Gana el menor hash de (semilla, slug): no depende del orden, así que un Capítulo
 // nuevo a media tarde no cambia la destacada. El día es el UTC.
-const dailyRank = (day: string, slug: string) => createHash("sha1").update(`${day}:${slug}`).digest("hex");
+const dailyRank = (seed: string, slug: string) => createHash("sha1").update(`${seed}:${slug}`).digest("hex");
 
 /**
  * El primer Capítulo de la Serie. Una Serie nunca visitada solo tiene la última
@@ -88,23 +120,80 @@ async function firstChapter({ id, slug }: Candidate) {
   });
 }
 
-/** Destacada del día y recomendadas (#89), iguales para todos. */
-export async function loadFeatured(now: number) {
-  const candidates = ownCovers(await loadCandidates());
+/** En cuántas señales sale cada género. «Otros» no dice nada de un gusto. */
+function genreWeights(signals: Signal[]) {
+  const weights = new Map<string, number>();
+  for (const genre of signals.flatMap((signal) => signal.genres)) {
+    if (genre.toLowerCase() !== "otros") weights.set(genre, (weights.get(genre) ?? 0) + 1);
+  }
+  return weights;
+}
+
+/** La Serie que comparte al menos dos géneros; con menos, el género de más peso. */
+function reasonFor(serie: Candidate, signals: Signal[], weights: Map<string, number>) {
+  const shared = serie.genres.filter((genre) => weights.has(genre));
+  const overlap = (signal: Signal) => shared.filter((genre) => signal.genres.includes(genre)).length;
+  const [cause] = [...signals].sort((a, b) => overlap(b) - overlap(a));
+  if (overlap(cause) >= 2) return `${CAUSE[cause.kind]} ${cause.title}`;
+  const [genre] = shared.sort((a, b) => weights.get(b)! - weights.get(a)!);
+  return `Popular en ${genreLabel(genre)}`;
+}
+
+type Pick = Candidate & { reason?: string };
+
+/**
+ * Destacada del día y recomendadas. Con señales salen de los géneros del Usuario
+ * (#90); sin sesión, sin señales o sin coincidencias, lo general (#89).
+ */
+export async function loadFeatured(now: number, userId?: string) {
+  const signals = userId ? await loadSignals(userId) : [];
+  const weights = genreWeights(signals);
+  const candidates = ownCovers(
+    await loadCandidates(
+      [...weights.keys()],
+      signals.map((signal) => signal.id),
+    ),
+  );
+  const known = (serie: Candidate) => KNOWN_SERIES.includes(serie.slug);
+  // Dividir por la raíz evita que gane siempre quien acumula más géneros.
+  const score = (serie: Candidate) =>
+    serie.genres.reduce((sum, genre) => sum + (weights.get(genre) ?? 0), 0) / Math.sqrt(serie.genres.length || 1);
+  const matches = candidates
+    .map((serie) => ({ serie, score: score(serie) }))
+    .filter((match) => match.score > 0)
+    // El orden es estable: en los empates se conserva el general.
+    .sort((a, b) => b.score - a.score || Number(known(b.serie)) - Number(known(a.serie)));
+  const personal = matches.length > 0;
+
+  let picks: Pick[];
+  let pool: Pick[];
+  if (personal) {
+    picks = matches.map(({ serie }) => ({ ...serie, reason: reasonFor(serie, signals, weights) }));
+    // El corte va por puntuación, no por posición: lo que hagan otros Usuarios
+    // no mete ni saca candidatas a media tarde.
+    const cut = matches[Math.min(PERSONAL_POOL, matches.length) - 1].score;
+    pool = picks.slice(0, matches.filter((match) => match.score >= cut).length);
+  } else {
+    picks = candidates.filter((serie) => known(serie) || serie.popularity > 0);
+    pool = picks;
+  }
+
+  // Entre las conocidas si hay: ese conjunto no cambia cuando alguien sigue otra
+  // Serie a media tarde.
+  const knownPool = pool.filter(known);
   const day = new Date(now).toISOString().slice(0, 10);
-  // Se elige entre las conocidas: ese conjunto no cambia cuando alguien sigue
-  // otra Serie a media tarde. Sin ninguna, entre las seguidas o leídas.
-  const known = candidates.filter((serie) => KNOWN_SERIES.includes(serie.slug));
-  const [featured] = [...(known.length > 0 ? known : candidates)].sort((a, b) =>
-    dailyRank(day, a.slug).localeCompare(dailyRank(day, b.slug)),
+  const seed = personal ? `${day}:${userId}` : day;
+  const [featured] = [...(knownPool.length > 0 ? knownPool : pool)].sort((a, b) =>
+    dailyRank(seed, a.slug).localeCompare(dailyRank(seed, b.slug)),
   );
   if (!featured) return null;
   const first = await firstChapter(featured);
   return {
     // La sincronización puede haber traído sinopsis y géneros nuevos.
     featured: { ...featured, ...first?.series },
-    reason: featured.popularity > 0 ? "En Suki ya hay quien la sigue o la lee" : "Una Serie muy conocida",
+    reason:
+      featured.reason ?? (featured.popularity > 0 ? "En Suki ya hay quien la sigue o la lee" : "Una Serie muy conocida"),
     first,
-    recommended: candidates.filter((serie) => serie !== featured).slice(0, RECOMMENDED_SIZE),
+    recommended: picks.filter((serie) => serie !== featured).slice(0, RECOMMENDED_SIZE),
   };
 }

@@ -113,7 +113,7 @@ export default async function HomePage({
   const continuing = session ? await loadContinue(session.user.id) : [];
   const latest = stats.total > 0 ? await loadLatest(stats.fingerprint) : [];
   const now = Date.now();
-  const picks = await loadFeatured(now);
+  const picks = await loadFeatured(now, session?.user.id);
 
   return (
     <div className="flex min-h-dvh flex-col">
@@ -141,7 +141,7 @@ export default async function HomePage({
           <Rail title="Recomendadas">
             {picks.recommended.map((serie) => (
               <li key={serie.slug} className="w-40 shrink-0 snap-start sm:w-48 lg:w-56">
-                <SeriesItem serie={serie} now={now} />
+                <SeriesItem serie={serie} now={now} reason={serie.reason} />
               </li>
             ))}
           </Rail>

@@ -23,6 +23,7 @@ export function CoverCard({
   chapter,
   detail,
   eager,
+  reason,
   children,
 }: {
   testId: string;
@@ -33,6 +34,8 @@ export function CoverCard({
   chapter: string;
   detail?: React.ReactNode;
   eager: boolean;
+  /** Por qué se recomienda (#90). */
+  reason?: string;
   children?: React.ReactNode;
 }) {
   const loading = eager ? "eager" : "lazy";
@@ -71,6 +74,7 @@ export function CoverCard({
           {detail ? <span className="text-muted">{detail}</span> : null}
         </span>
         <span className="text-xs text-muted">Cómic · {STATUS_LABEL[status] ?? status}</span>
+        {reason ? <span className="line-clamp-2 text-xs text-muted">{reason}</span> : null}
       </span>
       {children}
     </NextLink>
