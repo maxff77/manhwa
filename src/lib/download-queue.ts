@@ -57,7 +57,10 @@ export async function enqueueDownloads(
   chapters: Array<{ id: string; externalId: string }>,
 ) {
   const base = Date.now();
+  const epoch = purgeEpoch();
   for (const [index, c] of chapters.entries()) {
+    // Una purga a mitad del bucle: no se vuelve a escribir lo que acaba de borrar.
+    if (epoch !== purgeEpoch()) return;
     const entry: Entry = { chapterId: c.id, slug, externalId: c.externalId, order: base + index };
     await withStore("readwrite", (s) => s.put(entry)).catch(() => {});
   }

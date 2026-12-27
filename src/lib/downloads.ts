@@ -254,7 +254,8 @@ async function downloadNow(
     state: failed ? "error" : "listo",
     reason: quota ? "cuota" : undefined,
   };
-  if (purged()) return current;
+  // Cortada por la purga, no fallida: sin estado "error" el llamador no avisa de un fallo.
+  if (purged()) return record;
   await putDownload(current);
   onProgress(current);
   return current;
@@ -381,10 +382,11 @@ export async function preloadNext(): Promise<void> {
     ).catch(() => null);
     if (!pagesRes?.ok) continue;
     const manifest = await pagesRes.json();
+    const existing = await getDownload(manifest.chapter.id);
+    // Tras la última espera: downloadChapter toma el contador al llamarlo.
     if (epoch !== purges) return;
     // Se salta lo que ya existe, salvo una automática que quedó a medias o vieja:
     // esa se reintenta (una manual nunca se toca sin petición del Usuario).
-    const existing = await getDownload(manifest.chapter.id);
     if (existing && !(existing.origin === "auto" && existing.state !== "listo" && existing.state !== "descargando")) {
       continue;
     }
