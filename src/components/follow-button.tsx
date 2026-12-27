@@ -98,15 +98,18 @@ export function FollowButton({
         onChange={(next) => {
           setSelected(next);
           startTransition(async () => {
-            await fetch(`/api/series/${slug}/follow`, {
+            const res = await fetch(`/api/series/${slug}/follow`, {
               method: "PUT",
               headers: { "Content-Type": "application/json" },
               body: JSON.stringify({ alerts: next }),
-            });
-            // Reintentar desde Ajustes (alerts.md §Permiso): encender las
-            // alertas vuelve a pedir el permiso y registra el dispositivo.
-            if (next) await askPush();
-            router.refresh();
+            }).catch(() => null);
+            if (!res?.ok) {
+              setSelected(!next);
+              toast.danger("No se pudo guardar el cambio. Inténtalo de nuevo.");
+            }
+            else if (next) await askPush(); // Encender vuelve a pedir el permiso (alerts.md §Permiso).
+            // Sin respuesta no hay red: el refresh acaba en recarga completa y se lleva el aviso.
+            if (res) router.refresh();
           });
         }}
       >

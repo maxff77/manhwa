@@ -188,6 +188,40 @@ test("el Usuario apaga las alertas desde el interruptor y lo ve apagado al recar
   await expect(page.getByRole("switch", { name: "Alertas de Capítulos nuevos" })).not.toBeChecked();
 });
 
+test("si no se puede guardar el interruptor de Alertas, avisa y vuelve a como estaba", async ({ page }) => {
+  const user = await seguidoraEnNavegador(page, page.request);
+  const { serie } = await serieConVinculo();
+  await prisma.follow.create({ data: { userId: user.id, seriesId: serie.id } });
+  await page.route("**/api/series/*/follow", (route) => route.fulfill({ status: 500 }));
+  await page.goto(`/series/${serie.slug}`);
+
+  const alertas = page.getByRole("switch", { name: "Alertas de Capítulos nuevos" });
+  await expect(alertas).toBeChecked();
+  await page.locator(".switch__control").click();
+
+  await expect(page.getByText("No se pudo guardar el cambio. Inténtalo de nuevo.")).toBeVisible();
+  await expect(alertas).toBeChecked();
+});
+
+test("sin conexión, el interruptor de Alertas avisa y la página no se recarga", async ({ page }) => {
+  const user = await seguidoraEnNavegador(page, page.request);
+  const { serie } = await serieConVinculo();
+  await prisma.follow.create({ data: { userId: user.id, seriesId: serie.id } });
+  await page.goto(`/series/${serie.slug}`);
+
+  const alertas = page.getByRole("switch", { name: "Alertas de Capítulos nuevos" });
+  await expect(alertas).toBeChecked();
+  await page.context().setOffline(true);
+  await page.locator(".switch__control").click();
+
+  const aviso = page.getByText("No se pudo guardar el cambio. Inténtalo de nuevo.");
+  await expect(aviso).toBeVisible();
+  // Una recarga completa llegaría después del aviso y se lo llevaría.
+  await page.waitForTimeout(2000);
+  await expect(aviso).toBeVisible();
+  await expect(alertas).toBeChecked();
+});
+
 test("la página explica las Alertas antes del clic en Seguir (alerts.md §Permiso)", async ({ page }) => {
   await seguidoraEnNavegador(page, page.request);
   const { serie } = await serieConVinculo();
