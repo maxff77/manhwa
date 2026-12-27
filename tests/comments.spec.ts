@@ -454,6 +454,49 @@ test("una Respuesta cuelga de otra a cualquier profundidad y un ancestro oculto 
   expect((await request.post(`/api/comments/${b.id}/replies`, { data: { body: "e" } })).status()).toBe(201);
 });
 
+test("una cadena de eliminados no deja huérfana la Respuesta visible, y lo oculto sigue oculto (#73, #80)", async ({ request, playwright, baseURL }) => {
+  const serie = await seedSeries();
+  const url = `/api/series/${serie.id}/comments`;
+  const add = (body: string, parentId?: string, status: "VISIBLE" | "DELETED" | "HIDDEN" = "VISIBLE") =>
+    prisma.comment.create({ data: { seriesId: serie.id, parentId, body, status } });
+  const a = await add("", undefined, "DELETED");
+  const b = await add("", a.id, "DELETED");
+  const c = await add("", b.id, "DELETED");
+  const d = await add("sigue aquí", c.id);
+  // Sin nada visible debajo, la cadena no se lista.
+  const e = await add("", undefined, "DELETED");
+  await add("", e.id, "DELETED");
+
+  const anon = await playwright.request.newContext({ baseURL });
+  try {
+    const items = async (path: string) => (await (await anon.get(path)).json()).items;
+    const roots = await items(url);
+    expect(roots).toHaveLength(1);
+    expect(roots[0]).toMatchObject({ id: a.id, status: "DELETED", replyCount: 1, replies: [{ id: b.id, status: "DELETED", replyCount: 1 }] });
+    expect(await items(`/api/comments/${b.id}/replies`)).toMatchObject([{ id: c.id, status: "DELETED", replyCount: 1 }]);
+    expect(await items(`/api/comments/${c.id}/replies`)).toMatchObject([{ id: d.id, body: "sigue aquí" }]);
+    expect((await anon.get(`/api/comments/${a.id}`)).status()).toBe(200);
+
+    // Un eslabón oculto esconde lo que cuelga de él: las lápidas de arriba no reaparecen.
+    await verifiedUser(request, ANA);
+    const ana = await prisma.user.findUniqueOrThrow({ where: { email: ANA.email } });
+    for (const deletedAt of [null, new Date()]) {
+      await prisma.comment.update({ where: { id: c.id }, data: { status: "HIDDEN", authorId: ana.id, deletedAt } });
+      expect(await items(url)).toEqual([]);
+      expect((await anon.get(`/api/comments/${a.id}`)).status()).toBe(404);
+      // Su autor sí conserva la cadena.
+      expect((await (await request.get(url)).json()).items).toMatchObject([{ id: a.id, replyCount: 1 }]);
+    }
+
+    // Un Moderador ve la cadena aunque el eslabón oculto sea ajeno.
+    await prisma.comment.update({ where: { id: c.id }, data: { authorId: null } });
+    await prisma.user.update({ where: { id: ana.id }, data: { role: "MODERATOR" } });
+    expect((await (await request.get(url)).json()).items).toMatchObject([{ id: a.id, replyCount: 1 }]);
+  } finally {
+    await anon.dispose();
+  }
+});
+
 test("en la página de la Serie se responde, se carga el resto de 10 en 10 y la lápida conserva las Respuestas (#73)", async ({ page }) => {
   const serie = await seedSeries();
   await page.goto(`/series/${serie.slug}#comentarios`);

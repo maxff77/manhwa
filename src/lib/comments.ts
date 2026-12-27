@@ -1,7 +1,7 @@
 import { after, NextResponse } from "next/server";
 
 import { CommentReportReason } from "@/generated/prisma/enums";
-import type { Prisma } from "@/generated/prisma/client";
+import { Prisma } from "@/generated/prisma/client";
 import { EDIT_WINDOW_MS, NEW_ACCOUNT_MS } from "@/lib/comment-edit";
 import { hasLink, MAX_BODY, plainComment } from "@/lib/comment-format";
 import { getImage, IMAGE_TYPE, imageOf, MAX_IMAGE_BYTES, putImage, reencode, removeImage } from "@/lib/comment-images";
@@ -17,22 +17,39 @@ export type ThreadRef = { seriesId: string; chapterId: string | null };
 type Viewer = { id: string; role?: string | null } | null;
 
 /**
- * Visibilidad de un Comentario para quien consulta: lo oculto solo lo ven su
- * autor y los Moderadores; lo eliminado queda como lápida si tiene Respuestas.
+ * Visibilidad de un Comentario de la Serie para quien consulta: lo oculto solo lo
+ * ven su autor y los Moderadores; lo eliminado queda como lápida si debajo, a
+ * cualquier profundidad, hay algo que ve. Lo oculto que no ve corta la cadena.
  * El ancestro oculto lo resuelve `branchOpen`: las ramas se piden siempre a partir de un padre ya comprobado.
- * ponytail: la lápida solo mira a los hijos directos; una cadena de eliminados sin Respuesta visible
- * en el primer eslabón deja huérfano al nieto visible. Un CTE recursivo si llega a importar.
+ * ponytail: recorre los Comentarios de la Serie en cada consulta; un contador de
+ * descendientes visibles en la fila si llega a pesar.
  */
-export function visibleWhere(viewer: Viewer): Prisma.CommentWhereInput {
-  const hidden: Prisma.CommentWhereInput[] =
-    viewer?.role === "MODERATOR" ? [{ status: "HIDDEN" }] : viewer ? [{ status: "HIDDEN", authorId: viewer.id }] : [];
+async function visibleWhere(viewer: Viewer, seriesId: string): Promise<Prisma.CommentWhereInput> {
+  const moderator = viewer?.role === "MODERATOR";
+  const hidden: Prisma.CommentWhereInput[] = moderator ? [{ status: "HIDDEN" }] : viewer ? [{ status: "HIDDEN", authorId: viewer.id }] : [];
+  const seesHidden = moderator ? Prisma.sql`true` : viewer ? Prisma.sql`"authorId" = ${viewer.id}` : Prisma.sql`false`;
+  // Lápidas: se sube desde lo que se ve mientras el padre esté eliminado.
+  const tombstones = await prisma.$queryRaw<{ id: string }[]>`
+    WITH RECURSIVE seen AS (
+      SELECT id, "parentId", (status = 'DELETED' OR "deletedAt" IS NOT NULL) AS gone
+      FROM comments WHERE "seriesId" = ${seriesId} AND (status <> 'HIDDEN' OR ${seesHidden})
+    ), alive AS (
+      SELECT p.id, p."parentId" FROM seen p JOIN seen c ON c."parentId" = p.id WHERE p.gone AND NOT c.gone
+      UNION
+      SELECT p.id, p."parentId" FROM alive JOIN seen p ON p.id = alive."parentId" WHERE p.gone
+    )
+    SELECT id FROM alive`;
   // Lo oculto que además se eliminó (`deletedAt`) solo cuenta como lápida (#80).
-  const shown: Prisma.CommentWhereInput[] = [{ status: "VISIBLE" }, ...hidden.map((where) => ({ ...where, deletedAt: null }))];
-  const gone: Prisma.CommentWhereInput[] = [{ status: "DELETED" }, ...hidden.map((where) => ({ ...where, deletedAt: { not: null } }))];
-  return { OR: [...shown, { OR: gone, replies: { some: { OR: shown } } }] };
+  return {
+    OR: [
+      { status: "VISIBLE" },
+      ...hidden.map((where) => ({ ...where, deletedAt: null })),
+      { id: { in: tombstones.map((row) => row.id) } },
+    ],
+  };
 }
 
-const leafSelect = (viewer: Viewer) =>
+const leafSelect = (visible: Prisma.CommentWhereInput) =>
   ({
     id: true,
     parentId: true,
@@ -46,18 +63,18 @@ const leafSelect = (viewer: Viewer) =>
     imageSpoiler: true,
     // Solo `@username` y avatar salen de la base: ni `name` ni email.
     author: { select: { username: true, image: true, role: true } },
-    _count: { select: { replies: { where: visibleWhere(viewer) } } },
+    _count: { select: { replies: { where: visible } } },
   }) satisfies Prisma.CommentSelect;
 
 /** Nodo con su vista previa: las 2 Respuestas directas más viejas que ve quien consulta. */
-const nodeSelect = (viewer: Viewer) =>
+const nodeSelect = (visible: Prisma.CommentWhereInput) =>
   ({
-    ...leafSelect(viewer),
+    ...leafSelect(visible),
     replies: {
-      where: visibleWhere(viewer),
+      where: visible,
       orderBy: [{ createdAt: "asc" as const }, { id: "asc" as const }],
       take: 2,
-      select: leafSelect(viewer),
+      select: leafSelect(visible),
     },
   }) satisfies Prisma.CommentSelect;
 
@@ -161,15 +178,16 @@ export async function listThread(request: Request, thread: ThreadRef) {
   }
 
   const viewer: Viewer = (await getSession())?.user ?? null;
+  const visible = await visibleWhere(viewer, thread.seriesId);
   const rows = await prisma.comment.findMany({
-    where: { ...thread, parentId: null, AND: [visibleWhere(viewer), after] },
+    where: { ...thread, parentId: null, AND: [visible, after] },
     orderBy: [
       ...(sort === "best" ? [{ likeCount: "desc" as const }] : []),
       { createdAt: "desc" },
       { id: "desc" },
     ],
     take: limit + 1,
-    select: nodeSelect(viewer),
+    select: nodeSelect(visible),
   });
   const page = rows.slice(0, limit);
   const last = page.at(-1);
@@ -183,24 +201,28 @@ export async function listThread(request: Request, thread: ThreadRef) {
 /**
  * La rama de `id` se abre si ningún ancestro oculto se le esconde a quien consulta
  * (docs/specs/comments.md, «visibilidad efectiva»). Un ancestro eliminado no estorba.
+ * Devuelve la Serie de la rama abierta, o null.
  * ponytail: una consulta por nivel; un CTE recursivo si las ramas muy hondas pesan.
  */
 async function branchOpen(viewer: Viewer, id: string) {
   let at: string | null = id;
+  let seriesId: string | null = null;
   while (at) {
-    const node: { parentId: string | null; status: string; authorId: string | null } | null =
-      await prisma.comment.findUnique({ where: { id: at }, select: { parentId: true, status: true, authorId: true } });
-    if (!node) return false;
-    if (node.status === "HIDDEN" && viewer?.role !== "MODERATOR" && node.authorId !== viewer?.id) return false;
+    const node: { parentId: string | null; status: string; authorId: string | null; seriesId: string } | null =
+      await prisma.comment.findUnique({ where: { id: at }, select: { parentId: true, status: true, authorId: true, seriesId: true } });
+    if (!node) return null;
+    if (node.status === "HIDDEN" && viewer?.role !== "MODERATOR" && node.authorId !== viewer?.id) return null;
+    seriesId = node.seriesId;
     at = node.parentId;
   }
-  return true;
+  return seriesId;
 }
 
 /** Respuestas directas de un Comentario, de más vieja a más nueva (#73). */
 export async function listReplies(request: Request, parentId: string) {
   const viewer: Viewer = (await getSession())?.user ?? null;
-  if (!(await branchOpen(viewer, parentId))) return fail("Comentario inexistente", 404);
+  const seriesId = await branchOpen(viewer, parentId);
+  if (!seriesId) return fail("Comentario inexistente", 404);
 
   const params = new URL(request.url).searchParams;
   const limit = Number(params.get("limit") ?? 10);
@@ -217,11 +239,12 @@ export async function listReplies(request: Request, parentId: string) {
     };
   }
 
+  const visible = await visibleWhere(viewer, seriesId);
   const rows = await prisma.comment.findMany({
-    where: { parentId, AND: [visibleWhere(viewer), after] },
+    where: { parentId, AND: [visible, after] },
     orderBy: [{ createdAt: "asc" }, { id: "asc" }],
     take: limit + 1,
-    select: nodeSelect(viewer),
+    select: nodeSelect(visible),
   });
   const page = rows.slice(0, limit);
   const last = page.at(-1);
@@ -235,10 +258,12 @@ export async function listReplies(request: Request, parentId: string) {
 /** Un Comentario suelto, para su permalink (#77), con el Hilo al que pertenece. */
 export async function getComment(id: string) {
   const viewer: Viewer = (await getSession())?.user ?? null;
-  if (!(await branchOpen(viewer, id))) return fail("Comentario inexistente", 404);
+  const branchSeriesId = await branchOpen(viewer, id);
+  if (!branchSeriesId) return fail("Comentario inexistente", 404);
+  const visible = await visibleWhere(viewer, branchSeriesId);
   const row = await prisma.comment.findFirst({
-    where: { id, series: { deletedAt: null }, AND: [visibleWhere(viewer)] },
-    select: { ...nodeSelect(viewer), seriesId: true, chapterId: true },
+    where: { id, series: { deletedAt: null }, AND: [visible] },
+    select: { ...nodeSelect(visible), seriesId: true, chapterId: true },
   });
   if (!row) return fail("Comentario inexistente", 404);
   const { seriesId, chapterId, ...rest } = row;
@@ -334,7 +359,8 @@ export async function createComment(request: Request, thread: ThreadRef & { pare
     if (wait > 0) return { wait };
     const row = await tx.comment.create({
       data: { ...thread, ...image, authorId: viewer.id, body },
-      select: nodeSelect(viewer),
+      // Recién creado no tiene Respuestas: no hace falta calcular la visibilidad de quien publica.
+      select: nodeSelect({ status: "VISIBLE" }),
     });
     const replied = thread.parentId ? await notifyReply(tx, thread.parentId, row.id, viewer.id) : [];
     // Después de la Respuesta: quien ya recibe REPLY no recibe además MENTION.
