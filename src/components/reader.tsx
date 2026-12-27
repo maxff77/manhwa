@@ -365,6 +365,8 @@ export function Reader() {
     // Umbral de lectura de esta visita: ver `sendProgress`.
     let startPage = 0;
     let pastStart = false;
+    // Lectura (#92): un solo intento por visita, aunque falle o no haya red.
+    let counted = false;
     // Leído (#42): llegar al final por scroll del Usuario. Cuenta la última
     // Página bajo el borde superior (el «30/30») o ya entera a la vista: una
     // última Página corta nunca llega arriba. `atEnd` arranca con la posición
@@ -503,8 +505,11 @@ export function Reader() {
       // Next ya puede haber restaurado el scroll de la ruta destino.
       const y = window.scrollY;
       save(y);
-      // Solo al bajar leyendo (#92): al salir no se cuenta lo leído sin conexión.
-      if (pastStart) countReading(chapterId);
+      // Se intenta al cruzar el umbral (#92): lo cruzado sin conexión no se cuenta después.
+      if (pastStart && !counted) {
+        counted = true;
+        countReading(chapterId);
+      }
       requestAnimationFrame(() => {
         ticking = false;
         if (leaving) return;

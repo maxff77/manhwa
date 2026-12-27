@@ -95,14 +95,37 @@ test("releer el mismo Capítulo el mismo día no suma; otro Capítulo sí", asyn
 });
 
 test("leer sin conexión no suma, ni al volver la red", async ({ page, context }) => {
-  const { serie } = await serieLegible();
+  const { serie, chapters } = await serieLegible();
   await abrir(page, serie.slug, 1);
   await context.setOffline(true);
   await bajar(page, 12);
   await context.setOffline(false);
+  // Seguir en el mismo Capítulo tras volver la red tampoco suma.
+  await bajar(page, 20);
   await abrir(page, serie.slug, 2);
+  const contada = page.waitForResponse((res) => res.url().includes(`/api/chapters/${chapters[1].id}/readings`));
   await bajar(page, 12);
-  await expect.poll(total).toBe(1);
+  await contada;
+  expect(await total()).toBe(1);
+});
+
+test("sin almacenamiento en el dispositivo, una visita avisa una sola vez", async ({ page }) => {
+  await page.addInitScript(() => {
+    Storage.prototype.setItem = () => {
+      throw new Error("cuota llena");
+    };
+  });
+  const avisos: string[] = [];
+  page.on("request", (req) => {
+    if (req.url().endsWith("/readings")) avisos.push(req.url());
+  });
+  const { serie } = await serieLegible();
+  await abrir(page, serie.slug, 1);
+  await bajar(page, 12);
+  await bajar(page, 20);
+  await bajar(page, 25);
+  await expect.poll(total).toBeGreaterThan(0);
+  expect(avisos).toHaveLength(1);
 });
 
 test("las Lecturas simultáneas no se pierden", async ({ request }) => {
