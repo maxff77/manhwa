@@ -3,7 +3,7 @@
 import { toast } from "@heroui/react";
 import { useEffect } from "react";
 
-import { listDownloadQueue, resumeDownloadQueue } from "@/lib/download-queue";
+import { failedMessage, listDownloadQueue, resumeDownloadQueue } from "@/lib/download-queue";
 import { preloadNext } from "@/lib/downloads";
 import { flushProgress } from "@/lib/progress-queue";
 
@@ -20,8 +20,10 @@ export function Preload() {
       .then((pending) => (pending.length === 0 ? preloadNext() : undefined))
       .catch(() => {});
     // #56: la cola de descarga guardada continúa sola con un aviso visible.
-    void resumeDownloadQueue((count) =>
-      toast(count === 1 ? "Retomando la descarga de 1 Capítulo" : `Retomando la descarga de ${count} Capítulos`),
+    void resumeDownloadQueue(
+      (count) =>
+        toast(count === 1 ? "Retomando la descarga de 1 Capítulo" : `Retomando la descarga de ${count} Capítulos`),
+      (count) => toast.danger(failedMessage(count), { timeout: 10000 }),
     ).catch(() => {});
     void flushProgress();
     const onVisible = () => {

@@ -22,6 +22,7 @@ import {
   getPreloadCap,
   getPreloadEnabled,
   listDownloads,
+  markFailed,
   newDownload,
   purgeEpoch,
   PRELOAD_CAPS,
@@ -120,6 +121,10 @@ export function DownloadsSection() {
     } catch {
       // DESIGN.md: un fallo nunca es silencioso.
       toast.danger(`No se pudo descargar el Capítulo ${chapterNumber.format(row.number)}. Inténtalo de nuevo.`);
+      if (epoch === purgeEpoch()) {
+        const failed = await markFailed(row.slug, row.externalId, { id: row.chapterId, number: row.number }, row.seriesTitle);
+        if (failed) setRows((prev) => prev?.map((r) => (r.chapterId === failed.chapterId ? failed : r)) ?? prev);
+      }
     }
     setRetrying(null);
   };
@@ -289,7 +294,7 @@ export function DownloadsSection() {
                       <p className="text-sm text-muted tabular-nums">
                         {row.state === "descargando"
                           ? `Descargando ${row.done}/${row.pages.length}`
-                          : STATE_LABEL[row.state]}
+                          : <span className={row.state === "error" ? "text-danger" : undefined}>{STATE_LABEL[row.state]}</span>}
                         {" · "}
                         {formatBytes(row.bytes)}
                         {" · "}

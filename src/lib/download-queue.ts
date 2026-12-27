@@ -1,6 +1,6 @@
 "use client";
 
-import { downloadChapter, getDownload, newDownload, purgeEpoch } from "@/lib/downloads";
+import { downloadChapter, getDownload, markFailed, newDownload, purgeEpoch } from "@/lib/downloads";
 
 /**
  * Cola de descarga persistente (#56, offline-pwa.md §UI y cola). Una entrada por
@@ -19,6 +19,9 @@ interface Entry {
   externalId: string;
   /** Orden de lectura en que se pidió. */
   order: number;
+  /** Para dejarlo en Error si ya no existe. Las entradas antiguas no los traen. */
+  title?: string;
+  number?: number;
 }
 
 function openDb(): Promise<IDBDatabase> {
@@ -54,14 +57,15 @@ async function withStore<T>(
 /** Anota los Capítulos pedidos. Best-effort: sin almacenamiento la cola sigue en memoria. */
 export async function enqueueDownloads(
   slug: string,
-  chapters: Array<{ id: string; externalId: string }>,
+  title: string,
+  chapters: Array<{ id: string; externalId: string; number: number }>,
 ) {
   const base = Date.now();
   const epoch = purgeEpoch();
   for (const [index, c] of chapters.entries()) {
     // Una purga a mitad del bucle: no se vuelve a escribir lo que acaba de borrar.
     if (epoch !== purgeEpoch()) return;
-    const entry: Entry = { chapterId: c.id, slug, externalId: c.externalId, order: base + index };
+    const entry: Entry = { chapterId: c.id, slug, externalId: c.externalId, order: base + index, title, number: c.number };
     await withStore("readwrite", (s) => s.put(entry)).catch(() => {});
   }
 }
@@ -87,6 +91,11 @@ export async function purgeDownloadQueue() {
   });
 }
 
+export const failedMessage = (count: number) =>
+  count === 1
+    ? "1 Capítulo no se pudo descargar. Inténtalo de nuevo."
+    : `${count} Capítulos no se pudieron descargar. Inténtalo de nuevo.`;
+
 let resuming = false;
 
 /**
@@ -94,10 +103,21 @@ let resuming = false;
  * red conserva lo que falta; un Capítulo que ya no existe o que termina en Error
  * sale de la cola para no repetirse en cada apertura.
  */
-export async function resumeDownloadQueue(onResume: (count: number) => void) {
+export async function resumeDownloadQueue(
+  onResume: (count: number) => void,
+  onFailed: (count: number) => void,
+) {
   if (resuming) return;
   resuming = true;
   const epoch = purgeEpoch();
+  let failed = 0;
+  const fail = async ({ slug, externalId, chapterId, number, title }: Entry) => {
+    if (epoch !== purgeEpoch()) return;
+    failed++;
+    if (number !== undefined && title !== undefined) {
+      await markFailed(slug, externalId, { id: chapterId, number }, title);
+    }
+  };
   try {
     const entries = await listDownloadQueue();
     if (entries.length === 0) return;
@@ -118,17 +138,23 @@ export async function resumeDownloadQueue(onResume: (count: number) => void) {
         const manifest = await res.json();
         const previous = await getDownload(manifest.chapter.id).catch(() => undefined);
         if (epoch !== purgeEpoch()) return;
-        await downloadChapter({
-          ...newDownload(entry.slug, entry.externalId, manifest),
-          origin: previous?.origin ?? "manual",
-        }).catch(() => {
-          // ponytail: el Error queda en el registro de Descargas, donde Reintentar lo recupera.
-        });
+        try {
+          const done = await downloadChapter({
+            ...newDownload(entry.slug, entry.externalId, manifest),
+            origin: previous?.origin ?? "manual",
+          });
+          if (done.state === "error") failed++;
+        } catch {
+          await fail(entry);
+        }
+      } else {
+        // Un 4xx no se arregla reintentando: queda en Error y sale de la cola.
+        await fail(entry);
       }
-      // Un 4xx (Serie o Capítulo ya no existen) no se arregla reintentando: sale de la cola.
       await dequeueDownloads([entry.chapterId]);
     }
   } finally {
+    if (failed > 0 && epoch === purgeEpoch()) onFailed(failed);
     resuming = false;
   }
 }

@@ -115,6 +115,32 @@ export function newDownload(
 }
 
 /**
+ * Un fallo deja el Capítulo en Error, con Reintentar (#55). Una copia ya descargada
+ * no se toca y, si no se puede leer lo guardado, no se escribe nada.
+ */
+export async function markFailed(
+  slug: string,
+  externalId: string,
+  chapter: { id: string; number: number },
+  title: string,
+): Promise<DownloadRecord | undefined> {
+  const epoch = purges;
+  try {
+    const previous = await getDownload(chapter.id);
+    if (epoch !== purges || previous?.state === "listo" || previous?.state === "desactualizado") return;
+    const record: DownloadRecord = {
+      ...(previous ?? newDownload(slug, externalId, { series: { title }, chapter, pages: [] })),
+      state: "error",
+    };
+    await putDownload(record);
+    return record;
+  } catch {
+    // ponytail: sin almacenamiento solo queda el aviso.
+    return;
+  }
+}
+
+/**
  * Revalidación al abrir con red (offline-pwa.md §Revalidación): si el
  * manifiesto fresco trae Páginas que la copia local no tiene, el Capítulo pasa
  * a `desactualizado` y se ofrece volver a descargarlo. Hasta entonces se sirve

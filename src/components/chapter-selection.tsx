@@ -7,11 +7,12 @@ import {
   type DownloadRecord,
   downloadChapter,
   listDownloads,
+  markFailed,
   newDownload,
   purgeEpoch,
 } from "@/lib/downloads";
 import { offerInstall } from "@/lib/install";
-import { dequeueDownloads, enqueueDownloads } from "@/lib/download-queue";
+import { dequeueDownloads, enqueueDownloads, failedMessage } from "@/lib/download-queue";
 import { chapterNumber } from "@/lib/format";
 
 /**
@@ -60,10 +61,12 @@ const isLockedRecord = (record?: DownloadRecord) =>
 
 export function SelectionProvider({
   slug,
+  title,
   chapters,
   children,
 }: {
   slug: string;
+  title: string;
   chapters: ChapterInfo[];
   children: React.ReactNode;
 }) {
@@ -101,7 +104,7 @@ export function SelectionProvider({
     setRunning({ done: 0, total: queue.length });
     const epoch = purgeEpoch();
     // #56: la cola se guarda en el dispositivo para retomarla si se recarga la página.
-    await enqueueDownloads(slug, queue);
+    await enqueueDownloads(slug, title, queue);
     let failed = 0;
     for (const [index, chapter] of queue.entries()) {
       if (cancelled.current || epoch !== purgeEpoch()) break;
@@ -111,7 +114,8 @@ export function SelectionProvider({
         );
         if (!res.ok) throw new Error(String(res.status));
         const manifest = await res.json();
-        if (epoch !== purgeEpoch()) break;
+        // Cancelar mientras se pedía la lista: este Capítulo ya no empieza.
+        if (cancelled.current || epoch !== purgeEpoch()) break;
         // Una automática seleccionada pasa a manual: newDownload es manual.
         const fresh = newDownload(slug, chapter.externalId, manifest);
         const done = await downloadChapter(
@@ -134,8 +138,11 @@ export function SelectionProvider({
           });
         }
       } catch {
-        // Fallo antes de tener manifiesto: cuenta como fallido y se avisa al final (DESIGN.md: nunca en silencio).
+        // Fallo sin resultado (lista de Páginas o almacenamiento): cuenta y queda en Error.
         failed++;
+        if (epoch !== purgeEpoch()) break;
+        const record = await markFailed(slug, chapter.externalId, chapter, title);
+        if (record) setRecords((prev) => new Map(prev).set(chapter.id, record));
       }
       // Terminado (listo o en Error) sale de la cola guardada: no se repite al reabrir.
       await dequeueDownloads([chapter.id]);
@@ -147,12 +154,7 @@ export function SelectionProvider({
     if (!retrying) exit();
     // Un fallo no detiene la cola: al terminar se avisa de cuántos fallaron.
     if (failed > 0) {
-      toast.danger(
-        failed === 1
-          ? "1 Capítulo no se pudo descargar. Inténtalo de nuevo."
-          : `${failed} Capítulos no se pudieron descargar. Inténtalo de nuevo.`,
-        { timeout: 10000 },
-      );
+      toast.danger(failedMessage(failed), { timeout: 10000 });
     }
   };
 
@@ -481,8 +483,11 @@ export function SelectionBar() {
           Cancelar
         </Button>
         {running ? (
-          <p role="status" className="text-sm text-muted tabular-nums">
-            Descargando {Math.min(running.done + 1, running.total)} de {running.total}
+          <p role="status" className="text-center text-sm text-muted tabular-nums">
+            Descargando{" "}
+            <span className="whitespace-nowrap">
+              {Math.min(running.done + 1, running.total)} de {running.total}
+            </span>
           </p>
         ) : null}
         <Button isDisabled={count === 0 || running !== null} onPress={start}>

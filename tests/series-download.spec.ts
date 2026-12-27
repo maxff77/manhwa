@@ -626,3 +626,91 @@ test("sin dato de espacio libre no avisa", async ({ page }) => {
     await images.close();
   }
 });
+
+test("un Capítulo cuyo manifiesto falla queda en Error y se puede Reintentar en la Serie (#55)", async ({ page }) => {
+  const images = await startImageFixture();
+  try {
+    await serieConCapitulos(images, 2);
+    await entrar(page);
+    await page.goto("/");
+    await waitForServiceWorker(page);
+    await page.goto(SERIE);
+    // Falla la petición de la lista de Páginas, antes de bajar ninguna imagen.
+    const manifiesto = "**/chapters/capitulo-2/pages";
+    await page.context().route(manifiesto, (route) => route.fulfill({ status: 500 }));
+    await page.getByRole("button", { name: "Seleccionar", exact: true }).click();
+    await page.getByRole("checkbox", { name: /Capítulo 2$/ }).check({ force: true });
+    await page.getByTestId("descarga-barra").getByRole("button", { name: "Descargar (1)" }).click();
+    await expect(page.getByTestId("capitulo-estado-capitulo-2")).toContainText("Error", {
+      timeout: 20_000,
+    });
+
+    await page.context().unroute(manifiesto);
+    await page.getByRole("button", { name: "Reintentar Capítulo 2" }).click();
+    await expect(page.getByTestId("capitulo-estado-capitulo-2")).toContainText("Descargado", {
+      timeout: 20_000,
+    });
+  } finally {
+    await images.close();
+  }
+});
+
+test("Cancelar mientras se pide la lista de Páginas no descarga ese Capítulo (#55)", async ({ page }) => {
+  const images = await startImageFixture();
+  try {
+    await serieConCapitulos(images, 1);
+    await entrar(page);
+    await page.goto("/");
+    await waitForServiceWorker(page);
+    await page.goto(SERIE);
+    let soltar = () => {};
+    const retenida = new Promise<void>((resolve) => (soltar = resolve));
+    let llego = () => {};
+    const pedida = new Promise<void>((resolve) => (llego = resolve));
+    await page.context().route("**/chapters/capitulo-1/pages", async (route) => {
+      llego();
+      await retenida;
+      await route.continue();
+    });
+    await page.getByRole("button", { name: "Seleccionar", exact: true }).click();
+    await page.getByRole("button", { name: "Todos", exact: true }).click();
+    const barra = page.getByTestId("descarga-barra");
+    await barra.getByRole("button", { name: "Descargar (1)" }).click();
+    await pedida;
+    await barra.getByRole("button", { name: "Cancelar" }).click();
+    soltar();
+    await page.waitForTimeout(2500);
+    await expect(page.getByTestId("capitulo-estado-capitulo-1")).toHaveCount(0);
+  } finally {
+    await images.close();
+  }
+});
+
+test("la cola retomada al recargar avisa de cuántos Capítulos fallaron (#55)", async ({ page }) => {
+  const images = await startImageFixture();
+  try {
+    await serieConCapitulos(images, 1);
+    await entrar(page);
+    await page.goto("/");
+    await waitForServiceWorker(page);
+    await page.goto(SERIE);
+    const manifiesto = "**/chapters/capitulo-1/pages";
+    // La petición queda sin responder: la cola sigue guardada al recargar.
+    let llego = () => {};
+    const pedida = new Promise<void>((resolve) => (llego = resolve));
+    await page.context().route(manifiesto, () => llego());
+    await page.getByRole("button", { name: "Seleccionar", exact: true }).click();
+    await page.getByRole("button", { name: "Todos", exact: true }).click();
+    await page.getByTestId("descarga-barra").getByRole("button", { name: "Descargar (1)" }).click();
+    await pedida;
+    await page.context().unroute(manifiesto);
+    await page.context().route(manifiesto, (route) => route.fulfill({ status: 404 }));
+    await page.reload();
+    await expect(page.getByText("1 Capítulo no se pudo descargar")).toBeVisible({ timeout: 20_000 });
+    // Y queda en Error, con Reintentar, en Descargas.
+    await page.goto("/biblioteca#descargas");
+    await expect(page.getByTestId("descarga-capitulo-1")).toContainText("Error");
+  } finally {
+    await images.close();
+  }
+});

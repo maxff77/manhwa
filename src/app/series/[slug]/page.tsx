@@ -288,7 +288,7 @@ export default async function SeriesPage({ params }: Params) {
 
         <div className="min-w-0 lg:col-start-2 lg:row-start-2">
           {/* Fuera de las pestañas: la selección y la cola de descarga siguen vivas en Comentarios. */}
-          <SelectionProvider key={serie.id} slug={serie.slug} chapters={picks}>
+          <SelectionProvider key={serie.id} slug={serie.slug} title={serie.title} chapters={picks}>
             <SeriesTabs
               seriesId={serie.id}
               slug={serie.slug}
