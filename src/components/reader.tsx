@@ -15,6 +15,7 @@ import {
   reconcileDownload,
 } from "@/lib/downloads";
 import { dropProgress, enqueueProgress } from "@/lib/progress-queue";
+import { countReading } from "@/lib/readings";
 import { chapterNumber } from "@/lib/format";
 
 interface ManifestPage {
@@ -448,7 +449,6 @@ export function Reader() {
         });
     };
     const sendProgress = (page: number, now = false) => {
-      if (!loggedInRef.current || page === sentPage) return;
       // Solo cuenta como lectura bajar de verdad (#40): hasta que la Página
       // viva supera la de inicio de esta visita (la primera o la restaurada)
       // no se escribe nada. Abrir, rozar, ocultar la pestaña o el salto de
@@ -457,6 +457,8 @@ export function Reader() {
         if (page <= startPage) return;
         pastStart = true;
       }
+      // El umbral vale también sin sesión (lo usan las Lecturas); el Progreso no.
+      if (!loggedInRef.current || page === sentPage) return;
       if (pending) clearTimeout(pending);
       const wait = now ? 0 : Math.max(0, 5_000 - (Date.now() - lastSent));
       if (wait === 0) push(page);
@@ -501,6 +503,8 @@ export function Reader() {
       // Next ya puede haber restaurado el scroll de la ruta destino.
       const y = window.scrollY;
       save(y);
+      // Solo al bajar leyendo (#92): al salir no se cuenta lo leído sin conexión.
+      if (pastStart) countReading(chapterId);
       requestAnimationFrame(() => {
         ticking = false;
         if (leaving) return;

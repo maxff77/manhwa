@@ -110,6 +110,7 @@ model Series {
   comments        Comment[]
   threadReactions ThreadReaction[]
   tastes          TasteSeries[]
+  readings        SeriesReading[]
 
   @@map("series")
 }
@@ -527,4 +528,16 @@ model TasteSeries {
   @@id([userId, seriesId])
   @@index([seriesId])
   @@map("taste_series")
+}
+
+/// Lecturas de una Serie en un día UTC (#92). Anónimo: no dice quién leyó.
+model SeriesReading {
+  seriesId String
+  day      DateTime @db.Date
+  count    Int      @default(1)
+
+  series Series @relation(fields: [seriesId], references: [id], onDelete: Cascade)
+
+  @@id([seriesId, day])
+  @@map("series_readings")
 }

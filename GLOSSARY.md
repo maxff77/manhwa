@@ -144,6 +144,10 @@ _Avoid_: historial, marca
 Marca de un Usuario sobre un Capítulo: lo terminó o lo marcó a mano. Vive en la cuenta.
 _Avoid_: visto, terminado
 
+**Lectura**:
+Conteo anónimo de que alguien leyó un Capítulo (bajó más allá de la Página donde empezó), sumado por Serie y día. No dice quién leyó y no es una marca de Leído.
+_Avoid_: vista, visita
+
 **Descarga**:
 Copia local de las Páginas de un Capítulo en el dispositivo de un Usuario, legible sin conexión. Vive en el dispositivo, no en la cuenta.
 _Avoid_: caché, copia offline
