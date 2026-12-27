@@ -175,6 +175,32 @@ test.describe("401 al vaciar la cola", () => {
       await images.close();
     }
   });
+
+  test("una sesión revocada sin Progreso pendiente también purga las Descargas", async ({ page }) => {
+    const images = await startImageFixture();
+    try {
+      await entrar(page);
+      const { serie } = await serieConLector(images);
+      await page.goto("/");
+      await waitForServiceWorker(page);
+      await descargarCapitulo(page, serie.slug, "capitulo-2", 2);
+      // Un arranque anota cuándo caduca la sesión.
+      await page.goto("/");
+      await expect
+        .poll(() => page.evaluate(() => localStorage.getItem("manhwa-session-expires")))
+        .not.toBeNull();
+      expect(await colaDeProgreso(page)).toBe(0);
+
+      await prisma.session.deleteMany();
+      await page.goto("/");
+
+      await expect(page).toHaveURL(/\/entrar/, { timeout: 10_000 });
+      await page.waitForLoadState("load");
+      expect(await page.evaluate(() => caches.has("offline-pages"))).toBe(false);
+    } finally {
+      await images.close();
+    }
+  });
 });
 
 /** Entradas pendientes en la cola de Progreso (IndexedDB local). */

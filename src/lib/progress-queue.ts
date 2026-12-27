@@ -88,23 +88,26 @@ export async function dropProgress(slug: string) {
 }
 
 /**
- * Guarda cuándo caduca la sesión actual y de quién es; sin sesión no hace nada.
- * Se llama en cada vaciado: una sesión renovada o una cuenta nueva se notan.
+ * Guarda cuándo caduca la sesión actual y de quién es. Se llama en cada vaciado:
+ * una sesión renovada o una cuenta nueva se notan. Devuelve `true` si el servidor
+ * ya no la conoce y la fecha local sigue vigente: revocada, haya cola o no (#36).
  */
 async function rememberSession() {
   try {
     const res = await fetch("/api/auth/get-session");
-    if (!res.ok) return;
+    if (!res.ok) return false;
     const body = (await res.json()) as {
       session?: { expiresAt?: string };
       user?: { id?: string };
     } | null;
+    if (body === null) return Number(localStorage.getItem(EXPIRES_KEY)) > Date.now();
     const expires = body?.session?.expiresAt ? Date.parse(body.session.expiresAt) : NaN;
     if (Number.isFinite(expires)) localStorage.setItem(EXPIRES_KEY, String(expires));
     if (body?.user?.id) localStorage.setItem(USER_KEY, body.user.id);
   } catch {
     // Sin red: queda el valor anterior.
   }
+  return false;
 }
 
 /** Cierre de sesión explícito: se descarta la cola y el rastro de la sesión. */
@@ -176,7 +179,7 @@ export async function flushProgress() {
   if (flushing) return;
   flushing = true;
   try {
-    await rememberSession();
+    if (await rememberSession()) return await sessionRejected();
     const user = currentUser();
     const entries = await withStore("readonly", (s) => s.getAll() as IDBRequest<Entry[]>);
     for (const entry of entries.sort((a, b) => a.at - b.at)) {
