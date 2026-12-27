@@ -1,0 +1,15 @@
+# Lista de lo que SÍ entra: así un .env o un archivo local nuevo no llega a la imagen.
+*
+!package.json
+!package-lock.json
+!next.config.ts
+!postcss.config.mjs
+!prisma.config.ts
+!tsconfig.json
+!prisma
+!public
+!scripts
+!src
+src/generated
+**/.env*
+**/.DS_Store
