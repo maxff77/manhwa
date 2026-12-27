@@ -4,6 +4,7 @@ import NextLink from "next/link";
 import { CatalogSearch } from "@/components/catalog-search";
 import { GenreFilter } from "@/components/genre-filter";
 import { EmptyCard, EmptyCatalog, SeriesItem } from "@/components/series-item";
+import { SiteFooter } from "@/components/site-footer";
 import { SiteHeader } from "@/components/site-header";
 import { StatusFilter } from "@/components/status-filter";
 import { Prisma } from "@/generated/prisma/client";
@@ -197,6 +198,7 @@ export default async function CatalogPage({
           </section>
         )}
       </main>
+      <SiteFooter />
     </div>
   );
 }

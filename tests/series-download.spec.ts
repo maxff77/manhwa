@@ -714,3 +714,20 @@ test("la cola retomada al recargar avisa de cuántos Capítulos fallaron (#55)",
     await images.close();
   }
 });
+
+test("la barra de selección no tapa el pie (#94)", async ({ page }) => {
+  const images = await startImageFixture();
+  try {
+    await serieConCapitulos(images, 3);
+    await entrar(page);
+    await page.goto(SERIE);
+    await page.getByRole("button", { name: "Seleccionar", exact: true }).click();
+    await expect(page.getByTestId("descarga-barra")).toBeVisible();
+    // Al final del scroll, que es donde el Usuario busca el pie.
+    await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+    await page.getByRole("contentinfo").getByRole("link", { name: "Contacto" }).click({ timeout: 5000 });
+    await expect(page).toHaveURL("/contacto");
+  } finally {
+    await images.close();
+  }
+});

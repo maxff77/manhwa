@@ -9,6 +9,7 @@ import { SelectionBar, SelectionProvider, SelectionShortcuts } from "@/component
 import { CollectionPicker } from "@/components/collection-picker";
 import { FollowButton } from "@/components/follow-button";
 import { SeriesTabs } from "@/components/series-tabs";
+import { SiteFooter } from "@/components/site-footer";
 import { SiteHeader } from "@/components/site-header";
 import { syncSeries } from "@/ingest/catalog";
 import { loadCollectionCards } from "@/lib/collections";
@@ -360,6 +361,7 @@ export default async function SeriesPage({ params }: Params) {
           </SelectionProvider>
         </div>
       </main>
+      <SiteFooter />
     </div>
   );
 }

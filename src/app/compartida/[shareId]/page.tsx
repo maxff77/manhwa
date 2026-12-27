@@ -5,6 +5,7 @@ import { notFound } from "next/navigation";
 import { cache } from "react";
 
 import { CollectionShowcase } from "@/components/collection-showcase";
+import { SiteFooter } from "@/components/site-footer";
 import { SiteHeader } from "@/components/site-header";
 import { loadCollectionRows } from "@/lib/collections";
 import { prisma } from "@/lib/db";
@@ -94,6 +95,7 @@ export default async function SharedCollectionPage({ params }: Params) {
           )}
         </aside>
       </main>
+      <SiteFooter />
     </div>
   );
 }

@@ -6,6 +6,7 @@ import { notFound, redirect } from "next/navigation";
 import { CollectionEditor } from "@/components/collection-editor";
 import { CollectionShare } from "@/components/collection-share";
 import { CollectionShowcase } from "@/components/collection-showcase";
+import { SiteFooter } from "@/components/site-footer";
 import { SiteHeader } from "@/components/site-header";
 import { loadCollectionRows } from "@/lib/collections";
 import { prisma } from "@/lib/db";
@@ -83,6 +84,7 @@ export default async function CollectionPage({
           />
         </main>
       )}
+      <SiteFooter />
     </div>
   );
 }

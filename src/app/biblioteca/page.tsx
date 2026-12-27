@@ -7,6 +7,7 @@ import { CoverCard } from "@/components/cover-card";
 import { DownloadsSection } from "@/components/downloads-section";
 import { MiniDeck } from "@/components/mini-deck";
 import { NewCollection } from "@/components/new-collection";
+import { SiteFooter } from "@/components/site-footer";
 import { SiteHeader } from "@/components/site-header";
 import { type CollectionCard, loadCollectionCards } from "@/lib/collections";
 import { prisma } from "@/lib/db";
@@ -145,6 +146,7 @@ export default async function BibliotecaPage() {
           </ul>
         )}
       </main>
+      <SiteFooter />
     </div>
   );
 }

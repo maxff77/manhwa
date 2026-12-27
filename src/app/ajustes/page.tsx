@@ -3,6 +3,7 @@ import NextLink from "next/link";
 import { redirect } from "next/navigation";
 
 import { AccountSettings } from "@/components/account-settings";
+import { SiteFooter } from "@/components/site-footer";
 import { SiteHeader } from "@/components/site-header";
 import { prisma } from "@/lib/db";
 import { deviceLabel, timeAgo } from "@/lib/format";
@@ -25,7 +26,7 @@ export default async function AjustesPage() {
   ]);
   const now = Date.now();
   return (
-    <>
+    <div className="flex min-h-dvh flex-col">
       <SiteHeader back={{ href: "/catalogo", label: "Catálogo" }} />
       <main id="contenido" className="mx-auto w-full max-w-2xl px-4 pt-8 pb-16 sm:px-6 sm:pt-10">
         <h1 className="text-3xl font-semibold tracking-tight">Ajustes</h1>
@@ -52,6 +53,7 @@ export default async function AjustesPage() {
             .sort((a, b) => Number(b.current) - Number(a.current))}
         />
       </main>
-    </>
+      <SiteFooter />
+    </div>
   );
 }

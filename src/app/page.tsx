@@ -5,6 +5,7 @@ import { CoverCard } from "@/components/cover-card";
 import { FeaturedSeries } from "@/components/featured-series";
 import { Rail } from "@/components/rail";
 import { EmptyCatalog, SeriesItem } from "@/components/series-item";
+import { SiteFooter } from "@/components/site-footer";
 import { SiteHeader } from "@/components/site-header";
 import { prisma } from "@/lib/db";
 import { loadFeatured } from "@/lib/featured";
@@ -162,6 +163,7 @@ export default async function HomePage({
           </Rail>
         )}
       </main>
+      <SiteFooter />
     </div>
   );
 }

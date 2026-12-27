@@ -1,3 +1,4 @@
+import { SiteFooter } from "@/components/site-footer";
 import { SiteHeader } from "@/components/site-header";
 import { prisma } from "@/lib/db";
 import { coverUrl } from "@/lib/image-url";
@@ -62,6 +63,7 @@ export default async function AuthLayout({ children }: { children: React.ReactNo
           <div className="w-full max-w-sm">{children}</div>
         </main>
       </div>
+      <SiteFooter />
     </>
   );
 }

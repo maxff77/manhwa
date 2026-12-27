@@ -190,6 +190,9 @@ test.describe("401 al vaciar la cola", () => {
         .poll(() => page.evaluate(() => localStorage.getItem("manhwa-session-expires")))
         .not.toBeNull();
       expect(await colaDeProgreso(page)).toBe(0);
+      // La marca ya estaba del arranque anterior: sin esperar a la red, la consulta de
+      // sesión de este puede llegar tras revocarla y redirigir en mitad del goto.
+      await page.waitForLoadState("networkidle");
 
       await prisma.session.deleteMany();
       await page.goto("/");
