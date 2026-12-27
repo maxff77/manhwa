@@ -18,8 +18,12 @@ function isDocument(request: Request, url: URL, sameOrigin: boolean) {
   return request.mode === "navigate" || request.headers.get("RSC") === "1";
 }
 
+// Una sola lectura: el build sustituye `self.__SW_MANIFEST` por la lista entera.
+// En `next dev` llega vacía (#83).
+const precacheEntries = self.__SW_MANIFEST;
+
 const serwist = new Serwist({
-  precacheEntries: self.__SW_MANIFEST,
+  precacheEntries,
   skipWaiting: true,
   clientsClaim: true,
   navigationPreload: true,
@@ -30,7 +34,9 @@ const serwist = new Serwist({
   // HTML en el build: fallback null).
   precacheOptions: {
     cleanupOutdatedCaches: true,
-    navigateFallback: "/~reader",
+    // Sin lista, pedir el shell lanza `non-precached-url` al evaluar el script y
+    // el worker no arranca: sin él no hay push.
+    navigateFallback: precacheEntries?.length ? "/~reader" : undefined,
     navigateFallbackAllowlist: [/^\/series\/[^/]+\/capitulo\/[^/]+/],
   },
   runtimeCaching: [
