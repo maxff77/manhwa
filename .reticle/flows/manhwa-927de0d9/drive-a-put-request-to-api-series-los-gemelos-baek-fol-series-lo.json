@@ -1,0 +1,85 @@
+{
+  "version": 2,
+  "name": "drive-a-put-request-to-api-series-los-gemelos-baek-fol-series-lo",
+  "projectId": "manhwa-927de0d9",
+  "createdAt": 1798384189904,
+  "steps": [
+    {
+      "tool": "reticle_act",
+      "anchor": {
+        "kind": "role",
+        "role": "switch",
+        "name": "Alertas de Capítulos nuevos"
+      },
+      "args": {},
+      "action": "click",
+      "source": {
+        "file": "src/components/follow-button.tsx",
+        "line": 82
+      },
+      "expect": {
+        "kind": "net",
+        "method": "PUT",
+        "urlContains": "/api/series/los-gemelos-baek/follow",
+        "status": 204
+      },
+      "timeoutMs": 45000,
+      "page": "/series/los-gemelos-baek",
+      "writes": true
+    },
+    {
+      "tool": "reticle_act",
+      "anchor": {
+        "kind": "role",
+        "role": "switch",
+        "name": "Alertas de Capítulos nuevos"
+      },
+      "args": {},
+      "action": "click",
+      "source": {
+        "file": "src/components/follow-button.tsx",
+        "line": 82
+      },
+      "expect": {
+        "kind": "allOf",
+        "predicates": [
+          {
+            "kind": "net",
+            "method": "PUT",
+            "urlContains": "/api/series/los-gemelos-baek/follow",
+            "status": 204
+          },
+          {
+            "kind": "element",
+            "query": {
+              "role": "switch",
+              "name": "Alertas de Capítulos nuevos"
+            },
+            "state": "checked"
+          }
+        ]
+      },
+      "timeoutMs": 45000,
+      "page": "/series/los-gemelos-baek",
+      "writes": true
+    }
+  ],
+  "startPath": "/series/los-gemelos-baek",
+  "intent": "A PUT request to /api/series/los-gemelos-baek/follow is made, then a PUT request to /api/series/los-gemelos-baek/follow is made and the switch \"Alertas de Capítulos nuevos\" is checked",
+  "intentDerived": true,
+  "requires": [
+    {
+      "kind": "route",
+      "pathname": "/series/los-gemelos-baek"
+    }
+  ],
+  "ensures": [
+    {
+      "kind": "route",
+      "pathname": "/series/los-gemelos-baek"
+    }
+  ],
+  "author": {
+    "agent": "claude-code"
+  }
+}

@@ -1,0 +1,136 @@
+{
+  "version": 2,
+  "name": "drive-the-button-seleccionar-appears-then-the-button-c",
+  "projectId": "manhwa-927de0d9",
+  "createdAt": 1798351184222,
+  "steps": [
+    {
+      "tool": "reticle_act",
+      "anchor": {
+        "kind": "role",
+        "role": "link",
+        "name": "Ver la Serie: Nivelacion maxima",
+        "within": [
+          "region"
+        ]
+      },
+      "args": {},
+      "action": "click",
+      "source": {
+        "file": "src/components/featured-series.tsx",
+        "line": 46
+      },
+      "expect": {
+        "kind": "element",
+        "query": {
+          "role": "button",
+          "name": "Seleccionar"
+        }
+      },
+      "timeoutMs": 30000,
+      "page": "/",
+      "endPage": "/series/nivelacion-maxima"
+    },
+    {
+      "tool": "reticle_act",
+      "anchor": {
+        "kind": "role",
+        "role": "button",
+        "name": "Seleccionar",
+        "within": [
+          "region",
+          "tabpanel"
+        ]
+      },
+      "args": {},
+      "action": "click",
+      "source": {
+        "file": "src/components/chapter-browser.tsx",
+        "line": 80
+      },
+      "expect": {
+        "kind": "element",
+        "query": {
+          "role": "button",
+          "name": "Cancelar"
+        }
+      },
+      "timeoutMs": 20000,
+      "page": "/series/nivelacion-maxima"
+    },
+    {
+      "tool": "reticle_act_sequence",
+      "anchor": {
+        "kind": "role",
+        "role": "checkbox",
+        "name": "Capítulo 102",
+        "within": [
+          "listitem",
+          "list"
+        ]
+      },
+      "steps": [
+        {
+          "tool": "reticle_act",
+          "anchor": {
+            "kind": "role",
+            "role": "checkbox",
+            "name": "Capítulo 102",
+            "within": [
+              "listitem",
+              "list"
+            ]
+          },
+          "args": {},
+          "action": "click",
+          "source": {
+            "file": "src/components/chapter-selection.tsx",
+            "line": 285
+          }
+        },
+        {
+          "tool": "reticle_act",
+          "anchor": {
+            "kind": "role",
+            "role": "button",
+            "name": "Descargar (1)",
+            "within": [
+              "region",
+              "tabpanel"
+            ]
+          },
+          "args": {},
+          "action": "click",
+          "source": {
+            "file": "src/components/chapter-selection.tsx",
+            "line": 494
+          },
+          "expect": {
+            "kind": "text",
+            "contains": "Descargado"
+          }
+        }
+      ],
+      "timeoutMs": 55000,
+      "page": "/series/nivelacion-maxima"
+    }
+  ],
+  "startPath": "/",
+  "intent": "The button \"Seleccionar\" appears, then the button \"Cancelar\" appears",
+  "intentDerived": true,
+  "requires": [
+    {
+      "kind": "route",
+      "pathname": "/"
+    }
+  ],
+  "ensures": [
+    {
+      "kind": "route",
+      "pathname": "/series/nivelacion-maxima"
+    }
+  ],
+  "author": {
+    "agent": "claude-code"
+  }
+}

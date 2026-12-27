@@ -131,7 +131,10 @@ test.describe("descargar y Ajustes en el teléfono", () => {
       await page.getByRole("checkbox", { name: /Capítulo 1$/ }).check({ force: true });
       const barra = page.getByTestId("descarga-barra");
       await barra.getByRole("button", { name: "Descargar (1)" }).click();
-      await page.getByRole("button", { name: "Descargar de todos modos" }).click();
+      // La hoja entra animada desde abajo: se espera a que llegue antes de tocarla (con CPU lenta fallaba).
+      const seguir = page.getByRole("button", { name: "Descargar de todos modos" });
+      await expect(seguir).toBeInViewport({ ratio: 1 });
+      await seguir.click();
       await expect(page.getByTestId(panel)).toHaveCount(0);
       // La cola termina y sale del modo de selección.
       await expect(barra).toHaveCount(0);
