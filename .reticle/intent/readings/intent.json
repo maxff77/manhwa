@@ -1,0 +1,33 @@
+{
+  "intents": {
+    "inline:when-a-reader-scrolls-past-the-start-page-of-a-c-28a48520": {
+      "binding": {
+        "kind": "net",
+        "method": "POST",
+        "status": 204,
+        "urlContains": "/readings"
+      },
+      "declaredAt": 1798335246951,
+      "id": "inline:when-a-reader-scrolls-past-the-start-page-of-a-c-28a48520",
+      "provenBy": {
+        "at": 1798335247673,
+        "grade": "net",
+        "runId": "drive-49cc752d30c832c7",
+        "verdictId": "reticle_act_and_wait:1798335247673"
+      },
+      "state": "proved",
+      "statement": "When a reader scrolls past the start page of a Chapter, the app counts one anonymous reading for the Series.",
+      "status": "proved",
+      "subject": "readings",
+      "surface": {
+        "files": [
+          "src/components/reader.tsx"
+        ],
+        "route": "/series/el-invencible-mumu/capitulo/1"
+      },
+      "updatedAt": 1798335247758
+    }
+  },
+  "subject": "readings",
+  "version": 1
+}

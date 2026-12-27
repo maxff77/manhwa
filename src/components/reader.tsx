@@ -14,6 +14,7 @@ import {
   pageKey,
   reconcileDownload,
 } from "@/lib/downloads";
+import { offerInstall } from "@/lib/install";
 import { dropProgress, enqueueProgress } from "@/lib/progress-queue";
 import { countReading } from "@/lib/readings";
 import { chapterNumber } from "@/lib/format";
@@ -495,7 +496,10 @@ export function Reader() {
       idbPut(readerDb.current, "pos", chapterId, { page: positionOf(page), off });
       sendProgress(page);
       const end = reachedEnd(y);
-      if (end && !atEnd) markRead();
+      if (end && !atEnd) {
+        markRead();
+        offerInstall("chapter");
+      }
       atEnd = end;
     };
     const onScroll = () => {

@@ -3,6 +3,7 @@
 import { Toast } from "@heroui/react";
 import { ThemeProvider } from "next-themes";
 
+import { InstallInvite } from "@/components/install-invite";
 import { Preload } from "@/components/preload";
 import { ServiceWorker } from "@/components/service-worker";
 
@@ -15,6 +16,8 @@ export function Providers({ children }: { children: React.ReactNode }) {
       <Preload />
       {/* Avisos con acción, como «Quitada · Deshacer» de las Colecciones (#49). */}
       <Toast.Provider />
+      {/* Invitación a instalar la PWA, solo en móvil. */}
+      <InstallInvite />
     </ThemeProvider>
   );
 }

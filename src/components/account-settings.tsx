@@ -2,7 +2,7 @@
 
 import { Alert, AlertDialog, Avatar, Button, Chip, Description, FieldError, Form, Input, InputGroup, Label, Switch, TextField } from "@heroui/react";
 import { useRouter } from "next/navigation";
-import { useState, useTransition } from "react";
+import { useState, useSyncExternalStore, useTransition } from "react";
 
 import { closeSession } from "@/app/ajustes/actions";
 import { ErrorAlert, PasswordField } from "@/components/auth-parts";
@@ -10,6 +10,7 @@ import { authClient } from "@/lib/auth-client";
 import { codeOf, mensaje } from "@/lib/auth-messages";
 import { purgeDownloadQueue } from "@/lib/download-queue";
 import { purgeDownloads } from "@/lib/downloads";
+import { installPlatform, offerInstall, subscribeInstall } from "@/lib/install";
 import { purgeProgressQueue } from "@/lib/progress-queue";
 import { enableCommentPush, pushMessage, setCommentPush, subscribeToPush, unsubscribeFromPush } from "@/lib/push-client";
 
@@ -108,6 +109,7 @@ export function AccountSettings({
   commentPush: boolean;
 }) {
   const router = useRouter();
+  const installable = useSyncExternalStore(subscribeInstall, () => installPlatform() !== null, () => false);
   const [pending, setPending] = useState<"username" | "signout" | "others" | "password" | "delete" | "alertas" | "comentarios" | null>(null);
   const [closing, setClosing] = useState<string | null>(null);
   const [, startTransition] = useTransition();
@@ -372,6 +374,16 @@ export function AccountSettings({
         </div>
         <Feedback notice={alertasNotice} />
       </Section>
+
+      {installable ? (
+        <Section id="instalar" title="App" description="Instala Suki en este teléfono para abrirla con un toque y leer sin internet.">
+          <div>
+            <Button variant="outline" onPress={() => offerInstall("settings")}>
+              Instalar app
+            </Button>
+          </div>
+        </Section>
+      ) : null}
 
       <Section
         id="comentarios"

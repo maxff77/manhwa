@@ -1,0 +1,21 @@
+{
+  "intents": {
+    "flow:drive-when-a-reader-scrolls-past-the-start-page-of-a-c": {
+      "binding": {
+        "flow": "drive-when-a-reader-scrolls-past-the-start-page-of-a-c"
+      },
+      "declaredAt": 1798335639097,
+      "id": "flow:drive-when-a-reader-scrolls-past-the-start-page-of-a-c",
+      "state": "bound",
+      "statement": "When a reader scrolls past the start page of a Chapter, the app counts one anonymous reading for the Series.",
+      "status": "proposed",
+      "subject": "drive-when-a-reader-scrolls-past-the-sta",
+      "surface": {
+        "flow": "drive-when-a-reader-scrolls-past-the-start-page-of-a-c"
+      },
+      "updatedAt": 1798335639139
+    }
+  },
+  "subject": "drive-when-a-reader-scrolls-past-the-sta",
+  "version": 1
+}

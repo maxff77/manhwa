@@ -337,6 +337,12 @@
       "subject": "drive-una-tarjeta-de-serie-del-cat-logo"
     },
     {
+      "id": "flow:drive-when-a-reader-scrolls-past-the-start-page-of-a-c",
+      "statement": "When a reader scrolls past the start page of a Chapter, the app counts…",
+      "status": "proposed",
+      "subject": "drive-when-a-reader-scrolls-past-the-sta"
+    },
+    {
       "id": "flow:editar-el-propio-comentario",
       "statement": "An author can publish a comment, correct it within 15 minutes from the…",
       "status": "proved",
@@ -419,6 +425,12 @@
       "statement": "A signed-in reader scrolls to Page 11 of Chapter 1, goes back to the Se…",
       "status": "proposed",
       "subject": "progreso-leer-salir-volver"
+    },
+    {
+      "id": "inline:when-a-reader-scrolls-past-the-start-page-of-a-c-28a48520",
+      "statement": "When a reader scrolls past the start page of a Chapter, the app counts…",
+      "status": "proved",
+      "subject": "readings"
     },
     {
       "id": "flow:serie-sync-y-enlace-al-lector",

@@ -9,6 +9,7 @@ import {
   listDownloads,
   newDownload,
 } from "@/lib/downloads";
+import { offerInstall } from "@/lib/install";
 import { dequeueDownloads, enqueueDownloads } from "@/lib/download-queue";
 import { chapterNumber } from "@/lib/format";
 
@@ -153,12 +154,12 @@ export function SelectionProvider({
   };
 
   // Orden de lectura; las manuales ya descargadas no cuentan.
-  const start = () =>
-    run(
-      chapters
-        .filter((c) => selected.has(c.number) && !isLockedRecord(records.get(c.id)))
-        .sort((a, b) => a.number - b.number),
-    );
+  const start = () => {
+    const queue = chapters
+      .filter((c) => selected.has(c.number) && !isLockedRecord(records.get(c.id)))
+      .sort((a, b) => a.number - b.number);
+    offerInstall("download", () => void run(queue));
+  };
 
   const retry = (chapterId: string) => run(chapters.filter((c) => c.id === chapterId), true);
 

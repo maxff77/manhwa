@@ -1,0 +1,25 @@
+{
+  "version": 1,
+  "origin": "failed-assert",
+  "expected": "route /series/el-dios-marcial-que-regreso-al-nivel-2-2/capitulo/* AND console",
+  "observed": "route changed to '/series/el-dios-marcial-que-regreso-al-nivel-2-2/capitulo/1', expected '/series/el-dios-marcial-que-regreso-al-nivel-2-2/capitulo/*'",
+  "steps": [
+    {
+      "tool": "reticle_act",
+      "anchor": {
+        "kind": "testid",
+        "value": "e1418",
+        "source": {
+          "file": "src/components/featured-series.tsx",
+          "line": 46,
+          "column": 10
+        }
+      },
+      "action": "click"
+    }
+  ],
+  "id": "1798302357901-click-67653af7",
+  "createdAt": 1798302357901,
+  "seen": 1,
+  "lastSeenAt": 1798302357901
+}

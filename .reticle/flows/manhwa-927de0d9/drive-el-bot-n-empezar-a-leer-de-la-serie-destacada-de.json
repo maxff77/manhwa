@@ -1,0 +1,50 @@
+{
+  "version": 2,
+  "name": "drive-el-bot-n-empezar-a-leer-de-la-serie-destacada-de",
+  "projectId": "manhwa-927de0d9",
+  "createdAt": 1798303152534,
+  "steps": [
+    {
+      "tool": "reticle_act",
+      "anchor": {
+        "kind": "role",
+        "role": "link",
+        "name": "Empezar a leer",
+        "within": [
+          "region"
+        ]
+      },
+      "args": {},
+      "action": "click",
+      "source": {
+        "file": "src/components/featured-series.tsx",
+        "line": 46
+      },
+      "expect": {
+        "kind": "route",
+        "pathname": "/series/el-dios-marcial-que-regreso-al-nivel-2-2/capitulo/1"
+      },
+      "timeoutMs": 30000,
+      "page": "/",
+      "endPage": "/series/el-dios-marcial-que-regreso-al-nivel-2-2/capitulo/1"
+    }
+  ],
+  "startPath": "/",
+  "intent": "El botón Empezar a leer de la Serie destacada del inicio abre el primer Capítulo de esa Serie.",
+  "requires": [
+    {
+      "kind": "route",
+      "pathname": "/"
+    }
+  ],
+  "ensures": [
+    {
+      "kind": "route",
+      "pathname": "/series/el-dios-marcial-que-regreso-al-nivel-2-2/capitulo/1"
+    }
+  ],
+  "author": {
+    "agent": "claude-code"
+  },
+  "intentId": "flow:drive-el-bot-n-empezar-a-leer-de-la-serie-destacada-de"
+}

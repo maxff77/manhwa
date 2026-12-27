@@ -23,5 +23,28 @@
       "type": "image/png",
       "purpose": "maskable"
     }
+  ],
+  "screenshots": [
+    {
+      "src": "/screenshots/inicio.jpg",
+      "sizes": "390x844",
+      "type": "image/jpeg",
+      "form_factor": "narrow",
+      "label": "Inicio con la Serie destacada"
+    },
+    {
+      "src": "/screenshots/catalogo.jpg",
+      "sizes": "390x844",
+      "type": "image/jpeg",
+      "form_factor": "narrow",
+      "label": "Catálogo de Series"
+    },
+    {
+      "src": "/screenshots/serie.jpg",
+      "sizes": "390x844",
+      "type": "image/jpeg",
+      "form_factor": "narrow",
+      "label": "Capítulos de una Serie"
+    }
   ]
 }

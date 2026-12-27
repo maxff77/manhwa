@@ -1,0 +1,125 @@
+{
+  "version": 2,
+  "name": "drive-the-text-p-gina-2-de-appears-then-the-heading-in-catalogo",
+  "projectId": "manhwa-927de0d9",
+  "createdAt": 1798301668028,
+  "steps": [
+    {
+      "tool": "reticle_act_sequence",
+      "anchor": {
+        "kind": "role",
+        "role": "link",
+        "name": "Siguiente",
+        "within": [
+          "navigation",
+          "region"
+        ]
+      },
+      "steps": [
+        {
+          "tool": "reticle_act",
+          "anchor": {
+            "kind": "role",
+            "role": "link",
+            "name": "Siguiente",
+            "within": [
+              "navigation",
+              "region"
+            ]
+          },
+          "args": {},
+          "action": "click",
+          "source": {
+            "file": "src/app/catalogo/page.tsx",
+            "line": 183
+          },
+          "expect": {
+            "kind": "text",
+            "contains": "Página",
+            "satisfies": {
+              "property": "matchesPattern",
+              "pattern": "Página \\d[\\d,.]* de"
+            }
+          }
+        },
+        {
+          "tool": "reticle_act",
+          "anchor": {
+            "kind": "role",
+            "role": "link",
+            "name": "Inicio",
+            "within": [
+              "navigation"
+            ]
+          },
+          "args": {},
+          "action": "click",
+          "source": {
+            "file": "src/components/site-header.tsx",
+            "line": 49
+          },
+          "expect": {
+            "kind": "element",
+            "query": {
+              "role": "heading",
+              "name": "Inicio"
+            }
+          }
+        },
+        {
+          "tool": "reticle_act",
+          "anchor": {
+            "kind": "role",
+            "role": "link",
+            "name": "Catálogo",
+            "within": [
+              "navigation"
+            ]
+          },
+          "args": {},
+          "action": "click",
+          "source": {
+            "file": "src/components/site-header.tsx",
+            "line": 49
+          },
+          "expect": {
+            "kind": "allOf",
+            "predicates": [
+              {
+                "kind": "route",
+                "pathname": "/catalogo"
+              },
+              {
+                "kind": "element",
+                "query": {
+                  "role": "searchbox",
+                  "name": "Buscar Series"
+                }
+              }
+            ]
+          }
+        }
+      ],
+      "timeoutMs": 20000,
+      "page": "/catalogo"
+    }
+  ],
+  "startPath": "/catalogo",
+  "intent": "The text \"Página 2 de\" appears, then the heading \"Inicio\" appears",
+  "intentDerived": true,
+  "requires": [
+    {
+      "kind": "route",
+      "pathname": "/catalogo"
+    }
+  ],
+  "ensures": [
+    {
+      "kind": "route",
+      "pathname": "/catalogo"
+    }
+  ],
+  "author": {
+    "agent": "claude-code"
+  }
+}
