@@ -2,6 +2,8 @@ name: check
 on:
   push:
   pull_request:
+permissions:
+  contents: read
 jobs:
   image:
     runs-on: ubuntu-latest
@@ -9,6 +11,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: bash scripts/check-image.sh
+      - run: bash scripts/check-publish.sh
   check:
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -23,3 +26,50 @@ jobs:
       - run: npm ci
       - run: npx playwright install --with-deps chromium
       - run: npm run check
+
+  # Publicación automática (#98). Los secretos viven en el environment `production`,
+  # limitado a main: ni las pull requests ni otras ramas los reciben.
+  publish:
+    needs: [image, check]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.PUBLISH == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment: production
+    concurrency:
+      group: publish
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v4
+      # Si main ya avanzó, publica la ejecución del commit nuevo: nunca se retrocede sola.
+      - id: head
+        shell: bash
+        run: |
+          head=$(git ls-remote origin refs/heads/main | cut -f1)
+          if [ "$head" = "$GITHUB_SHA" ]; then echo "current=true" >>"$GITHUB_OUTPUT"; fi
+      - if: steps.head.outputs.current
+        run: |
+          image="ghcr.io/$GITHUB_REPOSITORY:$GITHUB_SHA"
+          echo "${{ github.token }}" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          docker build --label "org.opencontainers.image.source=https://github.com/$GITHUB_REPOSITORY" -t "$image" .
+          docker push "$image"
+      - if: steps.head.outputs.current
+        env:
+          KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+          TARGET: ${{ secrets.DEPLOY_TARGET }}
+        run: |
+          install -m 700 -d ~/.ssh
+          install -m 600 /dev/null ~/.ssh/deploy
+          printf '%s\n' "$KEY" >~/.ssh/deploy
+          printf '%s\n' "$KNOWN_HOSTS" >~/.ssh/known_hosts
+          # El registro es público: la salida de SSH y del servidor no se muestra.
+          ssh -i ~/.ssh/deploy -o BatchMode=yes "$TARGET" "$GITHUB_SHA" >/dev/null 2>&1 || {
+            code=$?
+            echo "FALLO al publicar (código $code; 255 es sin conexión SSH)" >&2
+            exit "$code"
+          }
+      - if: steps.head.outputs.current
+        run: curl -fsS --retry 10 --retry-delay 3 --retry-all-errors --max-time 10 https://sukis.net/api/health

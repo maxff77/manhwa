@@ -5,6 +5,7 @@
 !next.config.ts
 !postcss.config.mjs
 !prisma.config.ts
+!deploy/compose.yml
 !tsconfig.json
 !prisma
 !public
