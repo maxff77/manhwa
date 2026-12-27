@@ -25,7 +25,7 @@ echo "== sin secretos ni variables de pruebas o desarrollo"
 env_vars=$(docker image inspect "$IMAGE" --format '{{range .Config.Env}}{{println .}}{{end}}')
 if grep -Ei 'SECRET|_KEY|TOKEN|PASSWORD|DATABASE_URL|FAKE|RETICLE' <<<"$env_vars"; then fail "variable prohibida en la imagen"; fi
 grep -qx 'SOURCE_ADAPTER=olympus' <<<"$env_vars" || fail "la Fuente de contenido no es olympus"
-docker run --rm "$IMAGE" sh -c '! ls -d .env* tests .reticle* 2>/dev/null | grep . && ! grep -rq solo-para-construir-no-es-un-secreto .next' \
+docker run --rm "$IMAGE" sh -c '! ls -d .env* tests .reticle* 2>/dev/null | grep . && { grep -rq solo-para-construir-no-es-un-secreto .next; [ $? -eq 1 ]; }' \
   || fail "hay archivos locales o valores del build dentro de la imagen"
 
 docker network create "$NET" >/dev/null
@@ -62,6 +62,11 @@ echo "== trabajos programados"
 # no rastrea Olympus: corre con la Fuente falsa, que no devuelve Series.
 docker run --rm "${run[@]}" "$IMAGE" npm run alerts:poll
 docker run --rm "${run[@]}" -e SOURCE_ADAPTER=fake "$IMAGE" npm run catalog:backfill
+
+echo "== la salud falla si la base no contesta"
+docker pause "$DB" >/dev/null
+[ "$(health)" = 503 ] || fail "la salud no respondió 503 con la base colgada"
+docker unpause "$DB" >/dev/null
 
 echo "== la salud falla sin base"
 docker stop "$DB" >/dev/null
