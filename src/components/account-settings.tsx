@@ -8,10 +8,8 @@ import { closeSession } from "@/app/ajustes/actions";
 import { ErrorAlert, PasswordField } from "@/components/auth-parts";
 import { authClient } from "@/lib/auth-client";
 import { codeOf, mensaje } from "@/lib/auth-messages";
-import { purgeDownloadQueue } from "@/lib/download-queue";
-import { purgeDownloads } from "@/lib/downloads";
 import { installPlatform, offerInstall, subscribeInstall } from "@/lib/install";
-import { purgeProgressQueue } from "@/lib/progress-queue";
+import { purgeDevice } from "@/lib/progress-queue";
 import { enableCommentPush, pushMessage, setCommentPush, subscribeToPush, unsubscribeFromPush } from "@/lib/push-client";
 
 const PROVIDER: Record<string, string> = { credential: "Contraseña", google: "Google", discord: "Discord" };
@@ -153,17 +151,8 @@ export function AccountSettings({
     } catch {
       // ponytail: best-effort; el cierre de sesión no se bloquea por esto.
     }
-    // offline-pwa.md: cerrar sesión explícitamente purga las Descargas y su
-    // manifiesto. Best-effort: un fallo del almacenamiento local no bloquea el
-    // cierre de sesión.
-    try {
-      await purgeDownloads();
-    } catch {
-      // ponytail: best-effort, igual que la baja push.
-    }
-    // Aparte: si la purga de Descargas falla, las colas igual se descartan.
-    await purgeDownloadQueue();
-    await purgeProgressQueue();
+    // offline-pwa.md: cerrar sesión explícitamente purga Descargas y colas.
+    await purgeDevice();
     await authClient.signOut();
     // Navegación de cliente: una recarga completa desconecta el documento.
     router.push("/");
@@ -264,6 +253,8 @@ export function AccountSettings({
       setDeleteError(mensaje(codeOf(result.error)));
       return;
     }
+    // Solo con la cuenta ya borrada: un borrado rechazado no toca el dispositivo.
+    await purgeDevice();
     // Navegación de cliente: una recarga completa desconecta el documento.
     router.push("/");
     router.refresh();

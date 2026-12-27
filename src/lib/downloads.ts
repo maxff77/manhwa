@@ -149,6 +149,12 @@ const PARALLEL = 4;
  */
 let queue: Promise<unknown> = Promise.resolve();
 
+/** Sube con cada purga: lo pedido antes de ella deja de escribir en el dispositivo. */
+let purges = 0;
+/** Corta las peticiones de Páginas en curso: sin esto una colgada detendría la purga. */
+let inFlight = new AbortController();
+export const purgeEpoch = () => purges;
+
 /**
  * Descarga las Páginas que falten, 4 en paralelo. Cada respuesta se guarda con
  * su tamaño real medido del cuerpo: Next sirve el proxy con chunked y sin
@@ -158,7 +164,8 @@ export function downloadChapter(
   record: DownloadRecord,
   onProgress: Progress = () => {},
 ): Promise<DownloadRecord> {
-  const run = queue.then(() => downloadNow(record, onProgress));
+  const epoch = purges;
+  const run = queue.then(() => downloadNow(record, onProgress, epoch));
   // Un fallo no debe bloquear la siguiente Descarga de la cola.
   queue = run.catch(() => {});
   return run;
@@ -167,7 +174,11 @@ export function downloadChapter(
 async function downloadNow(
   record: DownloadRecord,
   onProgress: Progress,
+  epoch: number,
 ): Promise<DownloadRecord> {
+  const purged = () => epoch !== purges;
+  if (purged()) return record;
+  const { signal } = inFlight;
   // offline-pwa.md §Cuota: se pide almacenamiento persistente en la primera
   // Descarga manual. Best-effort: Chrome y Safari deciden solos, Firefox pregunta.
   if (record.origin === "manual") void navigator.storage?.persist?.().catch(() => {});
@@ -183,6 +194,7 @@ async function downloadNow(
     );
   }
   let current: DownloadRecord = { ...record, state: "descargando", bytes: 0 };
+  if (purged()) return record;
   await putDownload(current);
   onProgress(current);
   const pending = [] as DownloadPage[];
@@ -207,13 +219,14 @@ async function downloadNow(
   let quota = false;
   let cursor = 0;
   const worker = async () => {
-    while (!failed && cursor < pending.length) {
+    while (!failed && !purged() && cursor < pending.length) {
       const page = pending[cursor++];
       try {
-        const res = await fetch(pageKey(page.id));
+        const res = await fetch(pageKey(page.id), { signal });
         if (!res.ok) throw new Error(String(res.status));
         // El cuerpo entero da el tamaño real; el proxy no reenvía Content-Length.
         const blob = await res.blob();
+        if (purged()) return;
         await cache.put(
           pageKey(page.id),
           new Response(blob, {
@@ -241,6 +254,7 @@ async function downloadNow(
     state: failed ? "error" : "listo",
     reason: quota ? "cuota" : undefined,
   };
+  if (purged()) return current;
   await putDownload(current);
   onProgress(current);
   return current;
@@ -258,6 +272,12 @@ export async function deleteDownload(chapterId: string): Promise<void> {
 
 /** Cierre de sesión explícito (offline-pwa.md): se purgan todas las Descargas. */
 export async function purgeDownloads(): Promise<void> {
+  purges++;
+  inFlight.abort();
+  inFlight = new AbortController();
+  // Espera a la Descarga en curso: una escritura ya lanzada cae antes del borrado.
+  // ponytail: solo esta pestaña; otra pestaña descargando necesitaría BroadcastChannel.
+  await queue;
   const rows = await listDownloads().catch(() => [] as DownloadRecord[]);
   await Promise.all(rows.map((r) => deleteDownload(r.chapterId)));
   await caches.delete(PAGES_CACHE).catch(() => {});
@@ -349,6 +369,7 @@ export function onWifi(): boolean {
  */
 export async function preloadNext(): Promise<void> {
   if (!getPreloadEnabled() || !onWifi()) return;
+  const epoch = purges;
   const res = await fetch("/api/preload/next").catch(() => null);
   if (!res?.ok) return;
   const { chapters } = (await res.json()) as {
@@ -360,6 +381,7 @@ export async function preloadNext(): Promise<void> {
     ).catch(() => null);
     if (!pagesRes?.ok) continue;
     const manifest = await pagesRes.json();
+    if (epoch !== purges) return;
     // Se salta lo que ya existe, salvo una automática que quedó a medias o vieja:
     // esa se reintenta (una manual nunca se toca sin petición del Usuario).
     const existing = await getDownload(manifest.chapter.id);

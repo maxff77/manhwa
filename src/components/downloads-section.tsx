@@ -23,6 +23,7 @@ import {
   getPreloadEnabled,
   listDownloads,
   newDownload,
+  purgeEpoch,
   PRELOAD_CAPS,
   setPreloadCap,
   setPreloadEnabled,
@@ -100,12 +101,14 @@ export function DownloadsSection() {
 
   const retry = async (row: DownloadRecord) => {
     setRetrying(row.chapterId);
+    const epoch = purgeEpoch();
     try {
       const res = await fetch(
         `/api/series/${row.slug}/chapters/${encodeURIComponent(row.externalId)}/pages`,
       );
       if (!res.ok) throw new Error(String(res.status));
       const manifest = await res.json();
+      if (epoch !== purgeEpoch()) return;
       const done = await downloadChapter(
         { ...newDownload(row.slug, row.externalId, manifest), origin: row.origin },
         (record) =>

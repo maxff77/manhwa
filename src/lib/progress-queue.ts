@@ -122,6 +122,16 @@ export async function purgeProgressQueue() {
   }
 }
 
+/**
+ * Borra del dispositivo todo lo que es de la cuenta: Descargas, Cola de descarga
+ * y cola de Progreso. Best-effort: ningún fallo de almacenamiento detiene al resto.
+ */
+export async function purgeDevice() {
+  await purgeDownloads().catch(() => {});
+  await purgeDownloadQueue();
+  await purgeProgressQueue();
+}
+
 /** Borra la entrada solo si nadie la reescribió mientras se enviaba. */
 async function dropIfUnchanged(sent: Entry) {
   const db = await openDb();
@@ -150,10 +160,7 @@ async function dropIfUnchanged(sent: Entry) {
 async function sessionRejected() {
   const expires = Number(localStorage.getItem(EXPIRES_KEY));
   if (Number.isFinite(expires) && expires > Date.now()) {
-    await purgeDownloads().catch(() => {});
-    // #56: la cola de descarga guardada es de la cuenta revocada; no debe retomarla otra.
-    await purgeDownloadQueue();
-    await purgeProgressQueue();
+    await purgeDevice();
   }
   // La cola se conserva para tras el login; en /entrar no se redirige otra vez
   // (cada carga la vuelve a vaciar y recibiría otro 401: bucle de navegaciones).

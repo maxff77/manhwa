@@ -90,7 +90,7 @@ Por eso **las Descargas usan un proxy propio de solo streaming**:
 - Conflicto: última escritura gana, con timestamp del servidor al recibir la sincronización.
 - **Sesión rechazada** (401) con la sesión local aún vigente por fecha → cuenta revocada o borrada: se purgan las Descargas y la Cola de descarga, y se pide login. El cliente guarda el `expiresAt` de la sesión para distinguir caducidad de revocación.
 - **Sesión caducada por tiempo** → se conservan las Descargas y se pide login al reconectar.
-- **Cierre de sesión explícito** → se purgan las Descargas, la cola de Progreso pendiente y la Cola de descarga.
+- **Cierre de sesión explícito y borrado de la cuenta** → se purgan las Descargas, la cola de Progreso pendiente y la Cola de descarga; lo que se estaba descargando en esa pestaña se detiene. Un borrado rechazado (p. ej. contraseña incorrecta) no toca el dispositivo.
 
 ## Límites medidos (2026-11-14)
 

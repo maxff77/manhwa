@@ -99,6 +99,24 @@ function capitulosListos(page: import("@playwright/test").Page) {
   );
 }
 
+/** Registros del manifiesto local de Descargas, en cualquier estado. */
+function registros(page: import("@playwright/test").Page) {
+  return page.evaluate(
+    () =>
+      new Promise<number>((resolve) => {
+        const open = indexedDB.open("manhwa-downloads");
+        open.onsuccess = () => {
+          const db = open.result;
+          const count = db.transaction("chapters").objectStore("chapters").count();
+          count.onsuccess = () => {
+            db.close();
+            resolve(count.result);
+          };
+        };
+      }),
+  );
+}
+
 /** Entradas pendientes en la cola de descarga guardada (IndexedDB local). */
 function colaGuardada(page: import("@playwright/test").Page) {
   return page.evaluate(async () => {
@@ -267,4 +285,64 @@ test("cerrar sesión purga también la cola de descarga guardada", async ({ page
   } finally {
     await images.close();
   }
+});
+
+test("borrar la cuenta purga las Descargas y la cola de descarga guardada", async ({ page }) => {
+  const images = await startImageFixture();
+  try {
+    await serieConCapitulos(images, 3, [2, 3]);
+    await entrar(page);
+    await page.goto("/");
+    await waitForServiceWorker(page);
+    await page.goto(SERIE);
+    await page.getByRole("button", { name: "Seleccionar", exact: true }).click();
+    await page.getByRole("button", { name: "Todos", exact: true }).click();
+    await page.getByTestId("descarga-barra").getByRole("button", { name: "Descargar (3)" }).click();
+    await expect(page.getByTestId("capitulo-estado-capitulo-1")).toContainText("Descargado", {
+      timeout: 20_000,
+    });
+    await expect.poll(() => colaGuardada(page)).toBeGreaterThan(0);
+
+    await page.goto("/ajustes");
+    await page.getByRole("button", { name: "Borrar mi cuenta" }).click();
+    const dialog = page.getByRole("alertdialog");
+    await dialog.getByLabel("Confirma tu email").fill("ana@example.com");
+    await dialog.getByLabel("Confirma tu contraseña", { exact: true }).fill(PASSWORD);
+    await dialog.getByRole("button", { name: "Borrar definitivamente" }).click();
+    await expect(page).toHaveURL("/");
+    expect(await colaGuardada(page)).toBe(0);
+    // Lo que ya estaba bajando no puede volver a escribir tras la purga.
+    await page.waitForTimeout(6_000);
+    expect(await registros(page)).toBe(0);
+  } finally {
+    await images.close();
+  }
+});
+
+test.describe("con una Página que no responde", () => {
+  // Sin service worker: page.route ve las peticiones de la Descarga y las deja colgadas.
+  test.use({ serviceWorkers: "block" });
+
+  test("cerrar sesión no se queda esperando a la Descarga en curso", async ({ page }) => {
+    const images = await startImageFixture();
+    try {
+      await serieConCapitulos(images, 1);
+      await entrar(page);
+      await page.route("**/api/offline/pages/**", () => {});
+      await page.goto(SERIE);
+      await page.getByRole("button", { name: "Seleccionar", exact: true }).click();
+      await page.getByRole("button", { name: "Todos", exact: true }).click();
+      await page.getByTestId("descarga-barra").getByRole("button", { name: "Descargar (1)" }).click();
+      await expect.poll(() => colaGuardada(page)).toBe(1);
+
+      // Al cargar Ajustes la cola se retoma sola y vuelve a quedarse colgada.
+      const colgada = page.waitForRequest("**/api/offline/pages/**");
+      await page.goto("/ajustes");
+      await colgada;
+      await page.getByRole("button", { name: "Cerrar sesión", exact: true }).click();
+      await expect(page).toHaveURL("/");
+    } finally {
+      await images.close();
+    }
+  });
 });

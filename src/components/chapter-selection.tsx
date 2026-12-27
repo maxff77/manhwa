@@ -8,6 +8,7 @@ import {
   downloadChapter,
   listDownloads,
   newDownload,
+  purgeEpoch,
 } from "@/lib/downloads";
 import { offerInstall } from "@/lib/install";
 import { dequeueDownloads, enqueueDownloads } from "@/lib/download-queue";
@@ -98,17 +99,19 @@ export function SelectionProvider({
     if (queue.length === 0 || running) return;
     cancelled.current = false;
     setRunning({ done: 0, total: queue.length });
+    const epoch = purgeEpoch();
     // #56: la cola se guarda en el dispositivo para retomarla si se recarga la página.
     await enqueueDownloads(slug, queue);
     let failed = 0;
     for (const [index, chapter] of queue.entries()) {
-      if (cancelled.current) break;
+      if (cancelled.current || epoch !== purgeEpoch()) break;
       try {
         const res = await fetch(
           `/api/series/${slug}/chapters/${encodeURIComponent(chapter.externalId)}/pages`,
         );
         if (!res.ok) throw new Error(String(res.status));
         const manifest = await res.json();
+        if (epoch !== purgeEpoch()) break;
         // Una automática seleccionada pasa a manual: newDownload es manual.
         const fresh = newDownload(slug, chapter.externalId, manifest);
         const done = await downloadChapter(

@@ -294,3 +294,29 @@ test("la cola de una cuenta no se envía con la sesión de otra", async ({ page,
     await images.close();
   }
 });
+
+test("borrar la cuenta purga la cola de Progreso pendiente", async ({ page }) => {
+  const images = await startImageFixture();
+  try {
+    await entrar(page);
+    const { serie } = await serieConLector(images);
+    await page.route("**/progress", (route) =>
+      route.request().method() === "PUT" ? route.abort() : route.continue(),
+    );
+    await page.goto(`/series/${serie.slug}/capitulo/capitulo-2`);
+    await expect(page.getByTestId("pagina-0")).toBeAttached();
+    await page.getByTestId("pagina-5").scrollIntoViewIfNeeded();
+    await expect.poll(() => colaDeProgreso(page)).toBe(1);
+
+    await page.goto("/ajustes");
+    await page.getByRole("button", { name: "Borrar mi cuenta" }).click();
+    const dialog = page.getByRole("alertdialog");
+    await dialog.getByLabel("Confirma tu email").fill("ana@example.com");
+    await dialog.getByLabel("Confirma tu contraseña", { exact: true }).fill(PASSWORD);
+    await dialog.getByRole("button", { name: "Borrar definitivamente" }).click();
+    await expect(page).toHaveURL("/");
+    expect(await colaDeProgreso(page)).toBe(0);
+  } finally {
+    await images.close();
+  }
+});

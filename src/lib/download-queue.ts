@@ -1,6 +1,6 @@
 "use client";
 
-import { downloadChapter, getDownload, newDownload } from "@/lib/downloads";
+import { downloadChapter, getDownload, newDownload, purgeEpoch } from "@/lib/downloads";
 
 /**
  * Cola de descarga persistente (#56, offline-pwa.md §UI y cola). Una entrada por
@@ -94,6 +94,7 @@ let resuming = false;
 export async function resumeDownloadQueue(onResume: (count: number) => void) {
   if (resuming) return;
   resuming = true;
+  const epoch = purgeEpoch();
   try {
     const entries = await listDownloadQueue();
     if (entries.length === 0) return;
@@ -113,6 +114,7 @@ export async function resumeDownloadQueue(onResume: (count: number) => void) {
       if (res.ok) {
         const manifest = await res.json();
         const previous = await getDownload(manifest.chapter.id).catch(() => undefined);
+        if (epoch !== purgeEpoch()) return;
         await downloadChapter({
           ...newDownload(entry.slug, entry.externalId, manifest),
           origin: previous?.origin ?? "manual",
