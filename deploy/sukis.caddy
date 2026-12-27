@@ -1,0 +1,7 @@
+# Sitio para el Caddy del servidor. Cambiar SUKI_PORT por el puerto del `.env`.
+sukis.net {
+	reverse_proxy 127.0.0.1:SUKI_PORT {
+		# Sobrescribe lo que mande el cliente: el límite de intentos de la cuenta depende de esta IP.
+		header_up X-Forwarded-For {remote_host}
+	}
+}

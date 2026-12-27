@@ -1,3 +1,4 @@
+import { ProxyAgent, fetch as proxyFetch } from "undici";
 import { SourceError, type SourceErrorKind } from "./types";
 
 /** UA de bot propio de la plataforma; nunca de navegador ni de crawler de IA. */
@@ -31,6 +32,14 @@ export function createSourceHttp(
 ): SourceHttp {
   const colas = new Map<string, Promise<unknown>>();
   const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
+  // La Fuente bloquea la IP del servidor (#97): si hay proxy, solo sus peticiones salen por él.
+  // Se usa el `fetch` de undici porque el de Node no admite el agente de otra versión.
+  const proxy = process.env.SOURCE_PROXY_URL;
+  const dispatcher = proxy ? new ProxyAgent({ uri: proxy, proxyTunnel: true }) : undefined;
+  const send = (url: string, init: RequestInit): Promise<Response> =>
+    dispatcher
+      ? (proxyFetch(url, { ...(init as object), dispatcher }) as unknown as Promise<Response>)
+      : fetch(url, init);
 
   return {
     trapHost,
@@ -40,7 +49,7 @@ export function createSourceHttp(
       const previo = colas.get(host);
       const turno = (previo ?? Promise.resolve())
         .then(() => (previo ? sleep(delayMs) : undefined))
-        .then(() => fetch(url, { ...init, signal: AbortSignal.timeout(timeoutMs) }));
+        .then(() => send(url, { ...init, signal: AbortSignal.timeout(timeoutMs) }));
 
       // La cola avanza aunque la petición falle; el error lo ve quien la pidió.
       colas.set(host, turno.catch(() => {}));
