@@ -38,9 +38,13 @@ case ${1:-diaria} in
     if command -v flock >/dev/null; then exec 9>.lock; flock 9; fi
     mkdir -p backups
     copy=backups/$(date -u +%Y%m%dT%H%M%SZ)-diaria.dump
-    docker compose exec -T db pg_dump -Fc -U suki suki </dev/null >"$copy.tmp"
+    # Al recuperar una copia atrasada tras arrancar, la base puede no estar lista.
+    docker compose up -d --wait db
+    docker compose exec -T db pg_dump -Fc -U suki suki </dev/null >"$copy.tmp" || { rm -f "$copy.tmp"; exit 1; }
     mv "$copy.tmp" "$copy"
     find backups -name '*.dump*' -mtime +14 -delete
+    # La subida va sin el cerrojo: un R2 lento no frena una publicación.
+    if command -v flock >/dev/null; then flock -u 9; fi
     r2 PUT "$(basename "$copy")" <"$copy"
     ;;
   subir)

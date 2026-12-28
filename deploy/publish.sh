@@ -24,18 +24,21 @@ docker run --rm "$repo:$sha" cat deploy/compose.yml >compose.new 2>/dev/null || 
 mkdir -p backups
 docker compose up -d --wait db
 copy=backups/$(date -u +%Y%m%dT%H%M%SZ)-$sha.dump
-docker compose exec -T db pg_dump -Fc -U suki suki </dev/null >"$copy.tmp"
+docker compose exec -T db pg_dump -Fc -U suki suki </dev/null >"$copy.tmp" || { rm -f "$copy.tmp"; exit 1; }
 mv "$copy.tmp" "$copy"
 find backups -name '*.dump*' -mtime +14 -delete
 
 # Para deshacer si la migración falla: los trabajos programados usan suki:prod y este compose.
 prev=$(docker image inspect -f '{{.Id}}' suki:prod 2>/dev/null || true)
+# La copia previa sale del servidor (#99) antes de cambiar de imagen, para que una subida lenta
+# no deje los trabajos programados con código nuevo y esquema viejo. Si R2 falla se publica
+# igual: la copia local ya protege la migración. En la primera publicación no hay qué subir.
+if [ -n "$prev" ]; then
+  { [ -x backup.sh ] && ./backup.sh subir "$copy"; } || echo "AVISO: la copia previa a $sha no llegó a R2" >&2
+fi
 cp compose.yml compose.prev
 [ ! -f compose.new ] || mv compose.new compose.yml
 docker tag "$repo:$sha" suki:prod
-# La copia previa sale del servidor antes de migrar (#99). Si R2 falla se publica igual:
-# la copia local ya protege la migración.
-[ ! -x backup.sh ] || ./backup.sh subir "$copy" || echo "AVISO: la copia previa a $sha no llegó a R2" >&2
 if ! docker compose run --rm -T migrate </dev/null; then
   mv compose.prev compose.yml
   [ -z "$prev" ] || docker tag "$prev" suki:prod

@@ -43,7 +43,8 @@ imágenes. En el servidor quedan además 14 días de copias en `DIR/backups`.
 3. `scp deploy/backup.sh HOST:DIR/ && ssh HOST 'chmod 755 DIR/backup.sh'`, y copiar también
    `publish.sh` si es anterior a #99. Ninguno se actualiza solo.
 4. Copiar `suki-backup.service` (cambiando `DIR` y `USUARIO`) y `suki-backup.timer` a
-   `/etc/systemd/system/`, y `systemctl daemon-reload && systemctl enable --now suki-backup.timer`.
+   `/etc/systemd/system/` (`USUARIO` es el mismo que publica por SSH: necesita Docker y ser dueño
+   de `backup.env` y `.lock`), y `systemctl daemon-reload && systemctl enable --now suki-backup.timer`.
 5. Probar: `systemctl start suki-backup.service` y ver el objeto en el bucket.
 
 Si la copia diaria falla, la unidad queda en `failed` (`journalctl -u suki-backup`); nadie avisa
@@ -52,7 +53,8 @@ por correo. Si R2 falla al publicar, se publica igual.
 ### Restaurar desde R2
 
 Con el nombre del objeto (se ve en el panel de R2), bajarlo y restaurarlo. Se pierde lo escrito
-desde esa copia. `SHA` es la versión que debe quedar corriendo:
+desde esa copia. `SHA` es la versión que debe quedar corriendo. Antes, parar las tareas
+programadas, si las hay, para que no escriban a medias:
 
 ```bash
 ssh HOST 'DIR/backup.sh bajar ARCHIVO.dump'
@@ -62,7 +64,8 @@ ssh HOST 'cd DIR && flock .lock sh -c "docker compose stop app && docker compose
 En un servidor nuevo, antes: preparar `DIR` (`.env`, `backup.env`, los scripts), publicar una
 vez y después restaurar.
 
-Esta restauración la ensaya `scripts/check-publish.sh` contra un R2 falso.
+`scripts/check-publish.sh` ensaya estos pasos (bajar y restaurar) contra un R2 falso, sin SSH
+ni `flock`.
 
 ## Volver a la versión anterior
 
@@ -85,4 +88,4 @@ El SHA del nombre de la copia es el de la versión que se estaba publicando al h
 la versión a la que se vuelve. Una migración que falló a medias bloquea las siguientes: hay que
 restaurar la copia o resolverla con `prisma migrate resolve`.
 
-El ensayo de publicar y volver atrás es `scripts/check-publish.sh` (corre en cada push).
+El ensayo de publicar, volver atrás, copiar y restaurar es `scripts/check-publish.sh` (corre en cada push).
