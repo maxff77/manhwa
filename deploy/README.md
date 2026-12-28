@@ -95,10 +95,10 @@ El ensayo de publicar, volver atrás, copiar y restaurar es `scripts/check-publi
 Las claves van en `DIR/.env` del servidor, nunca en el repositorio. Para aplicarlas sin publicar:
 `ssh HOST 'cd DIR && docker compose up -d'`.
 
-1. **Correo (Resend).** Verificar el dominio `send.sukis.net` (no la raíz) y copiar sus registros en
-   Cloudflare. `EMAIL_FROM` debe usar exactamente el dominio que Resend marque como verificado.
-   DMARC: un solo TXT en `_dmarc.sukis.net`, que cubre los subdominios; su `rua` debe
-   ser un buzón que se lea. Variables: `RESEND_API_KEY`, `EMAIL_FROM=noreply@send.sukis.net`.
+1. **Correo (Resend).** Verificar el dominio `sukis.net` en Resend y copiar sus registros en
+   Cloudflare, sin tocar los MX de la raíz (reciben `contacto@`). DMARC: un solo TXT en
+   `_dmarc.sukis.net`; su `rua` debe ser un buzón que se lea. Variables: `RESEND_API_KEY`,
+   `EMAIL_FROM=noreply@sukis.net`.
 2. **Google.** Cliente OAuth web, pantalla de consentimiento publicada, redirect
    `https://sukis.net/api/auth/callback/google`. Variables: `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`.
 3. **Discord.** Redirect `https://sukis.net/api/auth/callback/discord`. Variables:
