@@ -89,3 +89,27 @@ la versión a la que se vuelve. Una migración que falló a medias bloquea las s
 restaurar la copia o resolverla con `prisma migrate resolve`.
 
 El ensayo de publicar, volver atrás, copiar y restaurar es `scripts/check-publish.sh` (corre en cada push).
+
+## Correo, login social, imágenes y push (#100)
+
+Las claves van en `DIR/.env` del servidor, nunca en el repositorio. Para aplicarlas sin publicar:
+`ssh HOST 'cd DIR && docker compose up -d'`.
+
+1. **Correo (Resend).** Verificar el dominio `send.sukis.net` (no la raíz) y copiar sus registros en
+   Cloudflare. `EMAIL_FROM` debe usar exactamente el dominio que Resend marque como verificado.
+   DMARC: un solo TXT en `_dmarc.sukis.net`, que cubre los subdominios; su `rua` debe
+   ser un buzón que se lea. Variables: `RESEND_API_KEY`, `EMAIL_FROM=noreply@send.sukis.net`.
+2. **Google.** Cliente OAuth web, pantalla de consentimiento publicada, redirect
+   `https://sukis.net/api/auth/callback/google`. Variables: `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`.
+3. **Discord.** Redirect `https://sukis.net/api/auth/callback/discord`. Variables:
+   `DISCORD_CLIENT_ID`, `DISCORD_CLIENT_SECRET`.
+4. **Imágenes (R2).** Bucket privado, distinto del de las copias y sin regla de borrado, con token
+   *Object Read & Write* limitado a él. Variables: `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`,
+   `R2_SECRET_ACCESS_KEY`, `R2_BUCKET`.
+5. **Push.** `npx web-push generate-vapid-keys`, una sola vez: cambiarlas invalida las suscripciones.
+   Variables: `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT=mailto:contacto@sukis.net`.
+
+Probar en `https://sukis.net`: registro y restablecer contraseña (llegan los dos correos); entrar con
+Google y con Discord; adjuntar una imagen a un Comentario, publicar de nuevo y ver que sigue;
+instalar la app en un teléfono, activar el push de Comentarios y responderle desde otra cuenta.
+Las Alertas de Capítulos necesitan las tareas programadas (#101).
