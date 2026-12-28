@@ -53,8 +53,9 @@ SSH_ORIGINAL_COMMAND=$V2 publish
 [ "$(copies)" -gt "$before" ] || fail "no se copió la base"
 [ "$(sql 'SELECT x FROM marca')" = 7 ] || fail "se perdieron datos"
 copy=$(find "$DIR/backups" -name "*$V2.dump")
-(cd "$DIR" && docker compose exec -T db pg_restore -l <"$copy" | grep -q 'TABLE DATA public marca') \
-  || fail "la copia no contiene los datos"
+# Sin tubería: con pipefail, `grep -q` corta a pg_restore y el acierto se lee como fallo.
+index=$(cd "$DIR" && docker compose exec -T db pg_restore -l <"$copy")
+grep -q 'TABLE DATA public marca' <<<"$index" || fail "la copia no contiene los datos"
 
 echo "== volver a la versión anterior"
 publish "$V1"
