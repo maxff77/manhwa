@@ -1,0 +1,10 @@
+[Unit]
+Description=Copia diaria de la base de Suki
+
+[Timer]
+OnCalendar=*-*-* 04:00:00 UTC
+# Si el servidor estaba apagado a esa hora, se hace al arrancar.
+Persistent=true
+
+[Install]
+WantedBy=timers.target

@@ -33,6 +33,9 @@ prev=$(docker image inspect -f '{{.Id}}' suki:prod 2>/dev/null || true)
 cp compose.yml compose.prev
 [ ! -f compose.new ] || mv compose.new compose.yml
 docker tag "$repo:$sha" suki:prod
+# La copia previa sale del servidor antes de migrar (#99). Si R2 falla se publica igual:
+# la copia local ya protege la migración.
+[ ! -x backup.sh ] || ./backup.sh subir "$copy" || echo "AVISO: la copia previa a $sha no llegó a R2" >&2
 if ! docker compose run --rm -T migrate </dev/null; then
   mv compose.prev compose.yml
   [ -z "$prev" ] || docker tag "$prev" suki:prod

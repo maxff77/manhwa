@@ -1,0 +1,10 @@
+# Copia diaria de la base a R2 (#99). Al instalar, cambiar DIR y USUARIO.
+[Unit]
+Description=Copia diaria de la base de Suki a R2
+After=docker.service
+Requires=docker.service
+
+[Service]
+Type=oneshot
+User=USUARIO
+ExecStart=DIR/backup.sh

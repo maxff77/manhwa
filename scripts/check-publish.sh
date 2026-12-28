@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Ensaya deploy/publish.sh (#98) con la imagen que deja check-image.sh: publicar, copiar la
-# base antes de migrar, volver atrás y fallar en rojo.
+# base antes de migrar, volver atrás y fallar en rojo. Y deploy/backup.sh (#99) contra un R2
+# falso: copiar, subir, bajar y restaurar.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 unset SSH_ORIGINAL_COMMAND
@@ -17,6 +18,7 @@ NOMIG=$(printf '4%.0s' {1..40})
 cleanup() {
   status=$?
   if [ "$status" -ne 0 ] && [ -f "$DIR/compose.yml" ]; then (cd "$DIR" && docker compose logs --tail 30) || true; fi
+  docker rm -f "$COMPOSE_PROJECT_NAME-r2" >/dev/null 2>&1 || true
   if [ -f "$DIR/compose.yml" ]; then (cd "$DIR" && docker compose down -v >/dev/null 2>&1) || true; fi
   docker rmi "$REPO:$V1" "$REPO:$V2" "$REPO:$BAD" "$REPO:$NOMIG" >/dev/null 2>&1 || true
   rm -rf "$DIR"
@@ -35,6 +37,7 @@ done
 printf 'FROM %s\nLABEL version=%s\nCMD ["false"]\n' "$BASE" "$BAD" | docker build -q -t "$REPO:$BAD" - >/dev/null
 
 install -m 755 deploy/publish.sh "$DIR/publish.sh"
+install -m 755 deploy/backup.sh "$DIR/backup.sh"
 printf 'POSTGRES_PASSWORD=abc123\nBETTER_AUTH_SECRET=secreto-de-la-comprobacion-de-32-caracteres\nSUKI_PORT=3199\n' >"$DIR/.env"
 
 echo "== solo se acepta un commit"
@@ -90,5 +93,46 @@ if publish "$NOMIG"; then fail "publicó con la migración fallida"; fi
 echo "== una versión que no arranca acaba en error"
 if HEALTH_TRIES=5 publish "$BAD"; then fail "dio por buena una versión caída"; fi
 publish "$V1"
+
+echo "== copia diaria: llega a R2 y desde R2 se restaura"
+R2=$COMPOSE_PROJECT_NAME-r2
+docker run -d --name "$R2" --network "${COMPOSE_PROJECT_NAME}_default" --network-alias r2 "$BASE" node -e '
+const saved = new Map();
+require("node:http").createServer((req, res) => {
+  if (!String(req.headers.authorization).startsWith("AWS4-HMAC-SHA256 Credential=llave-de-copias/")) return res.writeHead(403).end();
+  const chunks = [];
+  req.on("data", (chunk) => chunks.push(chunk)).on("end", () => {
+    if (req.method === "PUT") saved.set(req.url, Buffer.concat(chunks));
+    else if (!saved.has(req.url)) return res.writeHead(404).end();
+    res.end(req.method === "GET" ? saved.get(req.url) : "");
+  });
+}).listen(9000)' >/dev/null
+sleep 2
+printf 'BACKUP_R2_ENDPOINT=http://r2:9000\nBACKUP_R2_BUCKET=copias\nBACKUP_R2_ACCESS_KEY_ID=llave-de-copias\nBACKUP_R2_SECRET_ACCESS_KEY=secreto\n' >"$DIR/backup.env"
+sql 'CREATE TABLE diaria (x int); INSERT INTO diaria VALUES (9)' >/dev/null
+"$DIR/backup.sh"
+name=$(basename "$DIR"/backups/*-diaria.dump)
+rm "$DIR/backups/$name"
+sql 'DROP TABLE diaria' >/dev/null
+"$DIR/backup.sh" bajar "$name"
+(cd "$DIR" && docker compose stop app \
+  && docker compose exec -T db dropdb -U suki --force suki \
+  && docker compose exec -T db createdb -U suki suki \
+  && docker compose exec -T db pg_restore -U suki -d suki --exit-on-error <"backups/$name")
+publish "$V1"
+[ "$(sql 'SELECT x FROM diaria')" = 9 ] || fail "la copia de R2 no devolvió los datos"
+
+echo "== la copia previa a publicar también va a R2"
+publish "$V2"
+copy=$(find "$DIR/backups" -name "*$V2.dump" | sort | tail -n 1)
+mv "$copy" "$copy.local"
+"$DIR/backup.sh" bajar "$(basename "$copy")"
+cmp -s "$copy" "$copy.local" || fail "R2 no tiene la copia previa a la publicación"
+
+echo "== sin R2 se publica igual y la copia diaria acaba en error"
+docker rm -f "$R2" >/dev/null
+publish "$V1"
+[ "$(running)" = "$V1" ] || fail "una caída de R2 frenó la publicación"
+if "$DIR/backup.sh" 2>/dev/null; then fail "dio por buena una copia que no llegó a R2"; fi
 
 echo "OK"
