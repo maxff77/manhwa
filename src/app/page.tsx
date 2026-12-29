@@ -1,4 +1,5 @@
 import { ProgressBar } from "@heroui/react";
+import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 
 import { CoverCard } from "@/components/cover-card";
@@ -20,6 +21,12 @@ import { getSession } from "@/lib/session";
 // base del build (.env) y sirve ese HTML aunque el runtime apunte a otra base
 // (medido: la home mostraba Series de desarrollo con la base de test vacía).
 export const dynamic = "force-dynamic";
+
+export const metadata: Metadata = {
+  title: { absolute: "Suki: leer manhwa en español" },
+  description: "Lee manhwa en español en Suki: los últimos Capítulos, tu Biblioteca y lectura sin conexión.",
+  alternates: { canonical: "/" },
+};
 
 const LATEST_SIZE = 20;
 const CONTINUE_SIZE = 10;

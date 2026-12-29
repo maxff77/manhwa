@@ -2,7 +2,11 @@ import type { Metadata } from "next";
 
 import { CONTACT_EMAIL, LegalPage } from "@/components/legal-page";
 
-export const metadata: Metadata = { title: "Contacto" };
+export const metadata: Metadata = {
+  title: "Contacto",
+  description: "Cómo escribir a Suki y cómo pedir la retirada de una obra.",
+  alternates: { canonical: "/contacto" },
+};
 
 export default function ContactPage() {
   const email = <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a>;

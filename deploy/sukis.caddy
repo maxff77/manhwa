@@ -5,3 +5,8 @@ sukis.net {
 		header_up X-Forwarded-For {remote_host}
 	}
 }
+
+# Un solo dominio para Google y para las sesiones.
+www.sukis.net {
+	redir https://sukis.net{uri} permanent
+}

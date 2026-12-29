@@ -35,6 +35,11 @@ const nextConfig: NextConfig = {
         source: "/:path*",
         headers: [{ key: "Content-Security-Policy", value: csp }],
       },
+      // Fuera de Google: cuenta, zonas personales, enlaces compartidos y el lector.
+      ...[
+        "/:section(entrar|registro|recuperar|restablecer|biblioteca|ajustes|moderacion|gustos|compartida|~offline|~reader)/:path*",
+        "/series/:slug/capitulo/:externalId",
+      ].map((source) => ({ source, headers: [{ key: "X-Robots-Tag", value: "noindex" }] })),
     ];
   },
 };

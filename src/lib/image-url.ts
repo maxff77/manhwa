@@ -1,3 +1,5 @@
+import { SITE_URL } from "./site";
+
 /** Solo una URL absoluta http(s) se puede pedir a la Fuente. */
 export const isWebUrl = (url: string) => URL.canParse(url) && /^https?:/.test(url);
 
@@ -17,14 +19,9 @@ export const coverOf = (slug: string, source: string | null) => (source ? coverU
 export const ownCovers = <T extends { slug: string; coverUrl: string | null }>(rows: T[]) =>
   rows.map((row) => ({ ...row, coverUrl: coverOf(row.slug, row.coverUrl) }));
 
-/**
- * URL absoluta de la portada propia (og:image exige absoluta).
- * ponytail: reutiliza BETTER_AUTH_URL como origen del sitio y cae a localhost si
- * falta; en producción sin esa variable og:image apuntaría a localhost. Una
- * variable propia (p. ej. SITE_URL) si el origen público llega a diferir.
- */
+/** URL absoluta de la portada propia (og:image exige absoluta). */
 export const coverAbsoluteUrl = (slug: string) =>
-  new URL(coverUrl(slug), process.env.BETTER_AUTH_URL ?? "http://localhost:3000").href;
+  new URL(coverUrl(slug), SITE_URL).href;
 
 /** Deja en el registro qué URL de origen falló y por qué (status o error de red). */
 export function logImageFailure(sourceUrl: string, upstream: Response | Error) {

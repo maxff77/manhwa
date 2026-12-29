@@ -3,7 +3,11 @@ import NextLink from "next/link";
 
 import { CONTACT_EMAIL, LegalPage } from "@/components/legal-page";
 
-export const metadata: Metadata = { title: "Privacidad" };
+export const metadata: Metadata = {
+  title: "Privacidad",
+  description: "Qué datos guarda Suki y cómo borrar tu cuenta.",
+  alternates: { canonical: "/privacidad" },
+};
 
 // BORRADOR (#94): lo revisa el operador antes de producción. Describe lo que
 // guarda el código hoy; si cambia el esquema o un proveedor, cambia este texto.

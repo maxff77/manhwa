@@ -2,6 +2,8 @@ import { ReticleDev } from './reticle-dev';
 import type { Metadata, Viewport } from "next";
 import { Geist } from "next/font/google";
 
+import { SITE_URL } from "@/lib/site";
+
 import { Providers } from "./providers";
 import "./globals.css";
 
@@ -12,6 +14,7 @@ const geist = Geist({
 });
 
 export const metadata: Metadata = {
+  metadataBase: new URL(SITE_URL),
   title: {
     default: "Suki",
     template: "%s · Suki",
@@ -19,7 +22,7 @@ export const metadata: Metadata = {
   description: "Catálogo, lector webtoon y biblioteca personal de manhwa en español.",
   manifest: "/manifest.webmanifest",
   appleWebApp: { capable: true, title: "Suki", statusBarStyle: "default" },
-  icons: { apple: "/apple-touch-icon.png" },
+  icons: { icon: "/icon.svg", apple: "/apple-touch-icon.png" },
 };
 
 // theme-color por modo, convertido de los tokens de globals.css a sRGB:

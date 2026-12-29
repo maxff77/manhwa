@@ -17,6 +17,7 @@ import { prisma } from "@/lib/db";
 import { STATUS_LABEL, chapterNumber, genreLabel, timeAgo } from "@/lib/format";
 import { coverAbsoluteUrl, coverOf } from "@/lib/image-url";
 import { getSession } from "@/lib/session";
+import { SITE_URL } from "@/lib/site";
 import { getSourceAdapter } from "@/sources/registry";
 import { SourceError } from "@/sources/types";
 
@@ -30,14 +31,21 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
   const { slug } = await params;
   const serie = await prisma.series.findUnique({
     where: { slug },
-    select: { title: true, synopsis: true, coverSourceUrl: true, deletedAt: true },
+    select: {
+      title: true,
+      synopsis: true,
+      coverSourceUrl: true,
+      deletedAt: true,
+      _count: { select: { chapters: true } },
+    },
   });
   // #44: una Serie retirada no ofrece ni vista previa al compartir.
   if (!serie || serie.deletedAt) return {};
   // La portada viaja en la vista previa al compartir el enlace.
   return {
-    title: serie.title,
-    description: serie.synopsis?.slice(0, 160),
+    title: `${serie.title}: capítulos en español`,
+    description: seriesDescription(serie.title, serie._count.chapters, serie.synopsis),
+    alternates: { canonical: seriesPath(slug) },
     openGraph: serie.coverSourceUrl ? { images: [coverAbsoluteUrl(slug)] } : undefined,
   };
 }
@@ -135,7 +143,7 @@ export default async function SeriesPage({ params }: Params) {
   const read = target && {
     href: chapterHref(target.externalId),
     label: at ? `${verb}: Capítulo ${targetNumber}` : "Empezar a leer",
-    short: at ? `Cap. ${targetNumber}` : "Empezar",
+    short: at ? `Cap. ${targetNumber}` : "Leer",
   };
 
   const dates = chapters.flatMap((c) => (c.publishedAt ? [c.publishedAt.getTime()] : []));
@@ -154,8 +162,22 @@ export default async function SeriesPage({ params }: Params) {
   ));
   const picks = chapters.map((c) => ({ id: c.id, externalId: c.externalId, number: c.number }));
 
+  // Ficha para buscadores. `<` escapado: el título y la sinopsis vienen de la Fuente.
+  const jsonLd = JSON.stringify({
+    "@context": "https://schema.org",
+    "@type": "CreativeWorkSeries",
+    name: serie.title,
+    url: new URL(seriesPath(serie.slug), SITE_URL).href,
+    image: cover ? coverAbsoluteUrl(serie.slug) : undefined,
+    description: synopsis || undefined,
+    genre: serie.genres.map(genreLabel),
+    author: serie.authors.map((name) => ({ "@type": "Person", name })),
+    inLanguage: "es",
+  }).replace(/</g, "\\u003c");
+
   return (
     <div className="serie flex min-h-dvh flex-col">
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd }} />
       {/* La portada, enorme y desenfocada, tiñe toda la página; el velo garantiza el contraste. */}
       <div aria-hidden="true" className="serie-wash">
         {cover ? (
@@ -364,6 +386,17 @@ export default async function SeriesPage({ params }: Params) {
       <SiteFooter />
     </div>
   );
+}
+
+const seriesPath = (slug: string) => `/series/${encodeURIComponent(slug)}`;
+
+/** Unos 160 caracteres, cortados entre palabras. */
+function seriesDescription(title: string, chapters: number, synopsis: string | null): string {
+  const text = [`Lee ${title} en español en Suki.`, chapters > 0 ? `${capitulos(chapters)}.` : "", synopsis ?? ""]
+    .join(" ")
+    .replace(/\s+/g, " ")
+    .trim();
+  return text.length <= 160 ? text : `${text.slice(0, 160).replace(/\s+\S*$/, "")}…`;
 }
 
 const NEW_MS = 7 * 24 * 60 * 60_000;

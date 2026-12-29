@@ -1,4 +1,5 @@
 import { buttonVariants, linkVariants } from "@heroui/styles";
+import type { Metadata } from "next";
 import NextLink from "next/link";
 
 import { CatalogSearch } from "@/components/catalog-search";
@@ -28,6 +29,28 @@ async function loadGenres(): Promise<string[]> {
     GROUP BY g ORDER BY count(*) DESC, g ASC
   `;
   return rows.map((row) => row.genre);
+}
+
+// Solo se indexan el Catálogo y sus páginas: cada filtro o búsqueda repite contenido.
+export async function generateMetadata({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}): Promise<Metadata> {
+  const params = await searchParams;
+  const filtered = [params.q, params.genre, params.status].some((value) => [value ?? []].flat().some(Boolean));
+  const requested = Math.max(1, Math.trunc(Number([params.page ?? []].flat()[0])) || 1);
+  // Una página fuera de rango muestra la última: el título y el canonical dicen la misma.
+  const page = filtered
+    ? requested
+    : Math.min(requested, Math.max(1, Math.ceil((await catalogStats()).total / PAGE_SIZE)));
+  return {
+    title: page > 1 ? `Catálogo, página ${page}` : "Catálogo de Series en español",
+    description: "Todas las Series de Suki en español. Busca por título o filtra por género y estado.",
+    ...(filtered
+      ? { robots: { index: false } }
+      : { alternates: { canonical: page > 1 ? `/catalogo?page=${page}` : "/catalogo" } }),
+  };
 }
 
 export default async function CatalogPage({
