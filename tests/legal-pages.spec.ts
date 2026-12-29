@@ -1,7 +1,7 @@
 import { expect, test } from "./support/db";
 import { seedSeries } from "./support/seed";
 
-// #94: contacto y privacidad, públicas y alcanzables desde la app.
+// #94 y #104: contacto, privacidad y términos, públicas y alcanzables desde la app.
 
 test("contacto carga sin sesión y explica cómo pedir una retirada", async ({ page }) => {
   const response = await page.goto("/contacto");
@@ -22,11 +22,21 @@ test("privacidad carga sin sesión y dice qué se guarda y cómo borrar la cuent
   await expect(page.getByRole("heading", { name: "Cómo borrar tu cuenta" })).toBeVisible();
 });
 
+test("términos carga sin sesión, con título propio, canonical y en el sitemap", async ({ page, request }) => {
+  const response = await page.goto("/terminos");
+  expect(response?.status()).toBe(200);
+  await expect(page.getByRole("heading", { level: 1, name: "Términos" })).toBeVisible();
+  await expect(page).toHaveTitle("Términos · Suki");
+  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute("href", /\/terminos$/);
+  expect(await (await request.get("/sitemap.xml")).text()).toContain("/terminos</loc>");
+});
+
 for (const from of ["/", "/catalogo", "/entrar"]) {
-  test(`desde ${from} se llega a las dos páginas`, async ({ page }) => {
+  test(`desde ${from} se llega a las tres páginas`, async ({ page }) => {
     for (const [name, path] of [
       ["Contacto", "/contacto"],
       ["Privacidad", "/privacidad"],
+      ["Términos", "/terminos"],
     ]) {
       await page.goto(from);
       await page.getByRole("contentinfo").getByRole("link", { name }).click();
@@ -42,3 +52,17 @@ test("desde una Serie se llega a contacto, también con la barra fija", async ({
   await page.getByRole("contentinfo").getByRole("link", { name: "Contacto" }).click();
   await expect(page).toHaveURL("/contacto");
 });
+
+for (const from of ["/registro", "/entrar"]) {
+  test(`${from} avisa de qué se acepta, con un enlace a cada página`, async ({ page }) => {
+    for (const [name, path] of [
+      ["Términos", "/terminos"],
+      ["Privacidad", "/privacidad"],
+    ]) {
+      await page.goto(from);
+      const notice = page.getByRole("main").getByText("Al continuar aceptas los Términos y la Privacidad");
+      await notice.getByRole("link", { name }).click();
+      await expect(page).toHaveURL(path);
+    }
+  });
+}

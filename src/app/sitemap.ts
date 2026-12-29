@@ -15,6 +15,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     "/catalogo",
     "/contacto",
     "/privacidad",
+    "/terminos",
     ...series.map((serie) => `/series/${encodeURIComponent(serie.slug)}`),
   ];
   return paths.map((path) => ({ url: new URL(path, SITE_URL).href }));

@@ -1,7 +1,7 @@
 import { SiteFooter } from "@/components/site-footer";
 import { SiteHeader } from "@/components/site-header";
 
-/** Armazón de las páginas de texto: contacto y privacidad (#94). */
+/** Armazón de las páginas de texto: contacto, privacidad (#94) y términos (#104). */
 export function LegalPage({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <div className="flex min-h-dvh flex-col">

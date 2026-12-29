@@ -76,6 +76,9 @@ async function sendVerification(email: string): Promise<string | null> {
   return result.error ? mensaje(codeOf(result.error)) : null;
 }
 
+const LEGAL_LINK =
+  "rounded-sm underline underline-offset-4 outline-none hover:text-foreground focus-visible:status-focused";
+
 type Pending = "email" | "google" | "discord" | "verify" | null;
 
 export function AuthForm({ mode }: { mode: "registro" | "login" }) {
@@ -356,6 +359,19 @@ export function AuthForm({ mode }: { mode: "registro" | "login" }) {
             {registro ? "Crear cuenta" : "Entrar"}
           </Button>
         </Form>
+
+        {/* #104: la aceptación es solo este aviso; cubre también Google y Discord. */}
+        <p className="text-center text-sm text-pretty text-muted">
+          Al continuar aceptas los{" "}
+          <NextLink href="/terminos" className={LEGAL_LINK}>
+            Términos
+          </NextLink>{" "}
+          y la{" "}
+          <NextLink href="/privacidad" className={LEGAL_LINK}>
+            Privacidad
+          </NextLink>
+          .
+        </p>
 
         <p className="text-center text-sm text-muted">
           {registro ? "¿Ya tienes cuenta? " : "¿No tienes cuenta? "}
