@@ -37,13 +37,13 @@ export default function TermsPage() {
       <p>Sobre los Comentarios, un Moderador puede:</p>
       <ul>
         <li>Dejar un Comentario oculto: sale de la vista pública, junto con sus Respuestas, y se puede restaurar.</li>
-        <li>Dejarlo como Comentario eliminado: se retira de forma permanente y, si tiene Respuestas, queda un aviso en su lugar.</li>
+        <li>Dejarlo como Comentario eliminado: se retira de forma permanente. Si estaba a la vista y tiene Respuestas que se ven, en su lugar queda el texto «Comentario eliminado».</li>
         <li>Ponerte un Bloqueo de comentarios: no puedes publicar ni editar Comentarios, y los tuyos se ocultan. Si se quita el bloqueo, esos Comentarios no se restauran solos.</li>
       </ul>
 
       <h2>De dónde vienen las Series</h2>
       <p>
-        Las Series vienen de fuentes externas y pertenecen a sus titulares. Si tienes los derechos de una obra y quieres que la retiremos, mira cómo pedir la retirada en <NextLink href="/contacto">Contacto</NextLink>.
+        Las Series vienen de Fuentes externas y pertenecen a sus titulares. Si tienes los derechos de una obra y quieres que la retiremos, mira cómo pedir la retirada en <NextLink href="/contacto">Contacto</NextLink>.
       </p>
 
       <h2>El servicio</h2>

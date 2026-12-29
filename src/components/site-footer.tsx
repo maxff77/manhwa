@@ -1,6 +1,8 @@
 import NextLink from "next/link";
 
-const LINK = "relative after:absolute after:-inset-x-2 after:-inset-y-3 rounded-sm underline underline-offset-4 outline-none hover:text-foreground focus-visible:status-focused";
+import { TEXT_LINK } from "@/components/text-link";
+
+const LINK = `relative after:absolute after:-inset-x-2 after:-inset-y-3 ${TEXT_LINK}`;
 
 /** Pie con contacto, privacidad (#94) y términos (#104). No va en el lector. */
 export function SiteFooter() {

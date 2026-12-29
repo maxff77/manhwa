@@ -21,6 +21,7 @@ import {
   ErrorAlert,
   PasswordField,
 } from "@/components/auth-parts";
+import { TEXT_LINK } from "@/components/text-link";
 import { authClient } from "@/lib/auth-client";
 
 /** Traduce los códigos de Better Auth y del callback OAuth a mensajes del producto (#26, #27). */
@@ -75,9 +76,6 @@ async function sendVerification(email: string): Promise<string | null> {
   });
   return result.error ? mensaje(codeOf(result.error)) : null;
 }
-
-const LEGAL_LINK =
-  "rounded-sm underline underline-offset-4 outline-none hover:text-foreground focus-visible:status-focused";
 
 type Pending = "email" | "google" | "discord" | "verify" | null;
 
@@ -341,7 +339,7 @@ export function AuthForm({ mode }: { mode: "registro" | "login" }) {
               labelAction={
                 <NextLink
                   href="/recuperar"
-                  className="rounded-sm text-sm text-muted underline underline-offset-4 outline-none hover:text-foreground focus-visible:status-focused"
+                  className={`text-sm text-muted ${TEXT_LINK}`}
                 >
                   ¿Olvidaste tu contraseña?
                 </NextLink>
@@ -363,11 +361,11 @@ export function AuthForm({ mode }: { mode: "registro" | "login" }) {
         {/* #104: la aceptación es solo este aviso; cubre también Google y Discord. */}
         <p className="text-center text-sm text-pretty text-muted">
           Al continuar aceptas los{" "}
-          <NextLink href="/terminos" className={LEGAL_LINK}>
+          <NextLink href="/terminos" className={TEXT_LINK}>
             Términos
           </NextLink>{" "}
           y la{" "}
-          <NextLink href="/privacidad" className={LEGAL_LINK}>
+          <NextLink href="/privacidad" className={TEXT_LINK}>
             Privacidad
           </NextLink>
           .
@@ -377,7 +375,7 @@ export function AuthForm({ mode }: { mode: "registro" | "login" }) {
           {registro ? "¿Ya tienes cuenta? " : "¿No tienes cuenta? "}
           <NextLink
             href={`${registro ? "/entrar" : "/registro"}${keepNext}`}
-            className="rounded-sm font-medium text-foreground underline underline-offset-4 outline-none focus-visible:status-focused"
+            className={`font-medium text-foreground ${TEXT_LINK}`}
           >
             {registro ? "Entrar" : "Crear cuenta"}
           </NextLink>
