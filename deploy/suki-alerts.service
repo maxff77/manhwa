@@ -1,0 +1,15 @@
+# Alertas (#101). Al instalar, cambiar DIR y USUARIO.
+[Unit]
+Description=Alertas de Suki
+After=docker.service
+Requires=docker.service
+
+[Service]
+Type=oneshot
+User=USUARIO
+WorkingDirectory=DIR
+# Espera a que termine una publicación en curso: no correr código nuevo sin migrar.
+ExecStartPre=/usr/bin/flock .lock true
+# El límite va dentro del contenedor: cortar solo el cliente puede dejarlo corriendo.
+ExecStart=/usr/bin/docker compose run --rm -T app timeout -k 30s 10m npm run alerts:poll
+TimeoutStartSec=40min

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Ensaya deploy/publish.sh (#98) con la imagen que deja check-image.sh: publicar, copiar la
 # base antes de migrar, volver atrás y fallar en rojo. Y deploy/backup.sh (#99) contra un R2
-# falso: copiar, subir, bajar y restaurar.
+# falso: copiar, subir, bajar y restaurar. Y la orden de las tareas programadas (#101).
 set -euo pipefail
 cd "$(dirname "$0")/.."
 unset SSH_ORIGINAL_COMMAND
@@ -98,6 +98,13 @@ if publish "$NOMIG"; then fail "publicó con la migración fallida"; fi
 echo "== una versión que no arranca acaba en error"
 if HEALTH_TRIES=5 publish "$BAD"; then fail "dio por buena una versión caída"; fi
 publish "$V1"
+
+echo "== la orden de las tareas programadas corre sobre lo publicado"
+# La del archivo de systemd, con las Alertas: con la base vacía no llaman a la Fuente.
+job=$(sed -n 's|^ExecStart=/usr/bin/||p' deploy/suki-alerts.service)
+[ -n "$job" ] || fail "no hay orden para las tareas programadas"
+out=$(cd "$DIR" && $job)
+grep -q '"event":"done"' <<<"$out" || fail "las Alertas no terminaron"
 
 echo "== copia diaria: llega a R2 y desde R2 se restaura"
 R2=$COMPOSE_PROJECT_NAME-r2

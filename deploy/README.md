@@ -54,7 +54,10 @@ por correo. Si R2 falla al publicar, se publica igual.
 
 Con el nombre del objeto (se ve en el panel de R2), bajarlo y restaurarlo. Se pierde lo escrito
 desde esa copia. `SHA` es la versión que debe quedar corriendo. Antes, parar las tareas
-programadas, si las hay, para que no escriban a medias:
+programadas y las pasadas en curso, para que no escriban a medias:
+`systemctl stop suki-alerts.timer suki-catalog.timer suki-alerts suki-catalog`, y comprobar que
+`docker ps --filter label=com.docker.compose.oneoff=True --filter label=com.docker.compose.project=suki`
+no liste nada. Al terminar, `systemctl start suki-alerts.timer suki-catalog.timer`.
 
 ```bash
 ssh HOST 'DIR/backup.sh bajar ARCHIVO.dump'
@@ -66,6 +69,37 @@ vez y después restaurar.
 
 `scripts/check-publish.sh` ensaya estos pasos (bajar y restaurar) contra un R2 falso, sin SSH
 ni `flock`.
+
+## Tareas programadas (#101)
+
+Las Alertas corren cada 5 minutos y el Catálogo a diario (05:00 UTC), con la versión publicada.
+
+1. Copiar `suki-alerts.service` y `suki-catalog.service` (cambiando `DIR` y `USUARIO`, el mismo
+   de las copias) y sus dos `.timer` a `/etc/systemd/system/`, y `systemctl daemon-reload`.
+2. Primera carga del Catálogo, a mano: `systemctl start --no-block suki-catalog` y seguirla con
+   `journalctl -fu suki-catalog`. Terminó bien si aparece `"event":"done"`, que dice cuántas
+   Series fallaron (`failed`). Revisar que la Fuente no bloqueó:
+   `journalctl -u suki-catalog | grep -E 'BLOCKED|fatal|lock-busy'` no debe devolver nada
+   (`lock-busy` es que ya había otra carga y esta no hizo nada). La carga solo consulta la API:
+   abrir además en el sitio varias portadas y Capítulos para ver que las imágenes cargan.
+   Si se corta, relanzar: sigue donde iba.
+3. `systemctl enable --now suki-alerts.timer suki-catalog.timer`.
+
+Si una pasada falla, la unidad queda en `failed` (`systemctl --failed`); nadie avisa por correo.
+Las Alertas terminan bien aunque fallen Series: mirar `failed` y `BLOCKED` en
+`journalctl -u suki-alerts`.
+
+## Aviso de caídas y Moderador (#101)
+
+1. En un servicio externo de vigilancia (por ejemplo, el plan gratuito de UptimeRobot): un
+   monitor HTTPS a `https://sukis.net/api/health` con aviso al correo del operador.
+2. Con la cuenta del operador ya registrada en el sitio:
+
+   ```bash
+   ssh HOST 'cd DIR && docker compose exec -T db psql -U suki -d suki -c "UPDATE users SET role = \$\$MODERATOR\$\$ WHERE email = \$\$CORREO\$\$"'
+   ```
+
+   Debe responder `UPDATE 1`; con `UPDATE 0`, revisar el correo (en minúsculas).
 
 ## Volver a la versión anterior
 
@@ -83,12 +117,12 @@ tolera, restaurar la copia previa (se pierde lo escrito desde entonces):
 ssh HOST 'cd DIR && flock .lock sh -c "docker compose stop app && docker compose exec -T db dropdb -U suki --force suki && docker compose exec -T db createdb -U suki suki && docker compose exec -T db pg_restore -U suki -d suki --exit-on-error < backups/ARCHIVO.dump" && ./publish.sh SHA'
 ```
 
-Antes de restaurar: parar las tareas programadas, si las hay, para que no escriban a medias.
+Antes de restaurar: parar las tareas programadas, como arriba.
 El SHA del nombre de la copia es el de la versión que se estaba publicando al hacerla, no el de
 la versión a la que se vuelve. Una migración que falló a medias bloquea las siguientes: hay que
 restaurar la copia o resolverla con `prisma migrate resolve`.
 
-El ensayo de publicar, volver atrás, copiar y restaurar es `scripts/check-publish.sh` (corre en cada push).
+El ensayo de publicar, volver atrás, copiar y restaurar, y de la orden de las tareas programadas, es `scripts/check-publish.sh` (corre en cada push).
 
 ## Correo, login social, imágenes y push (#100)
 
@@ -109,7 +143,8 @@ Las claves van en `DIR/.env` del servidor, nunca en el repositorio. Para aplicar
 5. **Push.** `npx web-push generate-vapid-keys`, una sola vez: cambiarlas invalida las suscripciones.
    Variables: `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT=mailto:contacto@sukis.net`.
 
-Probar en `https://sukis.net`: registro y restablecer contraseña (llegan los dos correos); entrar con
+Probar en `https://sukis.net`: registro y restablecer contraseña (llegan los dos correos); leer un
+Capítulo entero; publicar un Comentario; entrar con
 Google y con Discord; adjuntar una imagen a un Comentario, publicar de nuevo y ver que sigue;
 instalar la app en un teléfono, activar el push de Comentarios y responderle desde otra cuenta.
 Las Alertas de Capítulos necesitan las tareas programadas (#101).

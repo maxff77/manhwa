@@ -1,0 +1,10 @@
+[Unit]
+Description=Catálogo de Suki a diario
+
+[Timer]
+OnCalendar=*-*-* 05:00:00 UTC
+# Si el servidor estaba apagado a esa hora, se hace al arrancar.
+Persistent=true
+
+[Install]
+WantedBy=timers.target
