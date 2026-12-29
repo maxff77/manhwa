@@ -29,12 +29,17 @@ fail() { echo "FALLO: $1" >&2; exit 1; }
 running() { (cd "$DIR" && docker inspect "$(docker compose ps -q app)" --format '{{index .Config.Labels "version"}}'); }
 sql() { (cd "$DIR" && docker compose exec -T db psql -U suki -d suki -tAc "$1"); }
 copies() { find "$DIR/backups" -name '*.dump' | wc -l | tr -d ' '; }
-publish() { "$DIR/publish.sh" "$@"; }
+# La limpieza de publish.sh deja 3 imágenes y en el ensayo no hay registro de donde volver a
+# bajarlas: se reponen antes de cada publicación.
+versions() {
+  for v in "$V1" "$V2"; do
+    printf 'FROM %s\nLABEL version=%s\n' "$BASE" "$v" | docker build -q -t "$REPO:$v" - >/dev/null
+  done
+  printf 'FROM %s\nLABEL version=%s\nCMD ["false"]\n' "$BASE" "$BAD" | docker build -q -t "$REPO:$BAD" - >/dev/null
+}
+publish() { versions; "$DIR/publish.sh" "$@"; }
 
-for v in "$V1" "$V2"; do
-  printf 'FROM %s\nLABEL version=%s\n' "$BASE" "$v" | docker build -q -t "$REPO:$v" - >/dev/null
-done
-printf 'FROM %s\nLABEL version=%s\nCMD ["false"]\n' "$BASE" "$BAD" | docker build -q -t "$REPO:$BAD" - >/dev/null
+versions
 
 install -m 755 deploy/publish.sh "$DIR/publish.sh"
 install -m 755 deploy/backup.sh "$DIR/backup.sh"
