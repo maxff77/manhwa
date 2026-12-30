@@ -3,7 +3,12 @@
 import { toast } from "@heroui/react";
 import { useEffect } from "react";
 
-import { failedMessage, listDownloadQueue, resumeDownloadQueue } from "@/lib/download-queue";
+import {
+  failedMessage,
+  listDownloadQueue,
+  resumeDownloadQueue,
+  setQueueNotifier,
+} from "@/lib/download-queue";
 import { preloadNext } from "@/lib/downloads";
 import { flushProgress } from "@/lib/progress-queue";
 
@@ -19,11 +24,24 @@ export function Preload() {
     void listDownloadQueue()
       .then((pending) => (pending.length === 0 ? preloadNext() : undefined))
       .catch(() => {});
+    setQueueNotifier({
+      failed: (count) => toast.danger(failedMessage(count), { timeout: 10000 }),
+      // Cuota llena (#35): rechazo claro con botón a Descargas para liberar espacio.
+      quota: () =>
+        toast.danger("No hay espacio en este dispositivo para guardar la Descarga", {
+          timeout: 10000,
+          actionProps: {
+            children: "Descargas",
+            variant: "secondary",
+            onPress: () => {
+              window.location.assign("/biblioteca#descargas");
+            },
+          },
+        }),
+    });
     // #56: la cola de descarga guardada continúa sola con un aviso visible.
-    void resumeDownloadQueue(
-      (count) =>
-        toast(count === 1 ? "Retomando la descarga de 1 Capítulo" : `Retomando la descarga de ${count} Capítulos`),
-      (count) => toast.danger(failedMessage(count), { timeout: 10000 }),
+    void resumeDownloadQueue((count) =>
+      toast(count === 1 ? "Retomando la descarga de 1 Capítulo" : `Retomando la descarga de ${count} Capítulos`),
     ).catch(() => {});
     void flushProgress();
     const onVisible = () => {

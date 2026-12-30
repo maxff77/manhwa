@@ -1,18 +1,11 @@
 "use client";
 
-import { Button, Checkbox, toast } from "@heroui/react";
+import { Button, Checkbox } from "@heroui/react";
 import { createContext, useContext, useEffect, useRef, useState } from "react";
 
-import {
-  type DownloadRecord,
-  downloadChapter,
-  listDownloads,
-  markFailed,
-  newDownload,
-  purgeEpoch,
-} from "@/lib/downloads";
+import { type DownloadRecord, useDownloads } from "@/lib/downloads";
 import { offerInstall } from "@/lib/install";
-import { dequeueDownloads, enqueueDownloads, failedMessage } from "@/lib/download-queue";
+import { addDownloads, cancelDownloads, useDownloadQueue } from "@/lib/download-queue";
 import { chapterNumber } from "@/lib/format";
 
 /**
@@ -30,7 +23,7 @@ type Selection = {
   pending: number;
   /** Manifiesto local por `chapterId`: el estado no consulta a la Fuente. */
   records: ReadonlyMap<string, DownloadRecord>;
-  /** Avance total de la cola en curso, o null si no hay descarga. */
+  /** Avance total de la Cola si lleva Capítulos de esta Serie, o null. */
   running: { done: number; total: number } | null;
   toggle: (number: number) => void;
   /** Atajos: reemplazan la selección por los números dados. */
@@ -72,24 +65,14 @@ export function SelectionProvider({
 }) {
   const [active, setActive] = useState(false);
   const [selected, setSelected] = useState<ReadonlySet<number>>(() => new Set());
-  const [records, setRecords] = useState<ReadonlyMap<string, DownloadRecord>>(() => new Map());
-  const [running, setRunning] = useState<{ done: number; total: number } | null>(null);
   const [range, setRange] = useState<{ anchor: number | null } | null>(null);
-  const cancelled = useRef(false);
-
   // El estado por Capítulo se lee del dispositivo, no de la Fuente (#51).
-  useEffect(() => {
-    let alive = true;
-    void listDownloads()
-      .then((all) => {
-        if (!alive) return;
-        setRecords(new Map(all.filter((r) => r.slug === slug).map((r) => [r.chapterId, r])));
-      })
-      .catch(() => {});
-    return () => {
-      alive = false;
-    };
-  }, [slug]);
+  const records = new Map(
+    (useDownloads() ?? []).filter((r) => r.slug === slug).map((r) => [r.chapterId, r]),
+  );
+  // La Cola no es de esta página (#107): sigue al navegar y aquí solo se lee.
+  const queued = useDownloadQueue();
+  const running = queued?.slugs.has(slug) ? queued : null;
 
   const exit = () => {
     setActive(false);
@@ -98,64 +81,10 @@ export function SelectionProvider({
   };
 
   // `retrying`: Reintentar un Capítulo conserva su origen y no toca el modo ni la selección.
-  const run = async (queue: ChapterInfo[], retrying = false) => {
-    if (queue.length === 0 || running) return;
-    cancelled.current = false;
-    setRunning({ done: 0, total: queue.length });
-    const epoch = purgeEpoch();
-    // #56: la cola se guarda en el dispositivo para retomarla si se recarga la página.
-    await enqueueDownloads(slug, title, queue);
-    let failed = 0;
-    for (const [index, chapter] of queue.entries()) {
-      if (cancelled.current || epoch !== purgeEpoch()) break;
-      try {
-        const res = await fetch(
-          `/api/series/${slug}/chapters/${encodeURIComponent(chapter.externalId)}/pages`,
-        );
-        if (!res.ok) throw new Error(String(res.status));
-        const manifest = await res.json();
-        // Cancelar mientras se pedía la lista: este Capítulo ya no empieza.
-        if (cancelled.current || epoch !== purgeEpoch()) break;
-        // Una automática seleccionada pasa a manual: newDownload es manual.
-        const fresh = newDownload(slug, chapter.externalId, manifest);
-        const done = await downloadChapter(
-          retrying ? { ...fresh, origin: records.get(chapter.id)?.origin ?? "manual" } : fresh,
-          (record) => setRecords((prev) => new Map(prev).set(record.chapterId, record)),
-        );
-        // La cuota llena ya tiene su propio aviso: no cuenta otra vez en el final.
-        if (done.state === "error" && done.reason !== "cuota") failed++;
-        if (done.state === "error" && done.reason === "cuota") {
-          // Cuota llena (#35): rechazo claro con botón a Descargas para liberar espacio.
-          toast.danger("No hay espacio en este dispositivo para guardar la Descarga", {
-            timeout: 10000,
-            actionProps: {
-              children: "Descargas",
-              variant: "secondary",
-              onPress: () => {
-                window.location.assign("/biblioteca#descargas");
-              },
-            },
-          });
-        }
-      } catch {
-        // Fallo sin resultado (lista de Páginas o almacenamiento): cuenta y queda en Error.
-        failed++;
-        if (epoch !== purgeEpoch()) break;
-        const record = await markFailed(slug, chapter.externalId, chapter, title);
-        if (record) setRecords((prev) => new Map(prev).set(chapter.id, record));
-      }
-      // Terminado (listo o en Error) sale de la cola guardada: no se repite al reabrir.
-      await dequeueDownloads([chapter.id]);
-      setRunning({ done: index + 1, total: queue.length });
-    }
-    // Cancelar: lo que no llegó a empezar tampoco debe reaparecer.
-    await dequeueDownloads(queue.map((c) => c.id));
-    setRunning(null);
+  const run = async (chosen: ChapterInfo[], retrying = false) => {
+    if (chosen.length === 0 || running) return;
+    await addDownloads(slug, title, chosen, { retry: retrying });
     if (!retrying) exit();
-    // Un fallo no detiene la cola: al terminar se avisa de cuántos fallaron.
-    if (failed > 0) {
-      toast.danger(failedMessage(failed), { timeout: 10000 });
-    }
   };
 
   // Orden de lectura; las manuales ya descargadas no cuentan.
@@ -218,7 +147,7 @@ export function SelectionProvider({
       setSelected(new Set([number]));
     },
     exit: () => {
-      cancelled.current = true;
+      if (running) cancelDownloads();
       exit();
     },
     start: () => void start(),
@@ -456,7 +385,8 @@ export function SelectionBar() {
       alive = false;
     };
   }, [active, count]);
-  if (!active) return null;
+  // Al volver a la Serie con la Cola en marcha, el avance y Cancelar siguen a mano.
+  if (!active && !running) return null;
   const estimate = count * MAX_CHAPTER_BYTES;
   const warn = free !== null && estimate > free;
   const mib = (bytes: number) =>
@@ -490,9 +420,11 @@ export function SelectionBar() {
             </span>
           </p>
         ) : null}
-        <Button isDisabled={count === 0 || running !== null} onPress={start}>
-          Descargar ({count})
-        </Button>
+        {active ? (
+          <Button isDisabled={count === 0 || running !== null} onPress={start}>
+            Descargar ({count})
+          </Button>
+        ) : null}
       </div>
     </div>
     </>

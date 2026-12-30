@@ -17,18 +17,15 @@ import { useEffect, useState } from "react";
 import {
   type DownloadRecord,
   deleteDownload,
-  downloadChapter,
   formatBytes,
   getPreloadCap,
   getPreloadEnabled,
-  listDownloads,
-  markFailed,
-  newDownload,
-  purgeEpoch,
   PRELOAD_CAPS,
   setPreloadCap,
   setPreloadEnabled,
+  useDownloads,
 } from "@/lib/downloads";
+import { addDownloads, useDownloadQueue } from "@/lib/download-queue";
 import { chapterNumber } from "@/lib/format";
 import { iosWithoutInstall } from "@/lib/push-client";
 
@@ -72,7 +69,8 @@ type Confirming = { kind: "one"; row: DownloadRecord } | { kind: "series"; group
  * pide confirmación; sin selección múltiple.
  */
 export function DownloadsSection() {
-  const [rows, setRows] = useState<DownloadRecord[] | null>(null);
+  const rows = useDownloads();
+  const queue = useDownloadQueue();
   /** Lo que se está borrando ahora: un Capítulo o todas las Descargas de una Serie. */
   const [removing, setRemoving] = useState<Confirming | null>(null);
   /** Una manual nunca se borra sin confirmación (offline-pwa.md). */
@@ -88,46 +86,7 @@ export function DownloadsSection() {
     setPreload(getPreloadEnabled());
     setCap(getPreloadCap());
     setIos(iosWithoutInstall());
-    let alive = true;
-    void listDownloads()
-      .then((all) => alive && setRows(all))
-      .catch(() => alive && setRows([]));
-    return () => {
-      alive = false;
-    };
   }, []);
-
-  /** Capítulo que se está reintentando ahora (#55). */
-  const [retrying, setRetrying] = useState<string | null>(null);
-
-  const retry = async (row: DownloadRecord) => {
-    setRetrying(row.chapterId);
-    const epoch = purgeEpoch();
-    try {
-      const res = await fetch(
-        `/api/series/${row.slug}/chapters/${encodeURIComponent(row.externalId)}/pages`,
-      );
-      if (!res.ok) throw new Error(String(res.status));
-      const manifest = await res.json();
-      if (epoch !== purgeEpoch()) return;
-      const done = await downloadChapter(
-        { ...newDownload(row.slug, row.externalId, manifest), origin: row.origin },
-        (record) =>
-          setRows((prev) => prev?.map((r) => (r.chapterId === record.chapterId ? record : r)) ?? prev),
-      );
-      if (done.state === "error") {
-        toast.danger(`No se pudo descargar el Capítulo ${chapterNumber.format(row.number)}. Inténtalo de nuevo.`);
-      }
-    } catch {
-      // DESIGN.md: un fallo nunca es silencioso.
-      toast.danger(`No se pudo descargar el Capítulo ${chapterNumber.format(row.number)}. Inténtalo de nuevo.`);
-      if (epoch === purgeEpoch()) {
-        const failed = await markFailed(row.slug, row.externalId, { id: row.chapterId, number: row.number }, row.seriesTitle);
-        if (failed) setRows((prev) => prev?.map((r) => (r.chapterId === failed.chapterId ? failed : r)) ?? prev);
-      }
-    }
-    setRetrying(null);
-  };
 
   const remove = async (target: Confirming) => {
     const doomed = target.kind === "one" ? [target.row] : target.group.rows;
@@ -141,7 +100,6 @@ export function DownloadsSection() {
       );
       if (ok) gone.add(row.chapterId);
     }
-    setRows((prev) => prev?.filter((r) => !gone.has(r.chapterId)) ?? prev);
     setRemoving(null);
     // DESIGN.md: un fallo de escritura nunca es silencioso.
     if (gone.size < doomed.length) {
@@ -306,9 +264,15 @@ export function DownloadsSection() {
                         size="sm"
                         variant="secondary"
                         className="relative after:absolute after:-inset-y-1.5 after:inset-x-0 after:content-['']"
-                        isPending={retrying === row.chapterId}
-                        isDisabled={retrying !== null}
-                        onPress={() => void retry(row)}
+                        isPending={queue?.chapterIds.has(row.chapterId) ?? false}
+                        onPress={() =>
+                          void addDownloads(
+                            row.slug,
+                            row.seriesTitle,
+                            [{ id: row.chapterId, externalId: row.externalId, number: row.number }],
+                            { retry: true },
+                          )
+                        }
                         aria-label={`Reintentar la Descarga de ${row.seriesTitle}, Capítulo ${chapterNumber.format(row.number)}`}
                       >
                         Reintentar

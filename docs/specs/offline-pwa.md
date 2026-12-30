@@ -32,9 +32,10 @@ Spec del ticket [#9](https://github.com/maxff77/manhwa/issues/9). Qué funciona 
 - Sección «Descargas» en la Biblioteca, agrupada por Serie: estado por Capítulo, tamaño, uso total, «Reintentar» en los Capítulos con error y borrar. Borrar existe solo aquí: de uno en uno o «Borrar todo de esta Serie», siempre con confirmación si es manual.
 - Estados: `pendiente`, `descargando (n/m)`, `listo`, `desactualizado`, `error`.
 - **Cola de descarga** persistida en su propia base IndexedDB (separada de la de Descargas); un Capítulo a la vez, en orden de lectura, 4 imágenes en paralelo. Se retoma sola al abrir la app con un aviso visible.
-- Un fallo deja en `error` solo a ese Capítulo y la cola sigue; al terminar se avisa de cuántos fallaron. Si falla la petición del manifiesto no se crea registro: el Capítulo cuenta como fallido pero no muestra «Error» ni «Reintentar». «Cancelar» detiene lo que no ha empezado y conserva lo descargado; el Capítulo en curso termina.
+- Un fallo deja en `error` solo a ese Capítulo y la cola sigue; al terminar se avisa de cuántos fallaron. Si falla la petición del manifiesto, el Capítulo también queda en `error`, con «Reintentar». «Cancelar» detiene lo que no ha empezado y conserva lo descargado; el Capítulo en curso termina.
 - Al retomar la cola guardada, una entrada se conserva ante 5xx, 408 o 429 al pedir el manifiesto, y se saca ante cualquier otro 4xx. En una descarga lanzada desde la Serie, cualquier respuesta no OK cuenta como fallo.
 - La Precarga automática no corre mientras haya cola manual pendiente; se comprueba una sola vez al abrir la app.
+- La Cola es de la app, no de la página de la Serie (#107): sigue al navegar, admite Capítulos de varias Series y «Cancelar» la vacía entera. La Selección y la lista de Descargas leen un estado común del dispositivo que avanza en vivo.
 - La cola corre con la app abierta: Background Sync no existe en iOS ni Firefox.
 
 ## Cuota y evicción

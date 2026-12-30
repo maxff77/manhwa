@@ -1,5 +1,7 @@
 "use client";
 
+import { useSyncExternalStore } from "react";
+
 /**
  * Descargas manuales (#34, offline-pwa.md). Estado local del dispositivo:
  * el manifiesto por Capítulo vive en IndexedDB y los bytes de cada Página en
@@ -85,8 +87,42 @@ export function getDownload(chapterId: string): Promise<DownloadRecord | undefin
   return withStore("readonly", (s) => s.get(chapterId) as IDBRequest<DownloadRecord | undefined>);
 }
 
-export function putDownload(record: DownloadRecord): Promise<unknown> {
-  return withStore("readwrite", (s) => s.put({ ...record, updatedAt: Date.now() }));
+export async function putDownload(record: DownloadRecord): Promise<void> {
+  await withStore("readwrite", (s) => s.put({ ...record, updatedAt: Date.now() }));
+  changed();
+}
+
+/**
+ * Fuente única del estado de Descargas para la interfaz (#107): toda escritura
+ * pasa por `putDownload` o `deleteDownload`, que avisan a quien esté leyendo.
+ * ponytail: solo esta pestaña; otra necesitaría BroadcastChannel.
+ */
+let snapshot: DownloadRecord[] | null = null;
+const listeners = new Set<() => void>();
+let reads = 0;
+
+async function refresh() {
+  const read = ++reads;
+  const rows = await listDownloads().catch(() => null);
+  // Una lectura más nueva manda sobre esta.
+  if (read !== reads) return;
+  snapshot = rows ?? snapshot ?? [];
+  for (const listener of listeners) listener();
+}
+
+function changed() {
+  if (snapshot !== null || listeners.size > 0) void refresh();
+}
+
+function subscribe(listener: () => void) {
+  listeners.add(listener);
+  void refresh();
+  return () => void listeners.delete(listener);
+}
+
+/** Las Descargas del dispositivo, al día; null hasta la primera lectura. */
+export function useDownloads(): DownloadRecord[] | null {
+  return useSyncExternalStore(subscribe, () => snapshot, () => null);
 }
 
 /** Registro inicial de un Capítulo aún sin descargar, a partir del manifiesto. */
@@ -159,9 +195,6 @@ export async function reconcileDownload(
   return stale;
 }
 
-/** Cambios de estado durante la descarga; el llamador los pinta. */
-export type Progress = (record: DownloadRecord) => void;
-
 const PARALLEL = 4;
 
 /**
@@ -186,12 +219,9 @@ export const purgeEpoch = () => purges;
  * su tamaño real medido del cuerpo: Next sirve el proxy con chunked y sin
  * Content-Length (medido en tests/offline-pages.spec.ts).
  */
-export function downloadChapter(
-  record: DownloadRecord,
-  onProgress: Progress = () => {},
-): Promise<DownloadRecord> {
+export function downloadChapter(record: DownloadRecord): Promise<DownloadRecord> {
   const epoch = purges;
-  const run = queue.then(() => downloadNow(record, onProgress, epoch));
+  const run = queue.then(() => downloadNow(record, epoch));
   // Un fallo no debe bloquear la siguiente Descarga de la cola.
   queue = run.catch(() => {});
   return run;
@@ -199,7 +229,6 @@ export function downloadChapter(
 
 async function downloadNow(
   record: DownloadRecord,
-  onProgress: Progress,
   epoch: number,
 ): Promise<DownloadRecord> {
   const purged = () => epoch !== purges;
@@ -222,7 +251,6 @@ async function downloadNow(
   let current: DownloadRecord = { ...record, state: "descargando", bytes: 0 };
   if (purged()) return record;
   await putDownload(current);
-  onProgress(current);
   const pending = [] as DownloadPage[];
   for (const page of record.pages) {
     const hit = await cache.match(pageKey(page.id));
@@ -266,7 +294,6 @@ async function downloadNow(
         );
         current = { ...current, done: current.done + 1, bytes: current.bytes + blob.size };
         await putDownload(current);
-        onProgress(current);
       } catch (error) {
         failed = true;
         // Cuota llena (#35): se distingue de un fallo de red para dar un rechazo claro.
@@ -283,7 +310,6 @@ async function downloadNow(
   // Cortada por la purga, no fallida: sin estado "error" el llamador no avisa de un fallo.
   if (purged()) return record;
   await putDownload(current);
-  onProgress(current);
   return current;
 }
 
@@ -295,6 +321,7 @@ export async function deleteDownload(chapterId: string): Promise<void> {
     await Promise.all(record.pages.map((p) => cache.delete(pageKey(p.id))));
   }
   await withStore("readwrite", (s) => s.delete(chapterId));
+  changed();
 }
 
 /** Cierre de sesión explícito (offline-pwa.md): se purgan todas las Descargas. */

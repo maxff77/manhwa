@@ -172,6 +172,87 @@ test("recargar a mitad de descarga continúa la cola con un aviso visible", asyn
   }
 });
 
+/** Pide la descarga de todos los Capítulos de la Serie y espera a que el 1 esté listo. */
+async function descargarTodos(page: import("@playwright/test").Page, count: number) {
+  await page.goto("/");
+  await waitForServiceWorker(page);
+  await page.goto(SERIE);
+  await page.getByRole("button", { name: "Seleccionar", exact: true }).click();
+  await page.getByRole("button", { name: "Todos", exact: true }).click();
+  await page.getByTestId("descarga-barra").getByRole("button", { name: `Descargar (${count})` }).click();
+  await expect(page.getByTestId("capitulo-estado-capitulo-1")).toContainText("Descargado", {
+    timeout: 20_000,
+  });
+}
+
+test("al salir de la Serie y volver se ven el avance y Cancelar, que deja terminar el Capítulo en curso (#107)", async ({ page }) => {
+  const images = await startImageFixture();
+  try {
+    await serieConCapitulos(images, 4, [2, 3, 4]);
+    await entrar(page);
+    await descargarTodos(page, 4);
+
+    // Navegación dentro de la app: recargar sería otro caso (la cola se retoma).
+    await page.getByRole("banner").getByRole("link", { name: "Catálogo" }).first().click();
+    await expect(page).toHaveURL(/\/catalogo/);
+    await page.goBack();
+
+    const barra = page.getByTestId("descarga-barra");
+    await expect(barra).toContainText(/Descargando \d de 4/);
+    await expect(page.getByTestId("capitulo-estado-capitulo-2")).toContainText(/\d\/2/);
+    await barra.getByRole("button", { name: "Cancelar" }).click();
+    await expect(barra).toHaveCount(0);
+
+    await expect(page.getByTestId("capitulo-estado-capitulo-2")).toContainText("Descargado", {
+      timeout: 20_000,
+    });
+    await expect.poll(() => colaGuardada(page)).toBe(0);
+    await page.waitForTimeout(2500);
+    expect(await registros(page)).toBe(2);
+  } finally {
+    await images.close();
+  }
+});
+
+test("la lista de Descargas avanza en vivo sin recargar (#107)", async ({ page }) => {
+  const images = await startImageFixture();
+  try {
+    await serieConCapitulos(images, 3, [2, 3]);
+    await entrar(page);
+    await descargarTodos(page, 3);
+
+    await page.goto("/biblioteca#descargas");
+    // La recarga retoma la cola; a partir de aquí no se vuelve a navegar.
+    await expect(page.getByTestId("descarga-capitulo-2")).toContainText("Descargando");
+    await expect(page.getByTestId("descarga-capitulo-2")).toContainText("Listo", { timeout: 20_000 });
+    await expect(page.getByTestId("descarga-capitulo-3")).toContainText("Listo", { timeout: 20_000 });
+    await expect(page.getByTestId("descargas-uso")).toContainText("3 Capítulos");
+  } finally {
+    await images.close();
+  }
+});
+
+test("la cola retomada al recargar se ve en la Serie y se puede Cancelar (#107)", async ({ page }) => {
+  const images = await startImageFixture();
+  try {
+    await serieConCapitulos(images, 4, [2, 3, 4]);
+    await entrar(page);
+    await descargarTodos(page, 4);
+
+    await page.reload();
+
+    const barra = page.getByTestId("descarga-barra");
+    await expect(barra).toContainText(/Descargando \d de 3/);
+    await barra.getByRole("button", { name: "Cancelar" }).click();
+    await expect(barra).toHaveCount(0);
+    await expect.poll(() => colaGuardada(page), { timeout: 10_000 }).toBe(0);
+    await page.waitForTimeout(2500);
+    expect(await registros(page)).toBe(2);
+  } finally {
+    await images.close();
+  }
+});
+
 test("con cola manual pendiente la Precarga automática no descarga nada", async ({ page }) => {
   const images = await startImageFixture();
   try {

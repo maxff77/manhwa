@@ -1,5 +1,7 @@
 "use client";
 
+import { useSyncExternalStore } from "react";
+
 import { downloadChapter, getDownload, markFailed, newDownload, purgeEpoch } from "@/lib/downloads";
 
 /**
@@ -84,8 +86,12 @@ export async function listDownloadQueue(): Promise<Entry[]> {
   return rows.sort((a, b) => a.order - b.order);
 }
 
-/** Cierre de sesión explícito (offline-pwa.md): la cola guardada se descarta. */
+/** Cierre de sesión explícito (offline-pwa.md): la cola se descarta. */
 export async function purgeDownloadQueue() {
+  pending.splice(0).forEach((item) => item.settle());
+  if (current) current.cancelled = true;
+  failed = 0;
+  publish();
   await withStore("readwrite", (s) => s.clear()).catch(() => {
     // ponytail: best-effort, igual que la purga de Descargas y de Progreso.
   });
@@ -96,65 +102,205 @@ export const failedMessage = (count: number) =>
     ? "1 Capítulo no se pudo descargar. Inténtalo de nuevo."
     : `${count} Capítulos no se pudieron descargar. Inténtalo de nuevo.`;
 
-let resuming = false;
+interface Item extends Omit<Entry, "order"> {
+  /** Retomada de una apertura anterior: sin red se queda guardada en vez de fallar. */
+  resumed: boolean;
+  /** Reintentar y retomar respetan el origen; pedirla por Selección la hace manual. */
+  keepOrigin: boolean;
+  epoch: number;
+  cancelled: boolean;
+  /** Ya se están bajando sus Páginas: Cancelar la deja terminar. */
+  started: boolean;
+  saved: Promise<unknown>;
+  settle: () => void;
+}
 
-/**
- * Al abrir la app: continúa la cola guardada y avisa con `onResume`. Un fallo de
- * red conserva lo que falta; un Capítulo que ya no existe o que termina en Error
- * sale de la cola para no repetirse en cada apertura.
- */
-export async function resumeDownloadQueue(
-  onResume: (count: number) => void,
-  onFailed: (count: number) => void,
-) {
-  if (resuming) return;
-  resuming = true;
-  const epoch = purgeEpoch();
-  let failed = 0;
-  const fail = async ({ slug, externalId, chapterId, number, title }: Entry) => {
-    if (epoch !== purgeEpoch()) return;
+/** Lo que la Cola tiene entre manos; null si no queda nada. */
+export interface QueueState {
+  done: number;
+  total: number;
+  chapterIds: ReadonlySet<string>;
+  slugs: ReadonlySet<string>;
+}
+
+let pending: Item[] = [];
+let current: Item | null = null;
+let done = 0;
+let total = 0;
+let failed = 0;
+let draining = false;
+let state: QueueState | null = null;
+const listeners = new Set<() => void>();
+
+/** Los avisos los pinta la app, que está montada en todas las pantallas. */
+let notify = { failed: (_count: number) => {}, quota: () => {} };
+export function setQueueNotifier(next: typeof notify) {
+  notify = next;
+}
+
+const live = () => (current && !current.cancelled ? [current, ...pending] : pending);
+
+function publish() {
+  const items = live();
+  if (items.length === 0) {
+    done = 0;
+    total = 0;
+    state = null;
+  } else {
+    state = {
+      done,
+      total,
+      chapterIds: new Set(items.map((i) => i.chapterId)),
+      slugs: new Set(items.map((i) => i.slug)),
+    };
+  }
+  for (const listener of listeners) listener();
+}
+
+function subscribe(listener: () => void) {
+  listeners.add(listener);
+  return () => void listeners.delete(listener);
+}
+
+export function useDownloadQueue(): QueueState | null {
+  return useSyncExternalStore(subscribe, () => state, () => null);
+}
+
+type NewItem = Pick<Item, "chapterId" | "slug" | "externalId" | "title" | "number" | "resumed" | "keepOrigin" | "saved">;
+
+/** Se resuelve cuando cada Capítulo termina o se cancela. */
+function push(items: NewItem[]): Promise<unknown> {
+  const settled = items.map(
+    (item) =>
+      new Promise<void>((settle) => {
+        pending.push({ ...item, epoch: purgeEpoch(), cancelled: false, started: false, settle });
+      }),
+  );
+  total += items.length;
+  publish();
+  void drain();
+  return Promise.all(settled);
+}
+
+const isQueued = (chapterId: string) => live().some((i) => i.chapterId === chapterId);
+
+/** Añade Capítulos a la Cola y la anota en el dispositivo (#56). */
+export function addDownloads(
+  slug: string,
+  title: string,
+  chapters: Array<{ id: string; externalId: string; number: number }>,
+  { retry = false }: { retry?: boolean } = {},
+): Promise<unknown> {
+  const fresh = chapters.filter((c) => !isQueued(c.id));
+  const saved = enqueueDownloads(slug, title, fresh);
+  return push(
+    fresh.map((c) => ({
+      chapterId: c.id,
+      slug,
+      externalId: c.externalId,
+      title,
+      number: c.number,
+      resumed: false,
+      keepOrigin: retry,
+      saved,
+    })),
+  );
+}
+
+/** Quita lo que no ha empezado; el Capítulo en curso termina. */
+export function cancelDownloads() {
+  const dropped = pending.splice(0);
+  if (current) {
+    current.cancelled = true;
+    if (!current.started) dropped.push(current);
+  }
+  for (const item of dropped) {
+    void item.saved.then(() => dequeueDownloads([item.chapterId]));
+    item.settle();
+  }
+  publish();
+}
+
+async function drain() {
+  if (draining) return;
+  draining = true;
+  while (pending.length > 0) {
+    const item = pending.shift()!;
+    current = item;
+    publish();
+    await downloadItem(item);
+    current = null;
+    if (!item.cancelled) done++;
+    item.settle();
+    publish();
+  }
+  draining = false;
+  if (failed > 0) notify.failed(failed);
+  failed = 0;
+}
+
+async function downloadItem(item: Item) {
+  const { slug, externalId, chapterId, number, title } = item;
+  const purged = () => item.epoch !== purgeEpoch();
+  await item.saved;
+  if (item.cancelled || purged()) return;
+  const res = await fetch(`/api/series/${slug}/chapters/${encodeURIComponent(externalId)}/pages`).catch(
+    () => null,
+  );
+  // Sin red, 5xx, 408 y 429 son transitorios (igual que la cola de Progreso): lo
+  // retomado se conserva para el próximo arranque en vez de perderse en silencio.
+  if (item.resumed && (!res || res.status >= 500 || res.status === 408 || res.status === 429)) {
+    const later = pending.filter((i) => i.resumed);
+    pending = pending.filter((i) => !i.resumed);
+    later.forEach((i) => i.settle());
+    item.cancelled = true;
+    total -= later.length + 1;
+    return;
+  }
+  // Cancelar mientras se pedía la lista: este Capítulo ya no empieza.
+  if (item.cancelled || purged()) return;
+  try {
+    // Un 4xx no se arregla reintentando: queda en Error y sale de la cola.
+    if (!res?.ok) throw new Error(String(res?.status));
+    const manifest = await res.json();
+    const previous = item.keepOrigin
+      ? await getDownload(manifest.chapter.id).catch(() => undefined)
+      : undefined;
+    if (item.cancelled || purged()) return;
+    item.started = true;
+    const result = await downloadChapter({
+      ...newDownload(slug, externalId, manifest),
+      origin: previous?.origin ?? "manual",
+    });
+    // La cuota llena tiene su propio aviso: no cuenta otra vez en el final.
+    if (result.state === "error") {
+      if (result.reason === "cuota") notify.quota();
+      else failed++;
+    }
+  } catch {
+    if (purged()) return;
     failed++;
     if (number !== undefined && title !== undefined) {
       await markFailed(slug, externalId, { id: chapterId, number }, title);
     }
-  };
+  }
+  // Terminado (listo o en Error) sale de la cola guardada, salvo que se haya vuelto a pedir.
+  if (!pending.some((i) => i.chapterId === chapterId)) await dequeueDownloads([chapterId]);
+}
+
+let resuming = false;
+
+/** Al abrir la app: la cola guardada continúa sola y avisa con `onResume`. */
+export async function resumeDownloadQueue(onResume: (count: number) => void) {
+  if (resuming) return;
+  resuming = true;
   try {
-    const entries = await listDownloadQueue();
-    if (entries.length === 0) return;
+    const epoch = purgeEpoch();
+    const entries = (await listDownloadQueue()).filter((e) => !isQueued(e.chapterId));
+    if (entries.length === 0 || epoch !== purgeEpoch()) return;
     onResume(entries.length);
-    for (const entry of entries) {
-      let res: Response;
-      try {
-        res = await fetch(
-          `/api/series/${entry.slug}/chapters/${encodeURIComponent(entry.externalId)}/pages`,
-        );
-      } catch {
-        return; // sin red: lo pendiente espera al próximo arranque
-      }
-      // 5xx, 408 y 429 son transitorios (igual que la cola de Progreso): la entrada
-      // se conserva para el próximo arranque en vez de perderse en silencio.
-      if (res.status >= 500 || res.status === 408 || res.status === 429) return;
-      if (res.ok) {
-        const manifest = await res.json();
-        const previous = await getDownload(manifest.chapter.id).catch(() => undefined);
-        if (epoch !== purgeEpoch()) return;
-        try {
-          const done = await downloadChapter({
-            ...newDownload(entry.slug, entry.externalId, manifest),
-            origin: previous?.origin ?? "manual",
-          });
-          if (done.state === "error") failed++;
-        } catch {
-          await fail(entry);
-        }
-      } else {
-        // Un 4xx no se arregla reintentando: queda en Error y sale de la cola.
-        await fail(entry);
-      }
-      await dequeueDownloads([entry.chapterId]);
-    }
+    void push(entries.map((e) => ({ ...e, resumed: true, keepOrigin: true, saved: Promise.resolve() })));
   } finally {
-    if (failed > 0 && epoch === purgeEpoch()) onFailed(failed);
     resuming = false;
   }
 }
