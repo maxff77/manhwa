@@ -39,11 +39,18 @@ function SunIcon() {
   );
 }
 
-export function ThemeToggle() {
+/** En el servidor no se sabe el tema: `mounted` avisa de cuándo ya se puede leer. */
+function useMountedTheme() {
   const [mounted, setMounted] = useState(false);
   const { resolvedTheme, setTheme } = useTheme();
 
   useEffect(() => setMounted(true), []);
+
+  return { mounted, resolvedTheme, setTheme };
+}
+
+export function ThemeToggle() {
+  const { mounted, resolvedTheme, setTheme } = useMountedTheme();
 
   if (!mounted) {
     return (
@@ -79,10 +86,7 @@ export function ThemeToggle() {
 
 /** El mismo cambio claro/oscuro de la barra, como control de Ajustes. */
 export function ThemeChoice() {
-  const [mounted, setMounted] = useState(false);
-  const { resolvedTheme, setTheme } = useTheme();
-
-  useEffect(() => setMounted(true), []);
+  const { mounted, resolvedTheme, setTheme } = useMountedTheme();
 
   return (
     <RadioGroup
@@ -90,7 +94,7 @@ export function ThemeChoice() {
       orientation="horizontal"
       // La variante primaria casi no se ve sin marcar sobre el fondo de la página.
       variant="secondary"
-      // En el servidor no se sabe el tema: sin marcar hasta montar.
+      // Sin marcar hasta montar.
       value={mounted ? (resolvedTheme ?? null) : null}
       isDisabled={!mounted}
       onChange={setTheme}

@@ -503,9 +503,6 @@ body:has(.serie) :is(.popover, .dropdown__popover, .tooltip, .toast) {
   color: var(--muted);
   text-decoration: none;
   white-space: nowrap;
-  transition:
-    background-color 140ms cubic-bezier(0.22, 1, 0.36, 1),
-    color 140ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 /* Solo con puntero fino: en táctil el resaltado se quedaría pegado tras el toque. */
@@ -607,19 +604,14 @@ body:has(.serie) :is(.popover, .dropdown__popover, .tooltip, .toast) {
   }
 }
 
-/* A 320px con sesión tampoco cabe el rótulo de Biblioteca. */
+/* Por debajo de 360px Biblioteca es solo el icono, con y sin sesión. El corte
+   lo marca el caso más ancho: a 320px con sesión el rótulo no cabe. */
 @media (max-width: 22.4375rem) {
   .nh-pill-label[data-keep-mobile] {
     display: none;
   }
   .nh-pill:has(.nh-pill-label[data-keep-mobile]) {
     padding-inline: calc(var(--spacing) * 2.5);
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .nh-pill {
-    transition: none;
   }
 }
 

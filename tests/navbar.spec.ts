@@ -39,7 +39,7 @@ for (const conSesion of [false, true]) {
     if (conSesion) await verifiedUser(page.request, ANA);
     const banner = page.getByRole("banner");
 
-    for (const width of [320, 360, 390]) {
+    for (const width of [320, 360, 390, 640]) {
       await page.setViewportSize({ width, height: 740 });
       for (const path of ["/", "/biblioteca", SERIE]) {
         await page.goto(path);
