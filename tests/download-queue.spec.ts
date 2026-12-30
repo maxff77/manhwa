@@ -214,6 +214,27 @@ test("al salir de la Serie y volver se ven el avance y Cancelar, que deja termin
   }
 });
 
+test("una selección hecha tras Cancelar no se borra cuando termina el Capítulo en curso (#107)", async ({ page }) => {
+  const images = await startImageFixture();
+  try {
+    await serieConCapitulos(images, 3, [2, 3]);
+    await entrar(page);
+    await descargarTodos(page, 3);
+
+    const barra = page.getByTestId("descarga-barra");
+    await expect(page.getByTestId("capitulo-estado-capitulo-2")).toContainText(/\d\/2/);
+    await barra.getByRole("button", { name: "Cancelar" }).click();
+    await page.getByRole("button", { name: "Seleccionar", exact: true }).click();
+    await page.getByRole("checkbox", { name: /Capítulo 3$/ }).check({ force: true });
+
+    await expect.poll(() => capitulosListos(page), { timeout: 20_000 }).toBe(2);
+    await page.waitForTimeout(500);
+    await expect(barra.getByRole("button", { name: "Descargar (1)" })).toBeEnabled();
+  } finally {
+    await images.close();
+  }
+});
+
 test("la lista de Descargas avanza en vivo sin recargar (#107)", async ({ page }) => {
   const images = await startImageFixture();
   try {

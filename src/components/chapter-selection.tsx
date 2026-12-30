@@ -74,6 +74,9 @@ export function SelectionProvider({
   const queued = useDownloadQueue();
   const running = queued?.slugs.has(slug) ? queued : null;
 
+  /** Sube al pedir o al salir: una Cola que termina tarde no toca el modo actual. */
+  const requests = useRef(0);
+
   const exit = () => {
     setActive(false);
     setRange(null);
@@ -83,8 +86,10 @@ export function SelectionProvider({
   // `retrying`: Reintentar un Capítulo conserva su origen y no toca el modo ni la selección.
   const run = async (chosen: ChapterInfo[], retrying = false) => {
     if (chosen.length === 0 || running) return;
+    const request = ++requests.current;
     await addDownloads(slug, title, chosen, { retry: retrying });
-    if (!retrying) exit();
+    // Cancelar ya salió del modo: lo marcado después no es de esta petición.
+    if (!retrying && request === requests.current) exit();
   };
 
   // Orden de lectura; las manuales ya descargadas no cuentan.
@@ -147,6 +152,7 @@ export function SelectionProvider({
       setSelected(new Set([number]));
     },
     exit: () => {
+      requests.current++;
       if (running) cancelDownloads();
       exit();
     },
