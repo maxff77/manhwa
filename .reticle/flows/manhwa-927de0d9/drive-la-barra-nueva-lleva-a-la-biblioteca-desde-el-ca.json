@@ -57,52 +57,6 @@
     {
       "tool": "reticle_act",
       "anchor": {
-        "kind": "testid",
-        "value": "theme-toggle",
-        "source": {
-          "file": "src/components/site-header.tsx",
-          "line": 66,
-          "column": 10
-        }
-      },
-      "args": {},
-      "action": "click",
-      "expect": {
-        "kind": "element",
-        "query": {
-          "role": "button",
-          "name": "Usar tema claro"
-        }
-      },
-      "timeoutMs": 30000,
-      "page": "/"
-    },
-    {
-      "tool": "reticle_act",
-      "anchor": {
-        "kind": "testid",
-        "value": "theme-toggle",
-        "source": {
-          "file": "src/components/site-header.tsx",
-          "line": 66,
-          "column": 10
-        }
-      },
-      "args": {},
-      "action": "click",
-      "expect": {
-        "kind": "element",
-        "query": {
-          "role": "button",
-          "name": "Usar tema oscuro"
-        }
-      },
-      "timeoutMs": 30000,
-      "page": "/"
-    },
-    {
-      "tool": "reticle_act",
-      "anchor": {
         "kind": "role",
         "role": "link",
         "name": "Ajustes de richard9778"

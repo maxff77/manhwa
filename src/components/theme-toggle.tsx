@@ -1,6 +1,6 @@
 "use client";
 
-import { Button } from "@heroui/react";
+import { Button, Radio, RadioGroup } from "@heroui/react";
 import { useTheme } from "next-themes";
 import { useEffect, useState } from "react";
 
@@ -74,5 +74,40 @@ export function ThemeToggle() {
     >
       {isDark ? <SunIcon /> : <MoonIcon />}
     </Button>
+  );
+}
+
+/** El mismo cambio claro/oscuro de la barra, como control de Ajustes. */
+export function ThemeChoice() {
+  const [mounted, setMounted] = useState(false);
+  const { resolvedTheme, setTheme } = useTheme();
+
+  useEffect(() => setMounted(true), []);
+
+  return (
+    <RadioGroup
+      aria-label="Tema"
+      orientation="horizontal"
+      // La variante primaria casi no se ve sin marcar sobre el fondo de la página.
+      variant="secondary"
+      // En el servidor no se sabe el tema: sin marcar hasta montar.
+      value={mounted ? (resolvedTheme ?? null) : null}
+      isDisabled={!mounted}
+      onChange={setTheme}
+    >
+      {[
+        ["light", "Claro"],
+        ["dark", "Oscuro"],
+      ].map(([value, label]) => (
+        <Radio key={value} value={value}>
+          <Radio.Content>
+            <Radio.Control>
+              <Radio.Indicator />
+            </Radio.Control>
+            {label}
+          </Radio.Content>
+        </Radio>
+      ))}
+    </RadioGroup>
   );
 }

@@ -35,11 +35,11 @@ export async function SiteHeader({
       <header className="nh-bar">
         <div className={`nh-inner ${wide ? "nh-wide" : "max-w-6xl"}`}>
           {back ? (
-            <NextLink href={back.href} className="nh-back">
+            <NextLink href={back.href} className="nh-back" aria-label={back.label}>
               <svg aria-hidden="true" fill="none" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.75" viewBox="0 0 24 24">
                 <path d="m15 18-6-6 6-6" />
               </svg>
-              {back.label}
+              <span className="nh-back-label">{back.label}</span>
             </NextLink>
           ) : (
             <NextLink href="/" className="nh-brand">
@@ -78,6 +78,7 @@ export async function SiteHeader({
               <NextLink
                 href="/biblioteca"
                 className="nh-pill"
+                aria-label="Biblioteca"
                 data-active={current === "biblioteca"}
                 aria-current={current === "biblioteca" ? "page" : undefined}
               >
@@ -104,7 +105,8 @@ export async function SiteHeader({
                 </svg>
               </NextLink>
             )}
-            <ThemeToggle />
+            {/* Con sesión el tema se cambia en Ajustes: aquí no cabe junto a la campana y la inicial. */}
+            {session ? null : <ThemeToggle />}
           </div>
         </div>
       </header>

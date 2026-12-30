@@ -6,6 +6,7 @@ import { useState, useSyncExternalStore, useTransition } from "react";
 
 import { closeSession } from "@/app/ajustes/actions";
 import { ErrorAlert, PasswordField } from "@/components/auth-parts";
+import { ThemeChoice } from "@/components/theme-toggle";
 import { authClient } from "@/lib/auth-client";
 import { codeOf, mensaje } from "@/lib/auth-messages";
 import { installPlatform, offerInstall, subscribeInstall } from "@/lib/install";
@@ -351,6 +352,10 @@ export function AccountSettings({
           </div>
         ) : null}
         <Feedback notice={sessionsNotice} />
+      </Section>
+
+      <Section id="tema" title="Tema" description="Se guarda en este dispositivo, no en tu cuenta.">
+        <ThemeChoice />
       </Section>
 
       <Section
