@@ -18,10 +18,12 @@ import NextLink from "next/link";
 import { useEffect, useState } from "react";
 
 import {
+  canDetectWifi,
   type DownloadRecord,
   formatBytes,
   getPreloadCap,
   getPreloadEnabled,
+  getProgressMarks,
   getReadMarks,
   PRELOAD_CAPS,
   refreshReadMarks,
@@ -30,8 +32,10 @@ import {
   useDownloads,
   useDownloadsFailed,
 } from "@/lib/downloads";
+import { SeriesCover } from "@/components/series-cover";
 import { addDownloads, removeDownload, removeSeries, useDownloadQueue } from "@/lib/download-queue";
 import { chapterNumber, countLabel } from "@/lib/format";
+import { pendingProgress } from "@/lib/progress-queue";
 import { iosWithoutInstall } from "@/lib/push-client";
 
 const STATE_LABEL: Record<DownloadRecord["state"], string> = {
@@ -61,6 +65,19 @@ function groupBySeries(rows: DownloadRecord[]): SeriesGroup[] {
   return [...groups.values()];
 }
 
+/**
+ * «Continuar» (#112): el primer Capítulo legible no Leído; si todos lo están o no
+ * se sabe, el primero desde el Progreso, o el primero. `rows` va en orden de lectura.
+ */
+function nextToRead(rows: DownloadRecord[], read: string[] | undefined, from: number | undefined) {
+  const readable = rows.filter((r) => r.state === "listo" || r.state === "desactualizado");
+  return (
+    (read && readable.find((r) => !read.includes(r.externalId))) ??
+    readable.find((r) => from !== undefined && r.number >= from) ??
+    readable[0]
+  );
+}
+
 /** Qué espera confirmación de borrado: un Capítulo o todas las Descargas de una Serie. */
 type Confirming = { kind: "one"; row: DownloadRecord } | { kind: "series"; group: SeriesGroup };
 
@@ -77,6 +94,9 @@ export function DownloadsSection() {
   const unreadable = useDownloadsFailed();
   /** Leídos según lo último que supo el dispositivo (#108). */
   const [read, setRead] = useState<Record<string, string[]>>({});
+  /** Progreso conocido (número) y pendiente de enviar (Capítulo), por Serie (#112). */
+  const [progress, setProgress] = useState<Record<string, number>>({});
+  const [pending, setPending] = useState<Record<string, string>>({});
   /** Lo que se está borrando ahora: un Capítulo o todas las Descargas de una Serie. */
   const [removing, setRemoving] = useState<Confirming | null>(null);
   /** Una manual nunca se borra sin confirmación (offline-pwa.md). */
@@ -85,6 +105,8 @@ export function DownloadsSection() {
   const [preload, setPreload] = useState(false);
   /** Tope de bytes para automáticas (#35): 500 MB, 1 GB o 2 GB. */
   const [cap, setCap] = useState<number>(1_000_000_000);
+  /** El dispositivo dice si hay Wi-Fi; si no, la Precarga no se ofrece (#113). */
+  const [wifiKnown, setWifiKnown] = useState(false);
   /** iOS sin instalar (#35): WebKit borra el almacenamiento tras 7 días sin uso. */
   const [ios, setIos] = useState(false);
 
@@ -92,12 +114,18 @@ export function DownloadsSection() {
     setPreload(getPreloadEnabled());
     setCap(getPreloadCap());
     setIos(iosWithoutInstall());
+    setWifiKnown(canDetectWifi());
   }, []);
 
   const slugs = [...new Set(rows?.map((r) => r.slug))].sort().join(" ");
   useEffect(() => {
-    setRead(getReadMarks());
-    if (slugs) void refreshReadMarks(slugs.split(" ")).then(() => setRead(getReadMarks()));
+    const load = () => {
+      setRead(getReadMarks());
+      setProgress(getProgressMarks());
+    };
+    load();
+    void pendingProgress().then(setPending);
+    if (slugs) void refreshReadMarks(slugs.split(" ")).then(load);
   }, [slugs]);
 
   const remove = async (target: Confirming) => {
@@ -145,7 +173,7 @@ export function DownloadsSection() {
       {/* Se ofrece una vez hecha la primera Descarga (offline-pwa.md). */}
       {/* También con el ajuste encendido: si el Usuario borra todas las Descargas, el
           interruptor no puede desaparecer con la precarga aún activa. */}
-      {(rows && rows.length > 0) || preload ? (
+      {wifiKnown && ((rows && rows.length > 0) || preload) ? (
         <Switch
           isSelected={preload}
           onChange={(on) => {
@@ -160,11 +188,12 @@ export function DownloadsSection() {
             <Label>Precarga automática</Label>
           </Switch.Content>
           <Description>
-            Descarga el próximo Capítulo de tus Series recientes, solo con Wi-Fi y hasta el tope que elijas.
+            Al abrir la app con Wi-Fi, guarda el próximo Capítulo sin leer de tus Series recientes. Al pasar
+            el tope se borran las automáticas más antiguas. Las que descargas tú no se tocan.
           </Description>
         </Switch>
       ) : null}
-      {preload ? (
+      {wifiKnown && preload ? (
         <Select
           className="w-[256px]"
           data-testid="descargas-tope"
@@ -226,7 +255,10 @@ export function DownloadsSection() {
         </Card>
       ) : (
         <div className="flex max-w-2xl flex-col gap-3">
-          {groups.map((group) => (
+          {groups.map((group) => {
+            const unsent = group.rows.find((r) => r.chapterId === pending[group.slug])?.number;
+            const next = nextToRead(group.rows, read[group.slug], unsent ?? progress[group.slug]);
+            return (
             <section
               key={group.slug}
               data-testid={`descargas-serie-${group.slug}`}
@@ -236,6 +268,7 @@ export function DownloadsSection() {
               <Disclosure>
                 <Disclosure.Heading level={2}>
                   <Disclosure.Trigger className="flex min-h-16 w-full items-center gap-4 rounded-2xl px-5 py-3 text-left active:bg-default">
+                    <SeriesCover slug={group.slug} title={group.title} rows={rows} />
                     <span className="min-w-0 flex-1">
                       <span className="block text-base font-semibold tracking-tight">{group.title}</span>{" "}
                       <span className="block text-sm text-muted tabular-nums">
@@ -363,8 +396,23 @@ export function DownloadsSection() {
                   </Disclosure.Body>
                 </Disclosure.Content>
               </Disclosure>
+              {next ? (
+                <div className="px-5 pb-3">
+                  <NextLink
+                    href={`/series/${group.slug}/capitulo/${next.externalId}`}
+                    className={buttonVariants({
+                      size: "sm",
+                      className: "relative after:absolute after:-inset-y-1.5 after:inset-x-0 after:content-['']",
+                    })}
+                    aria-label={`Continuar · Cap. ${chapterNumber.format(next.number)} de ${group.title}`}
+                  >
+                    Continuar · Cap. {chapterNumber.format(next.number)}
+                  </NextLink>
+                </div>
+              ) : null}
             </section>
-          ))}
+            );
+          })}
         </div>
       )}
 

@@ -17,7 +17,7 @@ Spec del ticket [#9](https://github.com/maxff77/manhwa/issues/9). Qué funciona 
 **Precarga automática**: Descarga iniciada por la app sin una petición explícita, con permiso del Usuario.
 
 - Ajuste global, **apagado por defecto**; se ofrece en la primera Descarga manual.
-- Solo en Wi-Fi.
+- Solo en Wi-Fi. El ajuste y el tope están en la pantalla de Descargas y solo se muestran donde el dispositivo expone el tipo de red (`navigator.connection.type`, hoy Chrome en Android); donde no, la Precarga no se ofrece (#113).
 - Alcance: Series con lectura reciente (las últimas abiertas), el **próximo Capítulo no leído**, uno por Serie; al abrir la app o al terminar un Capítulo.
 - Tope de bytes para automáticas: **1 GB** por defecto (500 MB / 1 GB / 2 GB ajustable).
 - Lo automático es evictable; lo manual nunca se borra sin confirmación.
@@ -32,6 +32,8 @@ Spec del ticket [#9](https://github.com/maxff77/manhwa/issues/9). Qué funciona 
 - **Pantalla de Descargas** (`/descargas`, #108): estática y precacheada, así que abre sin conexión aunque no se haya visitado. Una entrada por Serie, plegada, que se despliega en sus Capítulos en orden de lectura; toda la fila abre el lector. Las filas normales no nombran «Listo» ni «Manual»: solo las excepciones. Muestra tamaño por Capítulo, por Serie y total, «Reintentar» en los Capítulos con error y el ajuste de la Precarga. Vacío y fallo de lectura del dispositivo se distinguen.
 - La Biblioteca conserva solo el resumen (número de Capítulos y espacio), que lleva a la pantalla.
 - **Borrar existe solo en la pantalla de Descargas**: de uno en uno o «Borrar todo de esta Serie», siempre con confirmación.
+- **Portadas** (#112): se guardan en Cache Storage (`offline-covers`) con la primera Descarga de la Serie y se borran con la última y en la purga. Las Descargas anteriores la obtienen al abrir la app con red; sin ella se muestra la inicial de la Serie.
+- **Continuar** (#112): cada Serie ofrece «Continuar · Cap. N»: el primer Capítulo descargado no Leído; si todos lo están o no se sabe, el primero descargado desde el Progreso, o el primero descargado. Manda el Progreso pendiente de enviar sobre el último conocido (`localStorage`, `manhwa-progress-seen`), que se purga con las Descargas.
 - **Leídos sin conexión**: el dispositivo guarda una copia (`localStorage`, `manhwa-read`) de los Leídos de las Series descargadas, tomada la última vez con red. Se purga con las Descargas.
 - Estados: `pendiente`, `descargando (n/m)`, `listo`, `desactualizado`, `error`.
 - **Cola de descarga** persistida en su propia base IndexedDB (separada de la de Descargas); un Capítulo a la vez, en orden de lectura, 4 imágenes en paralelo. Se retoma sola al abrir la app con un aviso visible.

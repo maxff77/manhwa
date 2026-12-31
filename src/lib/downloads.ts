@@ -2,6 +2,8 @@
 
 import { useSyncExternalStore } from "react";
 
+import { coverUrl } from "@/lib/image-url";
+
 /**
  * Descargas manuales (#34, offline-pwa.md). Estado local del dispositivo:
  * el manifiesto por Capítulo vive en IndexedDB y los bytes de cada Página en
@@ -45,6 +47,8 @@ const STORE = "chapters";
 export const PAGES_CACHE = "offline-pages";
 /** Clave estable por Página: un cambio futuro del modo de servido no invalida lo descargado. */
 export const pageKey = (id: string) => `/api/offline/pages/${id}`;
+/** Portadas de las Series descargadas (#112), aparte de las Páginas. */
+export const COVERS_CACHE = "offline-covers";
 
 function openDb(): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
@@ -133,6 +137,33 @@ export function useDownloadsFailed(): boolean {
 }
 
 /**
+ * Guarda la portada de una Serie descargada, si aún no está (#112). Best-effort:
+ * sin portada la pantalla pinta un sustituto y se reintenta al abrir con red.
+ */
+export async function saveCover(slug: string): Promise<void> {
+  const epoch = purges;
+  const { signal } = coverRequests;
+  try {
+    const cache = await caches.open(COVERS_CACHE);
+    const key = coverUrl(slug);
+    if (await cache.match(key)) return;
+    const res = await fetch(key, { signal });
+    if (!res.ok) return;
+    const blob = await res.blob();
+    if (epoch !== purges) return;
+    await cache.put(key, new Response(blob, { headers: { "Content-Type": blob.type || "image/*" } }));
+    // Una purga o el borrado de la última Descarga mientras se guardaba: no se queda.
+    if (epoch !== purges || !(await listDownloads()).some((r) => r.slug === slug)) {
+      await cache.delete(key);
+      return;
+    }
+    changed();
+  } catch {
+    // ponytail: sin red o sin almacenamiento no hay portada todavía.
+  }
+}
+
+/**
  * Capítulos Leídos por Serie según la última vez con red (#108), para
  * distinguirlos sin conexión. La marca vive en la cuenta; esto es una copia.
  */
@@ -158,7 +189,26 @@ export function addReadMark(slug: string, externalId: string): void {
   setReadMarks(slug, [...new Set([...(getReadMarks()[slug] ?? []), externalId])]);
 }
 
-/** Trae los Leídos de esas Series. Sin red no toca nada: la copia del SW sería más vieja. */
+/** Número del Capítulo del Progreso por Serie, según la última vez con red (#112). */
+const PROGRESS_KEY = "manhwa-progress-seen";
+
+export function getProgressMarks(): Record<string, number> {
+  try {
+    return JSON.parse(localStorage.getItem(PROGRESS_KEY) ?? "{}") as Record<string, number>;
+  } catch {
+    return {};
+  }
+}
+
+export function setProgressMark(slug: string, number: number): void {
+  try {
+    localStorage.setItem(PROGRESS_KEY, JSON.stringify({ ...getProgressMarks(), [slug]: number }));
+  } catch {
+    // ponytail: best-effort, igual que los Leídos.
+  }
+}
+
+/** Trae los Leídos y el Progreso de esas Series. Sin red no toca nada: la copia del SW sería más vieja. */
 export async function refreshReadMarks(slugs: Iterable<string>): Promise<void> {
   if (!navigator.onLine) return;
   const epoch = purges;
@@ -168,6 +218,8 @@ export async function refreshReadMarks(slugs: Iterable<string>): Promise<void> {
     const body = (await res.json().catch(() => null)) as { read?: string[] } | null;
     if (epoch !== purges) return;
     if (body?.read) setReadMarks(slug, body.read);
+    const number = res.headers.get("Progress-Number");
+    if (number !== null) setProgressMark(slug, Number(number));
   }
 }
 
@@ -257,6 +309,8 @@ let queue: Promise<unknown> = Promise.resolve();
 /** Sube con cada purga: lo pedido antes de ella deja de escribir en el dispositivo. */
 let purges = 0;
 export const purgeEpoch = () => purges;
+/** La purga corta también las portadas que se estén pidiendo (#112). */
+let coverRequests = new AbortController();
 /** Sube al borrar o cancelar un Capítulo: lo pedido antes deja de escribirlo (#110). */
 const stops = new Map<string, number>();
 /** La Descarga de Páginas en marcha; la cadena solo deja una a la vez. */
@@ -326,6 +380,7 @@ async function downloadNow(
   let current: DownloadRecord = { ...record, state: "descargando", bytes: 0 };
   if (stopped()) return record;
   await putDownload(current);
+  void saveCover(record.slug);
   const pending = [] as DownloadPage[];
   for (const page of record.pages) {
     const hit = await cache.match(pageKey(page.id));
@@ -397,20 +452,29 @@ export async function deleteDownload(chapterId: string): Promise<void> {
   }
   await withStore("readwrite", (s) => s.delete(chapterId));
   changed();
+  // Con la última Descarga de la Serie se va su portada (#112).
+  if (record && !(await listDownloads()).some((r) => r.slug === record.slug)) {
+    const covers = await caches.open(COVERS_CACHE);
+    await covers.delete(coverUrl(record.slug));
+  }
 }
 
 /** Cierre de sesión explícito (offline-pwa.md): se purgan todas las Descargas. */
 export async function purgeDownloads(): Promise<void> {
   purges++;
   active?.abort.abort();
+  coverRequests.abort();
+  coverRequests = new AbortController();
   // Espera a la Descarga en curso: una escritura ya lanzada cae antes del borrado.
   // ponytail: solo esta pestaña; otra pestaña descargando necesitaría BroadcastChannel.
   await queue;
   const rows = await listDownloads().catch(() => [] as DownloadRecord[]);
   await Promise.all(rows.map((r) => deleteDownload(r.chapterId)));
   await caches.delete(PAGES_CACHE).catch(() => {});
+  await caches.delete(COVERS_CACHE).catch(() => {});
   try {
     localStorage.removeItem(READ_KEY);
+    localStorage.removeItem(PROGRESS_KEY);
   } catch {
     // sin localStorage no hay nada que borrar
   }
@@ -488,8 +552,16 @@ export async function evictAutomatic(cap: number, keepId?: string): Promise<void
  * Sin ese dato no se precarga, como pide el ticket.
  */
 export function onWifi(): boolean {
-  const connection = (navigator as unknown as { connection?: { type?: string } }).connection;
-  return connection?.type === "wifi";
+  return connectionType() === "wifi";
+}
+
+/** Sin tipo de red la Precarga nunca se ejecuta, así que tampoco se ofrece (#113). */
+export function canDetectWifi(): boolean {
+  return connectionType() !== undefined;
+}
+
+function connectionType(): string | undefined {
+  return (navigator as unknown as { connection?: { type?: string } }).connection?.type;
 }
 
 /**
