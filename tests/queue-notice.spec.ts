@@ -81,7 +81,8 @@ test("fuera de la Serie el aviso muestra el avance de la Cola y permite cancelar
 
     const aviso = page.getByTestId("cola-aviso");
     // Región viva: el lector de pantalla oye cada cambio del texto.
-    await expect(aviso.getByRole("status")).toHaveText("Descargando 2 de 3");
+    await expect(aviso.getByTestId("cola-avance")).toHaveAttribute("aria-live", "polite");
+    await expect(aviso.getByTestId("cola-avance")).toHaveText("Descargando 2 de 3");
     const barra = aviso.getByRole("progressbar", { name: "Avance de la Cola de descarga" });
     await expect(barra).toHaveAttribute("aria-valuetext", "1 de 3 descargados");
     // Solo transform: animar el ancho obliga a recalcular el diseño.
@@ -94,7 +95,7 @@ test("fuera de la Serie el aviso muestra el avance de la Cola y permite cancelar
 
     await aviso.getByRole("button", { name: "Cancelar" }).click();
     await expect(aviso.getByRole("progressbar")).toHaveCount(0);
-    await expect(aviso.getByRole("status")).toHaveText("");
+    await expect(aviso.getByTestId("cola-avance")).toHaveText("");
     soltar();
     // Lo cancelado no empieza: al volver, solo el 1 quedó descargado.
     await page.waitForTimeout(1500);
@@ -116,9 +117,37 @@ test("en la Serie manda la barra de selección y en el lector no hay aviso", asy
 
     await irA(page, "Catálogo");
     await expect(page.getByTestId("cola-aviso")).toBeVisible();
-    await page.goto(`${SERIE}/capitulo/capitulo-1`);
+    const lector = await page.goto(`${SERIE}/capitulo/capitulo-1`);
+    expect(lector?.fromServiceWorker()).toBe(true);
     await expect(page.getByText(/Retomando la descarga/)).toBeVisible();
     await expect(page.getByTestId("cola-aviso")).toHaveCount(0);
+    soltar();
+  } finally {
+    await images.close();
+  }
+});
+
+test("al seleccionar en otra Serie, la barra sigue dando el avance de la Cola y permite cancelarla", async ({ page }) => {
+  const images = await startImageFixture();
+  try {
+    const { soltar } = await colaEnMarcha(page, images);
+    const otra = await seedSeries({ slug: "otra-serie", title: "Otra Serie", titleNormalized: "otra serie" });
+    const source = await prisma.source.findFirstOrThrow();
+    await prisma.seriesSource.create({ data: { seriesId: otra.id, sourceId: source.id, externalId: "otra" } });
+    await prisma.chapter.create({
+      data: { seriesId: otra.id, sourceId: source.id, externalId: "otro-1", number: 1 },
+    });
+
+    await page.goto("/series/otra-serie");
+    await expect(page.getByTestId("cola-aviso")).toBeVisible();
+    await page.getByRole("button", { name: "Seleccionar", exact: true }).click();
+    const barra = page.getByTestId("descarga-barra");
+    await expect(page.getByTestId("cola-aviso")).toBeHidden();
+    await expect(barra.getByTestId("cola-avance")).toContainText("Descargando");
+    await barra.getByRole("button", { name: "Cancelar descarga" }).click();
+    await expect(barra.getByRole("progressbar")).toHaveCount(0);
+    // Cancelar la Cola no sale del modo de selección.
+    await expect(barra.getByRole("button", { name: "Descargar (0)" })).toBeVisible();
     soltar();
   } finally {
     await images.close();

@@ -7,6 +7,7 @@ import { type DownloadRecord, useDownloads } from "@/lib/downloads";
 import { offerInstall } from "@/lib/install";
 import { addDownloads, cancelDownloads, useDownloadQueue } from "@/lib/download-queue";
 import { chapterNumber } from "@/lib/format";
+import { QueueProgress } from "@/components/queue-notice";
 
 /**
  * Modo de selección de la página de la Serie (#51). La selección se modela por
@@ -374,6 +375,9 @@ const MAX_CHAPTER_BYTES = 7.8 * MIB;
 export function SelectionBar() {
   const { active, pending, running, exit, start } = useSelection();
   const count = pending;
+  // Cola de otras Series (#109): esta barra tapa el aviso global, así que la muestra ella.
+  const queued = useDownloadQueue();
+  const elsewhere = active && !running ? queued : null;
   // #57: espacio libre = cuota menos uso; null si el dispositivo no lo reporta (entonces no se avisa).
   const [free, setFree] = useState<number | null>(null);
   useEffect(() => {
@@ -400,11 +404,15 @@ export function SelectionBar() {
   return (
     <>
     {/* La barra es fija: sin este hueco tapa los últimos Capítulos y no se pueden alcanzar. */}
-    <div aria-hidden="true" className={warn ? "h-36 lg:col-span-full" : "h-20 lg:col-span-full"} />
+    <div
+      aria-hidden="true"
+      className={`${warn ? (elsewhere ? "h-52" : "h-36") : elsewhere ? "h-36" : "h-20"} lg:col-span-full`}
+    />
     <div
       data-testid="descarga-barra"
       className="fixed inset-x-0 bottom-0 z-30 border-t border-separator bg-overlay pb-[env(safe-area-inset-bottom)] shadow-overlay"
     >
+      {elsewhere ? <QueueProgress queue={elsewhere} cancelLabel="Cancelar descarga" /> : null}
       {free !== null && estimate > free ? (
         <p
           role="status"

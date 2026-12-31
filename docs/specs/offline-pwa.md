@@ -36,6 +36,7 @@ Spec del ticket [#9](https://github.com/maxff77/manhwa/issues/9). Qué funciona 
 - Al retomar la cola guardada, una entrada se conserva ante 5xx, 408 o 429 al pedir el manifiesto, y se saca ante cualquier otro 4xx. En una descarga lanzada desde la Serie, cualquier respuesta no OK cuenta como fallo.
 - La Precarga automática no corre mientras haya cola manual pendiente; se comprueba una sola vez al abrir la app.
 - La Cola es de la app, no de la página de la Serie (#107): sigue al navegar, admite Capítulos de varias Series y «Cancelar» la vacía entera. La Selección y la lista de Descargas leen un estado común del dispositivo que avanza en vivo.
+- **Aviso global** (#109): «Descargando N de M» con barra y «Cancelar» abajo en todas las pantallas salvo el lector. Donde está la barra de selección, el avance lo da esa barra; si la Cola es de otras Series, con «Cancelar descarga».
 - La cola corre con la app abierta: Background Sync no existe en iOS ni Firefox.
 
 ## Cuota y evicción
