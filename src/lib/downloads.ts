@@ -460,8 +460,16 @@ export async function evictAutomatic(cap: number, keepId?: string): Promise<void
  * Sin ese dato no se precarga, como pide el ticket.
  */
 export function onWifi(): boolean {
-  const connection = (navigator as unknown as { connection?: { type?: string } }).connection;
-  return connection?.type === "wifi";
+  return connectionType() === "wifi";
+}
+
+/** Sin tipo de red la Precarga nunca se ejecuta, así que tampoco se ofrece (#113). */
+export function canDetectWifi(): boolean {
+  return connectionType() !== undefined;
+}
+
+function connectionType(): string | undefined {
+  return (navigator as unknown as { connection?: { type?: string } }).connection?.type;
 }
 
 /**

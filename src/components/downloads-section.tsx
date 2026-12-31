@@ -17,6 +17,7 @@ import NextLink from "next/link";
 import { useEffect, useState } from "react";
 
 import {
+  canDetectWifi,
   type DownloadRecord,
   deleteDownload,
   formatBytes,
@@ -85,6 +86,8 @@ export function DownloadsSection() {
   const [preload, setPreload] = useState(false);
   /** Tope de bytes para automáticas (#35): 500 MB, 1 GB o 2 GB. */
   const [cap, setCap] = useState<number>(1_000_000_000);
+  /** El dispositivo dice si hay Wi-Fi; si no, la Precarga no se ofrece (#113). */
+  const [wifiKnown, setWifiKnown] = useState(false);
   /** iOS sin instalar (#35): WebKit borra el almacenamiento tras 7 días sin uso. */
   const [ios, setIos] = useState(false);
 
@@ -92,6 +95,7 @@ export function DownloadsSection() {
     setPreload(getPreloadEnabled());
     setCap(getPreloadCap());
     setIos(iosWithoutInstall());
+    setWifiKnown(canDetectWifi());
   }, []);
 
   const slugs = [...new Set(rows?.map((r) => r.slug))].sort().join(" ");
@@ -146,7 +150,7 @@ export function DownloadsSection() {
       {/* Se ofrece una vez hecha la primera Descarga (offline-pwa.md). */}
       {/* También con el ajuste encendido: si el Usuario borra todas las Descargas, el
           interruptor no puede desaparecer con la precarga aún activa. */}
-      {(rows && rows.length > 0) || preload ? (
+      {wifiKnown && ((rows && rows.length > 0) || preload) ? (
         <Switch
           isSelected={preload}
           onChange={(on) => {
@@ -161,11 +165,12 @@ export function DownloadsSection() {
             <Label>Precarga automática</Label>
           </Switch.Content>
           <Description>
-            Descarga el próximo Capítulo de tus Series recientes, solo con Wi-Fi y hasta el tope que elijas.
+            Al abrir la app con Wi-Fi, guarda el próximo Capítulo sin leer de tus Series recientes. Al pasar
+            el tope se borran las automáticas más antiguas. Las que descargas tú no se tocan.
           </Description>
         </Switch>
       ) : null}
-      {preload ? (
+      {wifiKnown && preload ? (
         <Select
           className="w-[256px]"
           data-testid="descargas-tope"
