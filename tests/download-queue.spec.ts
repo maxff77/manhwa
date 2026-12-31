@@ -3,6 +3,7 @@ import { expect, test } from "./support/db";
 import { lastEmailTo, linkFrom, signUp } from "./support/auth";
 import { startImageFixture, type ImageFixture } from "./support/images";
 import { seedSeries } from "./support/seed";
+import { abrirDescargas } from "./support/descargar";
 
 // Cola de descarga persistente (#56, padre #50). Mismo seam que
 // series-download.spec.ts: la app corriendo sobre el build, con el service
@@ -242,11 +243,13 @@ test("la lista de Descargas avanza en vivo sin recargar (#107)", async ({ page }
     await entrar(page);
     await descargarTodos(page, 3);
 
-    await page.goto("/biblioteca#descargas");
+    await abrirDescargas(page);
     // La recarga retoma la cola; a partir de aquí no se vuelve a navegar.
     await expect(page.getByTestId("descarga-capitulo-2")).toContainText("Descargando");
-    await expect(page.getByTestId("descarga-capitulo-2")).toContainText("Listo", { timeout: 20_000 });
-    await expect(page.getByTestId("descarga-capitulo-3")).toContainText("Listo", { timeout: 20_000 });
+    await expect(page.getByTestId("descarga-capitulo-2")).toBeVisible({ timeout: 20_000 });
+    await expect(page.getByTestId("descarga-capitulo-2")).not.toContainText(/Pendiente|Descargando|Error/, { timeout: 20_000 });
+    await expect(page.getByTestId("descarga-capitulo-3")).toBeVisible({ timeout: 20_000 });
+    await expect(page.getByTestId("descarga-capitulo-3")).not.toContainText(/Pendiente|Descargando|Error/, { timeout: 20_000 });
     await expect(page.getByTestId("descargas-uso")).toContainText("3 Capítulos");
   } finally {
     await images.close();

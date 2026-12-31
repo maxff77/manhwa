@@ -3,7 +3,7 @@ import { expect, test } from "./support/db";
 import { lastEmailTo, linkFrom, signUp } from "./support/auth";
 import { startImageFixture, type ImageFixture } from "./support/images";
 import { seedSeries } from "./support/seed";
-import { descargarCapitulo } from "./support/descargar";
+import { abrirDescargas, descargarCapitulo } from "./support/descargar";
 
 // Las Descargas viven en el service worker (Cache Storage) y solo se registra
 // en producción: este archivo los permite, como pwa-offline.spec.ts.
@@ -213,7 +213,7 @@ test("una Página sin caché y sin red responde 504 del SW, no un error de red m
   }
 });
 
-test("la sección Descargas de la Biblioteca muestra uso y borra la Descarga", async ({
+test("la Biblioteca resume las Descargas y la pantalla muestra uso y borra la Descarga", async ({
   page,
 }) => {
   const images = await startImageFixture();
@@ -224,16 +224,21 @@ test("la sección Descargas de la Biblioteca muestra uso y borra la Descarga", a
     await waitForServiceWorker(page);
     await descargarCapitulo(page, "academia-de-la-ascension", "capitulo-1", 1);
 
-    await page.goto("/biblioteca#descargas");
-    await expect(page.getByRole("heading", { level: 2, name: "Descargas" })).toBeVisible();
+    // En la Biblioteca solo queda el resumen; la lista está en su pantalla (#108).
+    await page.goto("/biblioteca");
+    const resumen = page.getByTestId("descargas-resumen");
+    await expect(resumen).toContainText("1 Capítulo · 420 B");
+    await expect(page.getByTestId("descarga-capitulo-1")).toHaveCount(0);
+    await resumen.click();
+    await expect(page).toHaveURL(/\/descargas$/);
+    await page.getByRole("button", { name: /^Academia de la Ascensión/ }).click();
     const fila = page.getByTestId("descarga-capitulo-1");
     // La Serie es el título del grupo (#52); la fila solo lleva el Capítulo.
     await expect(page.getByTestId("descargas-serie-academia-de-la-ascension")).toContainText(
       "Academia de la Ascensión",
     );
     await expect(fila).toContainText("Capítulo 1");
-    await expect(fila).toContainText("Listo");
-    await expect(fila).toContainText("Manual");
+    await expect(fila).not.toContainText(/Listo|Manual/);
     await expect(page.getByTestId("descargas-uso")).toContainText("1 Capítulo · 420 B");
 
     // Una Descarga manual nunca se borra sin confirmación (offline-pwa.md):
@@ -253,6 +258,76 @@ test("la sección Descargas de la Biblioteca muestra uso y borra la Descarga", a
   } finally {
     await images.close();
   }
+});
+
+test("la pantalla de Descargas se abre sin conexión sin haberla visitado y toda la fila abre el lector (#108)", async ({
+  page,
+  context,
+}) => {
+  const images = await startImageFixture();
+  try {
+    await serieConCapitulo(images);
+    await entrar(page);
+    await page.goto("/");
+    await waitForServiceWorker(page);
+    await descargarCapitulo(page, "academia-de-la-ascension", "capitulo-1", 1);
+
+    await images.close();
+    await context.setOffline(true);
+    await page.goto("/descargas");
+    await expect(page.getByRole("heading", { level: 1, name: "Descargas" })).toBeVisible();
+    // Una entrada por Serie, plegada; se despliega con el teclado.
+    const serie = page.getByRole("button", { name: /^Academia de la Ascensión/ });
+    await expect(serie).toHaveAttribute("aria-expanded", "false");
+    await serie.press("Enter");
+    const fila = page.getByTestId("descarga-capitulo-1");
+    await expect(fila).toContainText("Capítulo 1");
+    // La fila normal no repite su estado ni su origen.
+    await expect(fila).not.toContainText(/Listo|Manual/);
+    // Se pulsa sobre el tamaño, no sobre «Capítulo 1»: abre toda la fila.
+    await fila.getByText("420 B").click();
+    await expect(page.getByTestId("lector-posicion")).toContainText("Capítulo 1 · 1/6");
+    await context.setOffline(false);
+  } finally {
+    await images.close().catch(() => {});
+  }
+});
+
+test("un Capítulo Leído se distingue en Descargas también sin conexión (#108)", async ({ page, context }) => {
+  const images = await startImageFixture();
+  try {
+    await serieConCapitulo(images);
+    await entrar(page);
+    await page.goto("/");
+    await waitForServiceWorker(page);
+    await descargarCapitulo(page, "academia-de-la-ascension", "capitulo-1", 1);
+    const marcado = await page.request.put("/api/series/academia-de-la-ascension/chapters/capitulo-1/read");
+    expect(marcado.ok()).toBe(true);
+
+    await abrirDescargas(page);
+    const fila = page.getByTestId("descarga-capitulo-1");
+    await expect(fila).toContainText("Leído");
+
+    await context.setOffline(true);
+    await abrirDescargas(page);
+    await expect(fila).toContainText("Leído");
+    await context.setOffline(false);
+  } finally {
+    await images.close();
+  }
+});
+
+test("si las Descargas no se pueden leer no se presentan como vacías (#108)", async ({ page }) => {
+  await page.addInitScript(() => {
+    const open = indexedDB.open.bind(indexedDB);
+    indexedDB.open = (name: string, version?: number) => {
+      if (name === "manhwa-downloads") throw new DOMException("sin acceso", "UnknownError");
+      return open(name, version);
+    };
+  });
+  await page.goto("/descargas");
+  await expect(page.getByRole("heading", { name: "No se pudieron leer tus Descargas" })).toBeVisible();
+  await expect(page.getByText("No has descargado ningún Capítulo")).toHaveCount(0);
 });
 
 test("un Capítulo descargado se lee cache-first incluso online", async ({ page, context }) => {
@@ -339,7 +414,7 @@ test("si la Fuente cambia las Páginas el Capítulo queda desactualizado y se si
     expect((await cachedPages(page)).length).toBe(7);
 
     // El uso total cuenta las 7 Páginas, no solo la nueva.
-    await page.goto("/biblioteca#descargas");
+    await page.goto("/descargas");
     await expect(page.getByTestId("descargas-uso")).toContainText("1 Capítulo · 490 B");
   } finally {
     await images.close();
@@ -376,6 +451,7 @@ test("cerrar sesión purga las Descargas y el manifiesto", async ({ page }) => {
       return all;
     });
     expect(rows).toEqual([]);
+    expect(await page.evaluate(() => localStorage.getItem("manhwa-read"))).toBeNull();
   } finally {
     await images.close();
   }

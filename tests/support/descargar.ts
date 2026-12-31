@@ -23,3 +23,12 @@ export async function descargarCapitulo(
     timeout: 20_000,
   });
 }
+
+/** Abre la pantalla de Descargas y despliega todas las Series (#108). */
+export async function abrirDescargas(page: Page) {
+  await page.goto("/descargas");
+  const series = page.getByTestId(/^descargas-serie-/);
+  await expect(series.first()).toBeVisible();
+  const plegadas = series.locator('button[aria-expanded="false"]');
+  while ((await plegadas.count()) > 0) await plegadas.first().click();
+}

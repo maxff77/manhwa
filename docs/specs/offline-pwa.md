@@ -7,7 +7,7 @@ Spec del ticket [#9](https://github.com/maxff77/manhwa/issues/9). Qué funciona 
 - **Con red**: todo.
 - **Sin conexión**: lector de Capítulos descargados, Biblioteca, listas de Capítulos y páginas de Serie ya visitadas, y gestión de Descargas.
 - **Solo con red**: catálogo y búsqueda.
-- Ruta no cacheada sin conexión → página «Sin conexión» con accesos a Descargas y Biblioteca.
+- Ruta no cacheada sin conexión → página «Sin conexión» con accesos a la pantalla de Descargas (`/descargas`) y a la Biblioteca.
 - Descargar exige sesión.
 
 ## Descarga y Precarga automática
@@ -29,13 +29,16 @@ Spec del ticket [#9](https://github.com/maxff77/manhwa/issues/9). Qué funciona 
 - Los Capítulos con Descarga manual lista salen marcados e inactivos y no cuentan en el contador. Una Precarga automática lista sigue seleccionable y cuenta; al descargarla pasa a Descarga manual.
 - El estado por Capítulo en la Serie se lee del manifiesto local (IndexedDB), nunca de la Fuente. La barra muestra el avance total («Descargando N de M»).
 - **El lector y el menú «⋮» del Capítulo no tienen acción ni marca de Descarga.** Siguen leyendo la copia local cache-first y reconciliando a `desactualizado`, que es lectura.
-- Sección «Descargas» en la Biblioteca, agrupada por Serie: estado por Capítulo, tamaño, uso total, «Reintentar» en los Capítulos con error y borrar. Borrar existe solo aquí: de uno en uno o «Borrar todo de esta Serie», siempre con confirmación si es manual.
+- **Pantalla de Descargas** (`/descargas`, #108): estática y precacheada, así que abre sin conexión aunque no se haya visitado. Una entrada por Serie, plegada, que se despliega en sus Capítulos en orden de lectura; toda la fila abre el lector. Las filas normales no nombran «Listo» ni «Manual»: solo las excepciones. Muestra tamaño por Capítulo, por Serie y total, «Reintentar» en los Capítulos con error y el ajuste de la Precarga. Vacío y fallo de lectura del dispositivo se distinguen.
+- La Biblioteca conserva solo el resumen (número de Capítulos y espacio), que lleva a la pantalla.
+- **Borrar existe solo en la pantalla de Descargas**: de uno en uno o «Borrar todo de esta Serie», siempre con confirmación.
+- **Leídos sin conexión**: el dispositivo guarda una copia (`localStorage`, `manhwa-read`) de los Leídos de las Series descargadas, tomada la última vez con red. Se purga con las Descargas.
 - Estados: `pendiente`, `descargando (n/m)`, `listo`, `desactualizado`, `error`.
 - **Cola de descarga** persistida en su propia base IndexedDB (separada de la de Descargas); un Capítulo a la vez, en orden de lectura, 4 imágenes en paralelo. Se retoma sola al abrir la app con un aviso visible.
 - Un fallo deja en `error` solo a ese Capítulo y la cola sigue; al terminar se avisa de cuántos fallaron. Si falla la petición del manifiesto, el Capítulo también queda en `error`, con «Reintentar». «Cancelar» detiene lo que no ha empezado y conserva lo descargado; el Capítulo en curso termina.
 - Al retomar la cola guardada, una entrada se conserva ante 5xx, 408 o 429 al pedir el manifiesto, y se saca ante cualquier otro 4xx. En una descarga lanzada desde la Serie, cualquier respuesta no OK cuenta como fallo.
 - La Precarga automática no corre mientras haya cola manual pendiente; se comprueba una sola vez al abrir la app.
-- La Cola es de la app, no de la página de la Serie (#107): sigue al navegar, admite Capítulos de varias Series y «Cancelar» la vacía entera. La Selección y la lista de Descargas leen un estado común del dispositivo que avanza en vivo.
+- La Cola es de la app, no de la página de la Serie (#107): sigue al navegar, admite Capítulos de varias Series y «Cancelar» la vacía entera. La Selección, la pantalla de Descargas y el resumen leen un estado común del dispositivo que avanza en vivo.
 - **Aviso global** (#109): «Descargando N de M» con barra y «Cancelar» abajo en todas las pantallas salvo el lector. Donde está la barra de selección, el avance lo da esa barra; si la Cola es de otras Series, con «Cancelar descarga».
 - La cola corre con la app abierta: Background Sync no existe en iOS ni Firefox.
 
@@ -73,7 +76,7 @@ Por eso **las Descargas usan un proxy propio de solo streaming**:
 - Las rutas internas del service worker llevan prefijo `~`: `/~offline` (página «Sin conexión») y `/~reader` (shell del lector). El prefijo marca que el SW las precachea y las sirve como fallback; el Usuario no las navega directamente.
 - El service worker **no responde ninguna petición de otro origen**: ni regla propia ni las del `defaultCache` de Serwist. Medido (#32): `respondWith(fetch(request))` sobre un `<img>` no-cors de otro origen falla con `net::ERR_FAILED` y la petición nunca sale, lo que rompía el hotlink que entonces usaban portadas y Páginas. Desde #59 las imágenes salen de nuestro origen (`image-pipeline.md`); la regla sigue valiendo para cualquier otro origen.
 - Estrategias:
-  - app shell: precache;
+  - app shell y pantalla de Descargas: precache;
   - Páginas descargadas: cache-first;
   - Biblioteca, listas de Capítulos y páginas de Serie: stale-while-revalidate;
   - inicio (`/`), catálogo y búsqueda (`/catalogo`): network-only, sin fallback;

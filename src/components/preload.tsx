@@ -9,7 +9,7 @@ import {
   resumeDownloadQueue,
   setQueueNotifier,
 } from "@/lib/download-queue";
-import { preloadNext } from "@/lib/downloads";
+import { listDownloads, preloadNext, refreshReadMarks } from "@/lib/downloads";
 import { flushProgress } from "@/lib/progress-queue";
 
 /**
@@ -34,7 +34,7 @@ export function Preload() {
             children: "Descargas",
             variant: "secondary",
             onPress: () => {
-              window.location.assign("/biblioteca#descargas");
+              window.location.assign("/descargas");
             },
           },
         }),
@@ -44,10 +44,19 @@ export function Preload() {
       toast(count === 1 ? "Retomando la descarga de 1 Capítulo" : `Retomando la descarga de ${count} Capítulos`),
     ).catch(() => {});
     void flushProgress();
+    // Leídos de lo descargado, para distinguirlos sin conexión (#108).
+    const refreshRead = () =>
+      void listDownloads()
+        .then((rows) => refreshReadMarks(rows.map((r) => r.slug)))
+        .catch(() => {});
+    refreshRead();
     const onVisible = () => {
       if (document.visibilityState === "visible") void flushProgress();
     };
-    const onOnline = () => void flushProgress();
+    const onOnline = () => {
+      void flushProgress();
+      refreshRead();
+    };
     window.addEventListener("online", onOnline);
     document.addEventListener("visibilitychange", onVisible);
     return () => {
