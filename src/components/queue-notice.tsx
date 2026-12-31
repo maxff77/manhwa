@@ -1,0 +1,64 @@
+"use client";
+
+import { Button, ProgressBar } from "@heroui/react";
+import { usePathname } from "next/navigation";
+
+import { cancelDownloads, useDownloadQueue } from "@/lib/download-queue";
+
+const READER = /^\/series\/[^/]+\/capitulo\//;
+
+/**
+ * Aviso global de la Cola de descarga (#109): avance y Cancelar en todas las
+ * pantallas salvo el lector. Donde está la barra de selección de la Serie se
+ * oculta: las dos son fijas abajo y esa ya da el avance y Cancelar.
+ */
+export function QueueNotice() {
+  const pathname = usePathname();
+  const queue = useDownloadQueue();
+  if (READER.test(pathname)) return null;
+  return (
+    <div data-testid="cola-aviso" className="[body:has([data-testid=descarga-barra])_&]:hidden">
+      {/* La barra es fija: sin este hueco taparía el pie. */}
+      {queue ? <div aria-hidden="true" className="h-24" /> : null}
+      <div
+        className={
+          queue
+            ? "fixed inset-x-0 bottom-0 z-30 border-t border-separator bg-overlay pb-[env(safe-area-inset-bottom)] shadow-overlay"
+            : "sr-only"
+        }
+      >
+        <div className={queue ? "mx-auto flex w-full max-w-6xl items-center gap-3 px-4 py-3 sm:px-6" : undefined}>
+          <div className="min-w-0 flex-1">
+            {/* Siempre montada: una región viva que nace con texto no se anuncia. */}
+            <p role="status" className="text-sm tabular-nums">
+              {queue ? `Descargando ${Math.min(queue.done + 1, queue.total)} de ${queue.total}` : null}
+            </p>
+            {queue ? (
+              <ProgressBar
+                aria-label="Avance de la Cola de descarga"
+                size="sm"
+                value={queue.done}
+                maxValue={queue.total}
+                valueLabel={`${queue.done} de ${queue.total} descargados`}
+                className="mt-2"
+              >
+                <ProgressBar.Track>
+                  {/* HeroUI anima el ancho: aquí va entero y solo se escala. */}
+                  <ProgressBar.Fill
+                    className="w-full! origin-left transition-[transform] duration-200 motion-reduce:transition-none"
+                    style={{ transform: `scaleX(${queue.done / queue.total})` }}
+                  />
+                </ProgressBar.Track>
+              </ProgressBar>
+            ) : null}
+          </div>
+          {queue ? (
+            <Button variant="tertiary" className="min-h-11" onPress={cancelDownloads}>
+              Cancelar
+            </Button>
+          ) : null}
+        </div>
+      </div>
+    </div>
+  );
+}
