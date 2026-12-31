@@ -30,6 +30,7 @@ import {
   useDownloads,
   useDownloadsFailed,
 } from "@/lib/downloads";
+import { SeriesCover } from "@/components/series-cover";
 import { addDownloads, useDownloadQueue } from "@/lib/download-queue";
 import { chapterNumber, countLabel } from "@/lib/format";
 import { iosWithoutInstall } from "@/lib/push-client";
@@ -237,6 +238,7 @@ export function DownloadsSection() {
               <Disclosure>
                 <Disclosure.Heading level={2}>
                   <Disclosure.Trigger className="flex min-h-16 w-full items-center gap-4 rounded-2xl px-5 py-3 text-left active:bg-default">
+                    <SeriesCover slug={group.slug} title={group.title} rows={rows} />
                     <span className="min-w-0 flex-1">
                       <span className="block text-base font-semibold tracking-tight">{group.title}</span>{" "}
                       <span className="block text-sm text-muted tabular-nums">

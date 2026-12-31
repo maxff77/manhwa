@@ -2,6 +2,8 @@
 
 import { useSyncExternalStore } from "react";
 
+import { coverUrl } from "@/lib/image-url";
+
 /**
  * Descargas manuales (#34, offline-pwa.md). Estado local del dispositivo:
  * el manifiesto por Capítulo vive en IndexedDB y los bytes de cada Página en
@@ -45,6 +47,8 @@ const STORE = "chapters";
 export const PAGES_CACHE = "offline-pages";
 /** Clave estable por Página: un cambio futuro del modo de servido no invalida lo descargado. */
 export const pageKey = (id: string) => `/api/offline/pages/${id}`;
+/** Portadas de las Series descargadas (#112), aparte de las Páginas. */
+export const COVERS_CACHE = "offline-covers";
 
 function openDb(): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
@@ -130,6 +134,33 @@ export function useDownloads(): DownloadRecord[] | null {
 
 export function useDownloadsFailed(): boolean {
   return useSyncExternalStore(subscribe, () => unreadable, () => false);
+}
+
+/**
+ * Guarda la portada de una Serie descargada, si aún no está (#112). Best-effort:
+ * sin portada la pantalla pinta un sustituto y se reintenta al abrir con red.
+ */
+export async function saveCover(slug: string): Promise<void> {
+  const epoch = purges;
+  const { signal } = inFlight;
+  try {
+    const cache = await caches.open(COVERS_CACHE);
+    const key = coverUrl(slug);
+    if (await cache.match(key)) return;
+    const res = await fetch(key, { signal });
+    if (!res.ok) return;
+    const blob = await res.blob();
+    if (epoch !== purges) return;
+    await cache.put(key, new Response(blob, { headers: { "Content-Type": blob.type || "image/*" } }));
+    // Una purga o el borrado de la última Descarga mientras se guardaba: no se queda.
+    if (epoch !== purges || !(await listDownloads()).some((r) => r.slug === slug)) {
+      await cache.delete(key);
+      return;
+    }
+    changed();
+  } catch {
+    // ponytail: sin red o sin almacenamiento no hay portada todavía.
+  }
 }
 
 /**
@@ -297,6 +328,7 @@ async function downloadNow(
   let current: DownloadRecord = { ...record, state: "descargando", bytes: 0 };
   if (purged()) return record;
   await putDownload(current);
+  void saveCover(record.slug);
   const pending = [] as DownloadPage[];
   for (const page of record.pages) {
     const hit = await cache.match(pageKey(page.id));
@@ -368,6 +400,11 @@ export async function deleteDownload(chapterId: string): Promise<void> {
   }
   await withStore("readwrite", (s) => s.delete(chapterId));
   changed();
+  // Con la última Descarga de la Serie se va su portada (#112).
+  if (record && !(await listDownloads()).some((r) => r.slug === record.slug)) {
+    const covers = await caches.open(COVERS_CACHE);
+    await covers.delete(coverUrl(record.slug));
+  }
 }
 
 /** Cierre de sesión explícito (offline-pwa.md): se purgan todas las Descargas. */
@@ -381,6 +418,7 @@ export async function purgeDownloads(): Promise<void> {
   const rows = await listDownloads().catch(() => [] as DownloadRecord[]);
   await Promise.all(rows.map((r) => deleteDownload(r.chapterId)));
   await caches.delete(PAGES_CACHE).catch(() => {});
+  await caches.delete(COVERS_CACHE).catch(() => {});
   try {
     localStorage.removeItem(READ_KEY);
   } catch {
