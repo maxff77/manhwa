@@ -472,6 +472,8 @@ export async function purgeDownloads(): Promise<void> {
   await Promise.all(rows.map((r) => deleteDownload(r.chapterId)));
   await caches.delete(PAGES_CACHE).catch(() => {});
   await caches.delete(COVERS_CACHE).catch(() => {});
+  // También lo pedido mientras se purgaba: su respuesta no puede volver a escribir las marcas.
+  purges++;
   try {
     localStorage.removeItem(READ_KEY);
     localStorage.removeItem(PROGRESS_KEY);
