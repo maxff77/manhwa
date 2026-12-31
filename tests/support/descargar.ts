@@ -29,7 +29,7 @@ export async function abrirDescargas(page: Page) {
   await page.goto("/descargas");
   const series = page.getByTestId(/^descargas-serie-/);
   await expect(series.first()).toBeVisible();
-  const plegadas = series.locator('button[aria-expanded="false"]');
+  const plegadas = series.getByRole("heading").locator('button[aria-expanded="false"]');
   while ((await plegadas.count()) > 0) await plegadas.first().click();
 }
 

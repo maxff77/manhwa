@@ -3,7 +3,7 @@ import type { Page, Route } from "@playwright/test";
 import { prisma } from "../src/lib/db";
 import { expect, test } from "./support/db";
 import { lastEmailTo, linkFrom, signUp } from "./support/auth";
-import { accionDeFila } from "./support/descargar";
+import { abrirDescargas, accionDeFila } from "./support/descargar";
 import { startImageFixture, type ImageFixture } from "./support/images";
 import { seedSeries } from "./support/seed";
 
@@ -181,4 +181,59 @@ test("cancelar el Capítulo en curso desde su fila lo quita y la Cola sigue con 
   } finally {
     await images.close();
   }
+});
+
+test("una Descarga automática se borra sin confirmar; la Serie con alguna manual sí confirma", async ({ page }) => {
+  await entrar(page);
+  await page.goto("/descargas");
+  // La pantalla ya abrió la base: se puede sembrar el manifiesto local.
+  await expect(page.getByText("No has descargado ningún Capítulo")).toBeVisible();
+  await page.evaluate(
+    () =>
+      new Promise<void>((resolve, reject) => {
+        const open = indexedDB.open("manhwa-downloads");
+        open.onerror = () => reject(open.error);
+        open.onsuccess = () => {
+          const db = open.result;
+          const tx = db.transaction("chapters", "readwrite");
+          for (const [n, origin] of [[1, "auto"], [2, "manual"], [3, "auto"]] as const) {
+            tx.objectStore("chapters").put({
+              chapterId: `c${n}`,
+              slug: "academia-de-la-ascension",
+              externalId: `capitulo-${n}`,
+              seriesTitle: "Academia de la Ascensión",
+              number: n,
+              pages: [],
+              state: "listo",
+              done: 0,
+              bytes: 0,
+              origin,
+              updatedAt: Date.now(),
+            });
+          }
+          tx.oncomplete = () => {
+            db.close();
+            resolve();
+          };
+        };
+      }),
+  );
+  await abrirDescargas(page);
+
+  await accionDeFila(page, "capitulo-1", "Borrar");
+  await expect(page.getByTestId("descarga-capitulo-1")).toHaveCount(0);
+  await expect(page.getByRole("alertdialog")).toHaveCount(0);
+
+  // Queda una manual y una automática: borrar la Serie pregunta.
+  await page.getByRole("button", { name: /^Borrar todo de esta Serie/ }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Cancelar" }).click();
+  await expect(page.getByTestId("descarga-capitulo-2")).toBeVisible();
+
+  // Sin ninguna manual, ya no.
+  await accionDeFila(page, "capitulo-2", "Borrar");
+  await page.getByRole("alertdialog").getByRole("button", { name: "Borrar", exact: true }).click();
+  await expect(page.getByTestId("descarga-capitulo-2")).toHaveCount(0);
+  await page.getByRole("button", { name: /^Borrar todo de esta Serie/ }).click();
+  await expect(page.getByText("No has descargado ningún Capítulo")).toBeVisible();
+  await expect(page.getByRole("alertdialog")).toHaveCount(0);
 });

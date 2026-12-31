@@ -68,7 +68,7 @@ type Confirming = { kind: "one"; row: DownloadRecord } | { kind: "series"; group
  * Pantalla de Descargas (#34, #52, #108, offline-pwa.md): una entrada por Serie
  * que se despliega en sus Capítulos en orden de lectura. El estado es local del
  * dispositivo, así que se lee en el cliente desde IndexedDB; el servidor no sabe
- * qué hay descargado. Borrar solo existe aquí y siempre pide confirmación; sin
+ * qué hay descargado. Borrar solo existe aquí y pide confirmación si la Descarga es manual; sin
  * selección múltiple.
  */
 export function DownloadsSection() {
@@ -109,6 +109,13 @@ export function DownloadsSection() {
     setRemoving(null);
     // DESIGN.md: un fallo de escritura nunca es silencioso.
     if (!ok) toast.danger("No se pudo borrar toda la Descarga. Inténtalo de nuevo.");
+  };
+
+  /** Solo lo manual pregunta (#110): lo automático se puede volver a precargar. */
+  const askToRemove = (target: Confirming) => {
+    const doomed = target.kind === "one" ? [target.row] : target.group.rows;
+    if (doomed.some((r) => r.origin === "manual")) setConfirming(target);
+    else void remove(target);
   };
 
   const total = rows?.reduce((sum, r) => sum + r.bytes, 0) ?? 0;
@@ -315,7 +322,7 @@ export function DownloadsSection() {
                                   onAction={(key) => {
                                     // Sin terminar no hay copia que perder: se cancela sin confirmar.
                                     if (key === "cancel") void remove({ kind: "one", row });
-                                    else setConfirming({ kind: "one", row });
+                                    else askToRemove({ kind: "one", row });
                                   }}
                                 >
                                   {row.state === "pendiente" || row.state === "descargando" ? (
@@ -347,7 +354,7 @@ export function DownloadsSection() {
                         isPending={removing?.kind === "series" && removing.group.slug === group.slug}
                         // Área táctil de 44 px sin cambiar el tamaño visual (DESIGN.md §Interaction).
                         className="relative after:absolute after:-inset-y-1.5 after:inset-x-0 after:content-['']"
-                        onPress={() => setConfirming({ kind: "series", group })}
+                        onPress={() => askToRemove({ kind: "series", group })}
                         aria-label={`Borrar todo de esta Serie: ${group.title}`}
                       >
                         Borrar todo de esta Serie
