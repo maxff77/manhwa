@@ -163,3 +163,56 @@ test("con todo Leído, «Continuar» sigue desde el Progreso, también el pendie
     await images.close();
   }
 });
+
+test("una Serie sin portada muestra un sustituto", async ({ page }) => {
+  const images = await startImageFixture();
+  try {
+    await serieConCapitulos(images, { portada: false });
+    await prepara(page);
+    await descargarCapitulo(page, SLUG, "capitulo-1", 1);
+    await abrirDescargas(page);
+    await expect(page.getByTestId("sin-portada")).toHaveText("A");
+    await expect(portada(page)).toHaveCount(0);
+  } finally {
+    await images.close();
+  }
+});
+
+test("una Descarga anterior sin portada la obtiene al abrir con red", async ({ page }) => {
+  const images = await startImageFixture();
+  try {
+    await serieConCapitulos(images);
+    await prepara(page);
+    await descargarCapitulo(page, SLUG, "capitulo-1", 1);
+    await expect.poll(() => portadasGuardadas(page)).toHaveLength(1);
+    // Como quedó una Descarga hecha antes de guardar portadas.
+    await page.evaluate(() => caches.delete("offline-covers"));
+    await abrirDescargas(page);
+    await expect.poll(() => anchoPortada(page)).toBeGreaterThan(0);
+  } finally {
+    await images.close();
+  }
+});
+
+test("cerrar sesión purga también las portadas y lo conocido para «Continuar»", async ({ page }) => {
+  const images = await startImageFixture();
+  try {
+    await serieConCapitulos(images);
+    await prepara(page);
+    await descargarCapitulo(page, SLUG, "capitulo-1", 1);
+    await expect.poll(() => portadasGuardadas(page)).toHaveLength(1);
+    const capitulo = await prisma.chapter.findFirstOrThrow();
+    await page.request.put(`/api/series/${SLUG}/progress`, { data: { chapterId: capitulo.id, page: 0 } });
+    await abrirDescargas(page);
+    await expect.poll(() => page.evaluate(() => localStorage.getItem("manhwa-progress-seen"))).not.toBeNull();
+
+    await page.goto("/ajustes");
+    await page.getByRole("button", { name: "Cerrar sesión", exact: true }).click();
+    await expect(page).toHaveURL(/\/$/, { timeout: 15_000 });
+
+    expect(await page.evaluate(() => caches.has("offline-covers"))).toBe(false);
+    expect(await page.evaluate(() => localStorage.getItem("manhwa-progress-seen"))).toBeNull();
+  } finally {
+    await images.close();
+  }
+});
