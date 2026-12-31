@@ -75,6 +75,16 @@ export async function enqueueProgress(slug: string, chapterId: string, page: num
   }
 }
 
+/** Capítulo del Progreso pendiente de enviar, por Serie (#112). */
+export async function pendingProgress(): Promise<Record<string, string>> {
+  try {
+    const entries = await withStore("readonly", (s) => s.getAll() as IDBRequest<Entry[]>);
+    return Object.fromEntries(entries.map((e) => [e.slug, e.chapterId]));
+  } catch {
+    return {};
+  }
+}
+
 /**
  * Un PUT directo salió bien: la entrada vieja de la Serie ya no vale y un
  * vaciado posterior pisaría una posición más nueva (última escritura gana).

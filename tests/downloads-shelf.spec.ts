@@ -98,3 +98,68 @@ test("la portada se guarda con la primera Descarga, se ve sin conexión y se bor
     await images.close();
   }
 });
+
+const continuar = (page: Page) => page.getByTestId(`descargas-serie-${SLUG}`).getByRole("link", { name: /^Continuar/ });
+
+const marcarLeido = async (page: Page, number: number) =>
+  expect((await page.request.put(`/api/series/${SLUG}/chapters/capitulo-${number}/read`)).ok()).toBe(true);
+
+test("«Continuar» abre sin conexión el primer Capítulo descargado no Leído", async ({ page, context }) => {
+  const images = await startImageFixture();
+  try {
+    await serieConCapitulos(images, { capitulos: 3 });
+    await prepara(page);
+    for (const n of [1, 2, 3]) await descargarCapitulo(page, SLUG, `capitulo-${n}`, n);
+    await marcarLeido(page, 1);
+    await abrirDescargas(page);
+    await expect(continuar(page)).toHaveText("Continuar · Cap. 2");
+
+    await context.setOffline(true);
+    await abrirDescargas(page);
+    await continuar(page).click();
+    await expect(page.getByTestId("lector-posicion")).toContainText("Capítulo 2 · 1/2");
+    await context.setOffline(false);
+  } finally {
+    await images.close();
+  }
+});
+
+test("con todo Leído, «Continuar» sigue desde el Progreso, también el pendiente de enviar", async ({
+  page,
+  context,
+}) => {
+  const images = await startImageFixture();
+  try {
+    await serieConCapitulos(images, { capitulos: 4 });
+    await prepara(page);
+    // El 3 no se descarga: el Progreso puede estar en un Capítulo que no está en el dispositivo.
+    for (const n of [1, 2, 4]) await descargarCapitulo(page, SLUG, `capitulo-${n}`, n);
+    for (const n of [1, 2, 4]) await marcarLeido(page, n);
+
+    // Sin Progreso: el primero descargado.
+    await abrirDescargas(page);
+    await expect(continuar(page)).toHaveText("Continuar · Cap. 1");
+
+    const tercero = await prisma.chapter.findFirstOrThrow({ where: { externalId: "capitulo-3" } });
+    const saved = await page.request.put(`/api/series/${SLUG}/progress`, {
+      data: { chapterId: tercero.id, page: 0 },
+    });
+    expect(saved.status()).toBe(204);
+    await abrirDescargas(page);
+    await expect(continuar(page)).toHaveText("Continuar · Cap. 4");
+
+    // Leer el 2 sin conexión deja un Progreso pendiente, que manda sobre lo último conocido.
+    await context.setOffline(true);
+    await page.goto(`/series/${SLUG}/capitulo/capitulo-2`);
+    await expect(page.getByTestId("lector-posicion")).toContainText("Capítulo 2 · 1/2");
+    await expect(async () => {
+      await page.mouse.wheel(0, 4000);
+      await expect(page.getByTestId("lector-posicion")).toContainText("2/2", { timeout: 500 });
+    }).toPass();
+    await abrirDescargas(page);
+    await expect(continuar(page)).toHaveText("Continuar · Cap. 2");
+    await context.setOffline(false);
+  } finally {
+    await images.close();
+  }
+});

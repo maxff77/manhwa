@@ -14,6 +14,7 @@ import {
   pageKey,
   reconcileDownload,
   addReadMark,
+  setProgressMark,
   setReadMarks,
 } from "@/lib/downloads";
 import { offerInstall } from "@/lib/install";
@@ -446,7 +447,10 @@ export function Reader() {
         keepalive: true,
       })
         .then((res) => {
-          if (res.ok) return void dropProgress(slug);
+          if (res.ok) {
+            setProgressMark(slug, manifest.chapter.number);
+            return void dropProgress(slug);
+          }
           // 5xx o 401 online: la posición espera en la cola; el vaciado decide
           // (reintento en el 5xx, purga o login en el 401).
           if (res.status >= 500) sentPage = -1;

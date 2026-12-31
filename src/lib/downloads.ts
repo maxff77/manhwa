@@ -189,7 +189,26 @@ export function addReadMark(slug: string, externalId: string): void {
   setReadMarks(slug, [...new Set([...(getReadMarks()[slug] ?? []), externalId])]);
 }
 
-/** Trae los Leídos de esas Series. Sin red no toca nada: la copia del SW sería más vieja. */
+/** Número del Capítulo del Progreso por Serie, según la última vez con red (#112). */
+const PROGRESS_KEY = "manhwa-progress-seen";
+
+export function getProgressMarks(): Record<string, number> {
+  try {
+    return JSON.parse(localStorage.getItem(PROGRESS_KEY) ?? "{}") as Record<string, number>;
+  } catch {
+    return {};
+  }
+}
+
+export function setProgressMark(slug: string, number: number): void {
+  try {
+    localStorage.setItem(PROGRESS_KEY, JSON.stringify({ ...getProgressMarks(), [slug]: number }));
+  } catch {
+    // ponytail: best-effort, igual que los Leídos.
+  }
+}
+
+/** Trae los Leídos y el Progreso de esas Series. Sin red no toca nada: la copia del SW sería más vieja. */
 export async function refreshReadMarks(slugs: Iterable<string>): Promise<void> {
   if (!navigator.onLine) return;
   const epoch = purges;
@@ -199,6 +218,8 @@ export async function refreshReadMarks(slugs: Iterable<string>): Promise<void> {
     const body = (await res.json().catch(() => null)) as { read?: string[] } | null;
     if (epoch !== purges) return;
     if (body?.read) setReadMarks(slug, body.read);
+    const number = res.headers.get("Progress-Number");
+    if (number !== null) setProgressMark(slug, Number(number));
   }
 }
 
@@ -421,6 +442,7 @@ export async function purgeDownloads(): Promise<void> {
   await caches.delete(COVERS_CACHE).catch(() => {});
   try {
     localStorage.removeItem(READ_KEY);
+    localStorage.removeItem(PROGRESS_KEY);
   } catch {
     // sin localStorage no hay nada que borrar
   }

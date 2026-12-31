@@ -43,7 +43,6 @@ export function Preload() {
     void resumeDownloadQueue((count) =>
       toast(count === 1 ? "Retomando la descarga de 1 Capítulo" : `Retomando la descarga de ${count} Capítulos`),
     ).catch(() => {});
-    void flushProgress();
     // Leídos de lo descargado, para distinguirlos sin conexión (#108), y las
     // portadas que falten a las Descargas anteriores (#112).
     const refreshRead = () =>
@@ -53,18 +52,16 @@ export function Preload() {
           return refreshReadMarks(rows.map((r) => r.slug));
         })
         .catch(() => {});
-    refreshRead();
+    // Primero se envía lo pendiente: el Progreso que se trae después ya lo incluye.
+    const sync = () => void flushProgress().then(refreshRead);
+    sync();
     const onVisible = () => {
       if (document.visibilityState === "visible") void flushProgress();
     };
-    const onOnline = () => {
-      void flushProgress();
-      refreshRead();
-    };
-    window.addEventListener("online", onOnline);
+    window.addEventListener("online", sync);
     document.addEventListener("visibilitychange", onVisible);
     return () => {
-      window.removeEventListener("online", onOnline);
+      window.removeEventListener("online", sync);
       document.removeEventListener("visibilitychange", onVisible);
     };
   }, []);

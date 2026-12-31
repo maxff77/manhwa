@@ -90,7 +90,7 @@ export async function GET(_request: Request, { params }: { params: Promise<{ slu
   const [progress, read] = await Promise.all([
     prisma.progress.findFirst({
       where: { userId: session.user.id, series: { slug } },
-      select: { page: true, chapter: { select: { externalId: true } } },
+      select: { page: true, chapter: { select: { externalId: true, number: true } } },
     }),
     prisma.chapterRead.findMany({
       where: { userId: session.user.id, chapter: { series: { slug } } },
@@ -103,6 +103,12 @@ export async function GET(_request: Request, { params }: { params: Promise<{ slu
       progress: progress ? { externalId: progress.chapter.externalId, page: progress.page } : null,
       read: read.map((row) => row.chapter.externalId),
     },
-    { headers: { "Cache-Control": "no-store" } },
+    {
+      headers: {
+        "Cache-Control": "no-store",
+        // Número del Capítulo del Progreso (#112): Descargas puede no tenerlo guardado.
+        ...(progress ? { "Progress-Number": String(progress.chapter.number) } : {}),
+      },
+    },
   );
 }
