@@ -6,6 +6,7 @@ import {
   Card,
   Description,
   Disclosure,
+  Dropdown,
   Label,
   ListBox,
   Select,
@@ -292,16 +293,43 @@ export function DownloadsSection() {
                                 Reintentar
                               </Button>
                             ) : null}
-                            <Button
-                              size="sm"
-                              variant="ghost"
-                              className="relative after:absolute after:-inset-y-1.5 after:inset-x-0 after:content-['']"
-                              isPending={removing?.kind === "one" && removing.row.chapterId === row.chapterId}
-                              onPress={() => setConfirming({ kind: "one", row })}
-                              aria-label={`Borrar la Descarga de ${row.seriesTitle}, Capítulo ${chapterNumber.format(row.number)}`}
-                            >
-                              Borrar
-                            </Button>
+                            {/* Borrar no está a la vista (#110): la fila es para leer. */}
+                            <Dropdown>
+                              <Button
+                                isIconOnly
+                                size="sm"
+                                variant="ghost"
+                                // 32 px a la vista, 44 px de área táctil; HeroUI no pinta foco en `ghost`.
+                                className="relative after:absolute after:-inset-1.5 after:content-[''] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+                                isPending={removing?.kind === "one" && removing.row.chapterId === row.chapterId}
+                                aria-label={`Acciones de ${row.seriesTitle}, Capítulo ${chapterNumber.format(row.number)}`}
+                              >
+                                <svg aria-hidden="true" viewBox="0 0 16 16" fill="currentColor" className="size-4">
+                                  <circle cx="8" cy="3" r="1.25" />
+                                  <circle cx="8" cy="8" r="1.25" />
+                                  <circle cx="8" cy="13" r="1.25" />
+                                </svg>
+                              </Button>
+                              <Dropdown.Popover placement="bottom end">
+                                <Dropdown.Menu
+                                  onAction={(key) => {
+                                    // Sin terminar no hay copia que perder: se cancela sin confirmar.
+                                    if (key === "cancel") void remove({ kind: "one", row });
+                                    else setConfirming({ kind: "one", row });
+                                  }}
+                                >
+                                  {row.state === "pendiente" || row.state === "descargando" ? (
+                                    <Dropdown.Item id="cancel" textValue="Cancelar">
+                                      <Label>Cancelar</Label>
+                                    </Dropdown.Item>
+                                  ) : (
+                                    <Dropdown.Item id="delete" textValue="Borrar" variant="danger">
+                                      <Label>Borrar</Label>
+                                    </Dropdown.Item>
+                                  )}
+                                </Dropdown.Menu>
+                              </Dropdown.Popover>
+                            </Dropdown>
                           </li>
                         );
                       })}

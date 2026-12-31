@@ -3,7 +3,7 @@ import { expect, test } from "./support/db";
 import { lastEmailTo, linkFrom, signUp } from "./support/auth";
 import { startImageFixture, type ImageFixture } from "./support/images";
 import { seedSeries } from "./support/seed";
-import { abrirDescargas, descargarCapitulo } from "./support/descargar";
+import { abrirDescargas, accionDeFila, descargarCapitulo } from "./support/descargar";
 
 // Las Descargas viven en el service worker (Cache Storage) y solo se registra
 // en producción: este archivo los permite, como pwa-offline.spec.ts.
@@ -243,14 +243,14 @@ test("la Biblioteca resume las Descargas y la pantalla muestra uso y borra la De
 
     // Una Descarga manual nunca se borra sin confirmación (offline-pwa.md):
     // el botón abre el diálogo y Cancelar deja la copia intacta.
-    await fila.getByRole("button", { name: /^Borrar la Descarga/ }).click();
+    await accionDeFila(page, "capitulo-1", "Borrar");
     const dialogo = page.getByRole("alertdialog");
     await expect(dialogo.getByRole("heading", { name: "¿Borrar esta Descarga?" })).toBeVisible();
     await dialogo.getByRole("button", { name: "Cancelar" }).click();
     await expect(fila).toHaveCount(1);
     expect((await cachedPages(page)).length).toBe(6);
 
-    await fila.getByRole("button", { name: /^Borrar la Descarga/ }).click();
+    await accionDeFila(page, "capitulo-1", "Borrar");
     await dialogo.getByRole("button", { name: "Borrar", exact: true }).click();
     await expect(fila).toHaveCount(0);
     await expect(page.getByText("No has descargado ningún Capítulo")).toBeVisible();

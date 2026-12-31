@@ -3,6 +3,7 @@ import type { Page, Route } from "@playwright/test";
 import { prisma } from "../src/lib/db";
 import { expect, test } from "./support/db";
 import { lastEmailTo, linkFrom, signUp } from "./support/auth";
+import { accionDeFila } from "./support/descargar";
 import { startImageFixture, type ImageFixture } from "./support/images";
 import { seedSeries } from "./support/seed";
 
@@ -81,11 +82,6 @@ async function irADescargas(page: Page) {
   await page.getByRole("button", { name: /^Academia de la Ascensión/ }).click();
 }
 
-async function borrarCapitulo(page: Page, externalId: string) {
-  await page.getByTestId(`descarga-${externalId}`).getByRole("button", { name: /^Borrar la Descarga/ }).click();
-  await page.getByRole("alertdialog").getByRole("button", { name: "Borrar", exact: true }).click();
-}
-
 /** Lo que queda en el dispositivo: registros, Cola guardada y Páginas. */
 function dispositivo(page: Page) {
   return page.evaluate(async () => {
@@ -110,7 +106,7 @@ function dispositivo(page: Page) {
   });
 }
 
-test("borrar un Capítulo que se está descargando no lo revive", async ({ page }) => {
+test("quitar un Capítulo que se está descargando no lo revive", async ({ page }) => {
   const images = await startImageFixture();
   try {
     await serieConCapitulos(images, 1);
@@ -120,7 +116,7 @@ test("borrar un Capítulo que se está descargando no lo revive", async ({ page 
     await expect.poll(paginas.retenidas).toBe(2);
 
     await irADescargas(page);
-    await borrarCapitulo(page, "capitulo-1");
+    await accionDeFila(page, "capitulo-1", "Cancelar");
     await expect(page.getByTestId("descarga-capitulo-1")).toHaveCount(0);
 
     await paginas.soltar();
@@ -153,6 +149,35 @@ test("Borrar todo de una Serie con descargas pendientes no vuelve a llenarla", a
     expect(await dispositivo(page)).toEqual({ descargas: [], cola: [], paginas: 0 });
     // La Cola quedó vacía: no hay aviso global colgado.
     await expect(page.getByTestId("cola-avance")).toHaveText("");
+  } finally {
+    await images.close();
+  }
+});
+
+test("cancelar el Capítulo en curso desde su fila lo quita y la Cola sigue con el siguiente", async ({ page }) => {
+  const images = await startImageFixture();
+  try {
+    await serieConCapitulos(images, 2);
+    await entrar(page);
+    const paginas = await frenarPaginas(page);
+    await pedirTodos(page, 2);
+    await expect.poll(paginas.retenidas).toBe(2);
+
+    await irADescargas(page);
+    const fila = page.getByTestId("descarga-capitulo-1");
+    // Borrar no está a la vista en la fila: vive en su menú.
+    await expect(fila.getByRole("button", { name: /Borrar/ })).toHaveCount(0);
+    await fila.getByRole("button", { name: /^Acciones de / }).click();
+    // Cancelar no pide confirmación: no hay copia que perder.
+    await page.getByRole("menuitem", { name: "Cancelar" }).click();
+    await expect(page.getByRole("alertdialog")).toHaveCount(0);
+    await expect(fila).toHaveCount(0);
+
+    await paginas.soltar();
+    await expect(page.getByTestId("descarga-capitulo-2")).toContainText("B");
+    await expect(page.getByTestId("descarga-capitulo-2")).not.toContainText(/Pendiente|Descargando|Error/);
+    await expect(fila).toHaveCount(0);
+    expect(await dispositivo(page)).toEqual({ descargas: ["capitulo-2"], cola: [], paginas: 2 });
   } finally {
     await images.close();
   }

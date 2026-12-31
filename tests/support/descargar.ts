@@ -32,3 +32,9 @@ export async function abrirDescargas(page: Page) {
   const plegadas = series.locator('button[aria-expanded="false"]');
   while ((await plegadas.count()) > 0) await plegadas.first().click();
 }
+
+/** Elige una acción del menú «⋮» de una fila de Descargas (#110). */
+export async function accionDeFila(page: Page, externalId: string, accion: "Borrar" | "Cancelar") {
+  await page.getByTestId(`descarga-${externalId}`).getByRole("button", { name: /^Acciones de / }).click();
+  await page.getByRole("menuitem", { name: accion }).click();
+}
