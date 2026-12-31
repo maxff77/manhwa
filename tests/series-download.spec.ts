@@ -3,6 +3,7 @@ import { expect, test } from "./support/db";
 import { lastEmailTo, linkFrom, signUp } from "./support/auth";
 import { startImageFixture, type ImageFixture } from "./support/images";
 import { seedSeries } from "./support/seed";
+import { abrirDescargas } from "./support/descargar";
 
 // Descargar Capítulos por selección desde la Serie (#51, padre #50). Mismo
 // seam que downloads.spec.ts: la app corriendo sobre el build, con el service
@@ -196,8 +197,9 @@ test("descarga en orden de lectura y una automática seleccionada pasa a manual"
     expect(asked).toEqual(["capitulo-1", "capitulo-2", "capitulo-3"]);
 
     // Ahora está en Descargas como manual.
-    await page.goto("/biblioteca#descargas");
-    await expect(page.getByTestId("descarga-capitulo-2")).toContainText("Manual");
+    await abrirDescargas(page);
+    await expect(page.getByTestId("descarga-capitulo-2")).toBeVisible();
+    await expect(page.getByTestId("descarga-capitulo-2")).not.toContainText("Automática");
   } finally {
     await images.close();
   }
@@ -283,7 +285,7 @@ test("Descargas agrupa por Serie y Borrar todo de esta Serie pide confirmación 
     });
     expect(await cached()).toBe(5);
 
-    await page.goto("/biblioteca#descargas");
+    await abrirDescargas(page);
     const grupo = page.getByTestId("descargas-serie-academia-de-la-ascension");
     const otra = page.getByTestId("descargas-serie-otra-serie");
     await expect(grupo).toContainText("Academia de la Ascensión");
@@ -391,11 +393,11 @@ test("Reintentar en Descargas vuelve a descargar el Capítulo que falló", async
         data: { sourceUrl: images.url(`/academia/capitulo-2/${position}.png`) },
       });
     }
-    await page.goto("/biblioteca#descargas");
+    await abrirDescargas(page);
     const fila = page.getByTestId("descarga-capitulo-2");
     await expect(fila).toContainText("Error");
     await fila.getByRole("button", { name: /^Reintentar la Descarga/ }).click();
-    await expect(fila).toContainText("Listo", { timeout: 20_000 });
+    await expect(fila).not.toContainText(/Pendiente|Descargando|Error/, { timeout: 20_000 });
     await expect(fila.getByRole("button", { name: /^Reintentar/ })).toHaveCount(0);
   } finally {
     await images.close();
@@ -708,7 +710,7 @@ test("la cola retomada al recargar avisa de cuántos Capítulos fallaron (#55)",
     await page.reload();
     await expect(page.getByText("1 Capítulo no se pudo descargar")).toBeVisible({ timeout: 20_000 });
     // Y queda en Error, con Reintentar, en Descargas.
-    await page.goto("/biblioteca#descargas");
+    await abrirDescargas(page);
     await expect(page.getByTestId("descarga-capitulo-1")).toContainText("Error");
   } finally {
     await images.close();

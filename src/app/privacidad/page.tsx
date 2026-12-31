@@ -30,7 +30,7 @@ export default function PrivacyPage() {
       <p>Tu nombre de usuario, tus Comentarios y las Colecciones que compartas son públicos. Una Colección compartida muestra también por qué Capítulo vas en cada Serie. Si entras con Google o Discord, la imagen de ese servicio aparece junto a tus Comentarios.</p>
 
       <h2>En tu dispositivo</h2>
-      <p>Usamos una cookie para mantener tu sesión. En tu navegador se guardan las Descargas, tus preferencias, el Progreso pendiente de enviar, tu posición en cada Capítulo, los Capítulos contados hoy y el identificador y la caducidad de tu sesión. La posición y los Capítulos contados siguen ahí al cerrar sesión o borrar la cuenta; se quitan borrando los datos del sitio en tu navegador.</p>
+      <p>Usamos una cookie para mantener tu sesión. En tu navegador se guardan las Descargas, qué Capítulos de esas Series tienes Leídos, tus preferencias, el Progreso pendiente de enviar, tu posición en cada Capítulo, los Capítulos contados hoy y el identificador y la caducidad de tu sesión. La posición y los Capítulos contados siguen ahí al cerrar sesión o borrar la cuenta; se quitan borrando los datos del sitio en tu navegador.</p>
 
       <h2>Con quién se comparte</h2>
       <p>No vendemos tus datos. Intervienen los proveedores que hacen funcionar el servicio: el envío de correo (Resend), el almacenamiento de Imágenes adjuntas (Cloudflare R2), Google o Discord si entras con ellos, y el servicio push de tu navegador.</p>

@@ -13,6 +13,8 @@ import {
   PAGES_CACHE,
   pageKey,
   reconcileDownload,
+  addReadMark,
+  setReadMarks,
 } from "@/lib/downloads";
 import { offerInstall } from "@/lib/install";
 import { dropProgress, enqueueProgress } from "@/lib/progress-queue";
@@ -312,6 +314,8 @@ export function Reader() {
             };
             serverPos.current = body.progress;
             readRef.current = new Set(body.read);
+            // Sin red esta respuesta sale de la caché del SW: no pisa la copia (#108).
+            if (navigator.onLine) setReadMarks(slug, body.read);
           }
         } catch {
           // Sin red: el offset local cubre este dispositivo.
@@ -388,7 +392,11 @@ export function Reader() {
       void fetch(`/api/series/${slug}/chapters/${encodeURIComponent(externalId)}/read`, {
         method: "PUT",
         keepalive: true,
-      }).catch(() => {});
+      })
+        .then((res) => {
+          if (res.ok) addReadMark(slug, externalId);
+        })
+        .catch(() => {});
     };
     // Progreso del servidor para este Capítulo (#29): la Página manda sobre
     // el offset local cuando el servidor dice otra Página (otro dispositivo).
@@ -571,7 +579,7 @@ export function Reader() {
               Volver a la Serie
             </NextLink>
             {online ? null : (
-              <NextLink href="/biblioteca#descargas" className="text-sm font-medium underline underline-offset-4">
+              <NextLink href="/descargas" className="text-sm font-medium underline underline-offset-4">
                 Abrir Descargas
               </NextLink>
             )}

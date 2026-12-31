@@ -2,7 +2,14 @@
 
 import { useSyncExternalStore } from "react";
 
-import { downloadChapter, getDownload, markFailed, newDownload, purgeEpoch } from "@/lib/downloads";
+import {
+  downloadChapter,
+  getDownload,
+  markFailed,
+  newDownload,
+  purgeEpoch,
+  refreshReadMarks,
+} from "@/lib/downloads";
 
 /**
  * Cola de descarga persistente (#56, offline-pwa.md §UI y cola). Una entrada por
@@ -193,6 +200,8 @@ export function addDownloads(
 ): Promise<unknown> {
   const fresh = chapters.filter((c) => !isQueued(c.id));
   const saved = enqueueDownloads(slug, title, fresh);
+  // Lo descargado se lee sin red: sus Leídos se anotan ahora (#108).
+  void refreshReadMarks([slug]);
   return push(
     fresh.map((c) => ({
       chapterId: c.id,

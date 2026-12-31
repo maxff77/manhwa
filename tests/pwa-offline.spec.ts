@@ -67,6 +67,7 @@ test("el service worker se sirve en producción y precachea el shell", async ({ 
   });
   expect(cached).toContain("/~offline");
   expect(cached).toContain("/~reader");
+  expect(cached).toContain("/descargas");
   expect(cached).toContain("/manifest.webmanifest");
 });
 
@@ -86,20 +87,19 @@ test("sin conexión una ruta no cacheada muestra «Sin conexión» con Descargas
   // La barra del shell también nombra «Biblioteca»: los accesos de la página
   // se buscan dentro de <main>, no en toda la pantalla.
   const contenido = page.locator("#contenido");
-  // «Descargas» apunta al ancla de la sección que creó #34; «Biblioteca» a la
-  // página. Ambos accesos se prueban navegando, no solo leyendo el href.
+  // «Descargas» apunta a su pantalla (#108); «Biblioteca» a la suya. Ambos accesos se prueban navegando, no solo leyendo el href.
   await expect(contenido.getByRole("link", { name: "Descargas" })).toHaveAttribute(
     "href",
-    "/biblioteca#descargas",
+    "/descargas",
   );
   await expect(contenido.getByRole("link", { name: "Biblioteca" })).toHaveAttribute(
     "href",
     "/biblioteca",
   );
 
-  // Los accesos funcionan sin red: la Biblioteca ya está en el shell cacheado.
+  // Los accesos funcionan sin red: la pantalla de Descargas está precacheada.
   await contenido.getByRole("link", { name: "Descargas" }).click();
-  await expect(page.getByRole("heading", { level: 1, name: "Biblioteca" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Descargas" })).toBeVisible();
 
   await context.setOffline(false);
 });
@@ -137,7 +137,7 @@ test("el shell del lector se sirve sin conexión para un Capítulo nunca visitad
   );
   await expect(page.getByRole("link", { name: "Abrir Descargas" })).toHaveAttribute(
     "href",
-    "/biblioteca#descargas",
+    "/descargas",
   );
 
   await context.setOffline(false);

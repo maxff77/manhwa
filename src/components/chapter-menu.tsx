@@ -4,6 +4,8 @@ import { AlertDialog, Button, Dropdown, Label, toast } from "@heroui/react";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 
+import { refreshReadMarks } from "@/lib/downloads";
+
 /**
  * Menú «⋯» de una casilla de Capítulo en la página de la Serie (#41): marcar o
  * desmarcar como Leído y marcar los anteriores (con confirmación). Tras cada
@@ -34,6 +36,7 @@ export function ChapterMenu({
     startTransition(async () => {
       const res = await fetch(url + query, { method }).catch(() => null);
       if (!res?.ok) toast.danger("No se pudo guardar el cambio. Inténtalo de nuevo.");
+      else void refreshReadMarks([slug]);
       router.refresh();
       setConfirming(false);
     });

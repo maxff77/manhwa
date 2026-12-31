@@ -33,9 +33,8 @@ export default function OfflinePage() {
             </Card.Description>
           </Card.Header>
           <Card.Footer>
-            {/* La sección Descargas vive en la Biblioteca (#34). */}
             <NextLink
-              href="/biblioteca#descargas"
+              href="/descargas"
               className={buttonVariants({ size: "lg" })}
             >
               Descargas

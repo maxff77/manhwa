@@ -37,7 +37,7 @@ const nextConfig: NextConfig = {
       },
       // Fuera de Google: cuenta, zonas personales, enlaces compartidos y el lector.
       ...[
-        "/:section(entrar|registro|recuperar|restablecer|biblioteca|ajustes|moderacion|gustos|compartida|~offline|~reader)/:path*",
+        "/:section(entrar|registro|recuperar|restablecer|biblioteca|descargas|ajustes|moderacion|gustos|compartida|~offline|~reader)/:path*",
         "/series/:slug/capitulo/:externalId",
       ].map((source) => ({ source, headers: [{ key: "X-Robots-Tag", value: "noindex" }] })),
     ];

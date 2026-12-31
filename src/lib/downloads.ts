@@ -100,13 +100,16 @@ export async function putDownload(record: DownloadRecord): Promise<void> {
 let snapshot: DownloadRecord[] | null = null;
 const listeners = new Set<() => void>();
 let reads = 0;
+/** La primera lectura falló: no es lo mismo que no tener Descargas (#108). */
+let unreadable = false;
 
 async function refresh() {
   const read = ++reads;
   const rows = await listDownloads().catch(() => null);
   // Una lectura más nueva manda sobre esta.
   if (read !== reads) return;
-  snapshot = rows ?? snapshot ?? [];
+  snapshot = rows ?? snapshot;
+  unreadable = snapshot === null;
   for (const listener of listeners) listener();
 }
 
@@ -123,6 +126,49 @@ function subscribe(listener: () => void) {
 /** Las Descargas del dispositivo, al día; null hasta la primera lectura. */
 export function useDownloads(): DownloadRecord[] | null {
   return useSyncExternalStore(subscribe, () => snapshot, () => null);
+}
+
+export function useDownloadsFailed(): boolean {
+  return useSyncExternalStore(subscribe, () => unreadable, () => false);
+}
+
+/**
+ * Capítulos Leídos por Serie según la última vez con red (#108), para
+ * distinguirlos sin conexión. La marca vive en la cuenta; esto es una copia.
+ */
+const READ_KEY = "manhwa-read";
+
+export function getReadMarks(): Record<string, string[]> {
+  try {
+    return JSON.parse(localStorage.getItem(READ_KEY) ?? "{}") as Record<string, string[]>;
+  } catch {
+    return {};
+  }
+}
+
+export function setReadMarks(slug: string, externalIds: string[]): void {
+  try {
+    localStorage.setItem(READ_KEY, JSON.stringify({ ...getReadMarks(), [slug]: externalIds }));
+  } catch {
+    // ponytail: best-effort; sin almacenamiento no se distinguen sin conexión.
+  }
+}
+
+export function addReadMark(slug: string, externalId: string): void {
+  setReadMarks(slug, [...new Set([...(getReadMarks()[slug] ?? []), externalId])]);
+}
+
+/** Trae los Leídos de esas Series. Sin red no toca nada: la copia del SW sería más vieja. */
+export async function refreshReadMarks(slugs: Iterable<string>): Promise<void> {
+  if (!navigator.onLine) return;
+  const epoch = purges;
+  for (const slug of new Set(slugs)) {
+    const res = await fetch(`/api/series/${slug}/progress`).catch(() => null);
+    if (!res?.ok) continue;
+    const body = (await res.json().catch(() => null)) as { read?: string[] } | null;
+    if (epoch !== purges) return;
+    if (body?.read) setReadMarks(slug, body.read);
+  }
 }
 
 /** Registro inicial de un Capítulo aún sin descargar, a partir del manifiesto. */
@@ -335,6 +381,11 @@ export async function purgeDownloads(): Promise<void> {
   const rows = await listDownloads().catch(() => [] as DownloadRecord[]);
   await Promise.all(rows.map((r) => deleteDownload(r.chapterId)));
   await caches.delete(PAGES_CACHE).catch(() => {});
+  try {
+    localStorage.removeItem(READ_KEY);
+  } catch {
+    // sin localStorage no hay nada que borrar
+  }
 }
 
 const PRELOAD_KEY = "manhwa-preload";

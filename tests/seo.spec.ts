@@ -61,7 +61,7 @@ test("Inicio y Catálogo tienen título propio; los filtros no se indexan", asyn
 
 test("cuenta, zonas personales y lector van con noindex; lo público no", async ({ request }) => {
   const robots = async (path: string) => (await request.get(path, { maxRedirects: 0 })).headers()["x-robots-tag"];
-  for (const path of ["/entrar", "/registro", "/biblioteca", "/ajustes", "/compartida/x", "/series/x/capitulo/1"]) {
+  for (const path of ["/entrar", "/registro", "/biblioteca", "/descargas", "/ajustes", "/compartida/x", "/series/x/capitulo/1"]) {
     expect(await robots(path), path).toBe("noindex");
   }
   for (const path of ["/", "/catalogo", "/contacto"]) expect(await robots(path), path).toBeUndefined();

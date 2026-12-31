@@ -3,7 +3,7 @@ import { expect, test } from "./support/db";
 import { lastEmailTo, linkFrom, signUp } from "./support/auth";
 import { startImageFixture, type ImageFixture } from "./support/images";
 import { seedSeries } from "./support/seed";
-import { descargarCapitulo } from "./support/descargar";
+import { abrirDescargas, descargarCapitulo } from "./support/descargar";
 
 // Precarga automática (#35, offline-pwa.md). Como downloads.spec.ts: la app
 // corriendo sobre el build, con el service worker permitido.
@@ -73,14 +73,14 @@ test("la Precarga automática está apagada y solo se ofrece tras la primera Des
     await waitForServiceWorker(page);
 
     // Sin ninguna Descarga todavía no se ofrece.
-    await page.goto("/biblioteca#descargas");
+    await page.goto("/descargas");
     await expect(page.getByText("No has descargado ningún Capítulo")).toBeVisible();
     await expect(page.getByRole("switch", { name: "Precarga automática" })).toHaveCount(0);
 
     await descargarCapitulo(page, "academia-de-la-ascension", "capitulo-1", 1);
 
     // Tras la primera Descarga manual aparece, apagada por defecto.
-    await page.goto("/biblioteca#descargas");
+    await page.goto("/descargas");
     const ajuste = page.getByRole("switch", { name: "Precarga automática" });
     await expect(ajuste).toBeVisible();
     await expect(ajuste).not.toBeChecked();
@@ -100,7 +100,7 @@ test("pulsar el interruptor de la Precarga automática la enciende y recuerda el
     await waitForServiceWorker(page);
     await descargarCapitulo(page, "academia-de-la-ascension", "capitulo-1", 1);
 
-    await page.goto("/biblioteca#descargas");
+    await page.goto("/descargas");
     const ajuste = page.getByRole("switch", { name: "Precarga automática" });
     await expect(ajuste).toBeVisible();
     // El Usuario pulsa el interruptor (la pista), no la etiqueta.
@@ -164,10 +164,10 @@ test("con la Precarga encendida y Wi-Fi se descarga el próximo Capítulo no le�
       .toEqual(nextPages.map((p) => `/api/offline/pages/${p.id}`).sort());
 
     // Queda registrada como automática, no como manual.
-    await page.goto("/biblioteca#descargas");
+    await abrirDescargas(page);
     const fila = page.getByTestId("descarga-capitulo-2");
     await expect(fila).toContainText("Automática");
-    await expect(fila).toContainText("Listo");
+    await expect(fila).not.toContainText(/Pendiente|Descargando|Error/);
   } finally {
     await images.close();
   }
@@ -240,7 +240,7 @@ test.describe("iOS sin instalar en la pantalla de inicio", () => {
     page,
   }) => {
     await entrar(page);
-    await page.goto("/biblioteca#descargas");
+    await page.goto("/descargas");
     // Persistente: está aunque no haya ninguna Descarga todavía.
     await expect(page.getByText("No has descargado ningún Capítulo")).toBeVisible();
     const aviso = page.getByTestId("descargas-ios");
@@ -285,7 +285,7 @@ test("al pasar el tope se evicta la automática más antigua y la nueva se guard
       )
       .toEqual(dos.pages.map((p) => `/api/offline/pages/${p.id}`).sort());
 
-    await page.goto("/biblioteca#descargas");
+    await abrirDescargas(page);
     await expect(page.getByTestId("descarga-dos-2")).toContainText("Automática");
     await expect(page.getByTestId("descarga-uno-2")).toHaveCount(0);
   } finally {

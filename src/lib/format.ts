@@ -68,3 +68,5 @@ export function deviceLabel(ua: string | null): string {
   if (browser && os) return `${browser} en ${os}`;
   return browser ?? os ?? "Dispositivo desconocido";
 }
+
+export const countLabel = (n: number) => (n === 1 ? "1 Capítulo" : `${n} Capítulos`);
