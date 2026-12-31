@@ -18,7 +18,6 @@ import { useEffect, useState } from "react";
 
 import {
   type DownloadRecord,
-  deleteDownload,
   formatBytes,
   getPreloadCap,
   getPreloadEnabled,
@@ -30,7 +29,7 @@ import {
   useDownloads,
   useDownloadsFailed,
 } from "@/lib/downloads";
-import { addDownloads, removeDownload, useDownloadQueue } from "@/lib/download-queue";
+import { addDownloads, removeDownload, removeSeries, useDownloadQueue } from "@/lib/download-queue";
 import { chapterNumber, countLabel } from "@/lib/format";
 import { iosWithoutInstall } from "@/lib/push-client";
 
@@ -101,22 +100,14 @@ export function DownloadsSection() {
   }, [slugs]);
 
   const remove = async (target: Confirming) => {
-    const doomed = target.kind === "one" ? [target.row] : target.group.rows;
     setRemoving(target);
-    // Uno a uno: lo que falla se queda en la lista en vez de aparentar que se borró.
-    const gone = new Set<string>();
-    for (const row of doomed) {
-      const ok = await (target.kind === "one" ? removeDownload : deleteDownload)(row.chapterId).then(
-        () => true,
-        () => false,
-      );
-      if (ok) gone.add(row.chapterId);
-    }
+    const ok = await (target.kind === "one"
+      ? removeDownload(target.row.chapterId).then(() => true)
+      : removeSeries(target.group.slug)
+    ).catch(() => false);
     setRemoving(null);
     // DESIGN.md: un fallo de escritura nunca es silencioso.
-    if (gone.size < doomed.length) {
-      toast.danger("No se pudo borrar toda la Descarga. Inténtalo de nuevo.");
-    }
+    if (!ok) toast.danger("No se pudo borrar toda la Descarga. Inténtalo de nuevo.");
   };
 
   const total = rows?.reduce((sum, r) => sum + r.bytes, 0) ?? 0;

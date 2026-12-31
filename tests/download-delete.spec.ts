@@ -131,3 +131,29 @@ test("borrar un Capítulo que se está descargando no lo revive", async ({ page 
     await images.close();
   }
 });
+
+test("Borrar todo de una Serie con descargas pendientes no vuelve a llenarla", async ({ page }) => {
+  const images = await startImageFixture();
+  try {
+    await serieConCapitulos(images, 3);
+    await entrar(page);
+    // El 1 termina, el 2 queda en curso y el 3 espera su turno, aún sin registro.
+    const paginas = await frenarPaginas(page, 2);
+    await pedirTodos(page, 3);
+    await expect.poll(paginas.retenidas).toBe(2);
+
+    await irADescargas(page);
+    await page.getByRole("button", { name: /^Borrar todo de esta Serie/ }).click();
+    await page.getByRole("alertdialog").getByRole("button", { name: "Borrar", exact: true }).click();
+    await expect(page.getByText("No has descargado ningún Capítulo")).toBeVisible();
+
+    await paginas.soltar();
+    await page.waitForTimeout(2000);
+    await expect(page.getByText("No has descargado ningún Capítulo")).toBeVisible();
+    expect(await dispositivo(page)).toEqual({ descargas: [], cola: [], paginas: 0 });
+    // La Cola quedó vacía: no hay aviso global colgado.
+    await expect(page.getByTestId("cola-avance")).toHaveText("");
+  } finally {
+    await images.close();
+  }
+});

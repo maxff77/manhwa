@@ -6,6 +6,7 @@ import {
   deleteDownload,
   downloadChapter,
   getDownload,
+  listDownloads,
   markFailed,
   newDownload,
   purgeEpoch,
@@ -264,6 +265,24 @@ export async function removeDownload(chapterId: string): Promise<void> {
   await stopDownload(chapterId);
   await dequeueDownloads([chapterId]);
   await deleteDownload(chapterId);
+}
+
+/**
+ * Borrar todo de una Serie (#110): lo pendiente sale de la Cola antes de borrar, o la
+ * volvería a llenar. Devuelve false si algo no se pudo borrar.
+ */
+export async function removeSeries(slug: string): Promise<boolean> {
+  await unqueue((i) => i.slug === slug);
+  // Se relee: la lista pudo crecer con la confirmación abierta.
+  const rows = (await listDownloads()).filter((r) => r.slug === slug);
+  let all = true;
+  // Uno a uno: lo que falla se queda en la lista en vez de aparentar que se borró.
+  for (const row of rows) {
+    await removeDownload(row.chapterId).catch(() => {
+      all = false;
+    });
+  }
+  return all;
 }
 
 async function drain() {
