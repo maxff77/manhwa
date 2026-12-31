@@ -62,6 +62,42 @@ async function waitForServiceWorker(page: import("@playwright/test").Page) {
   });
 }
 
+/** Lo que el navegador dice de la red: solo Chrome en Android expone `type`. */
+async function simularRed(
+  page: import("@playwright/test").Page,
+  connection: { type?: string; effectiveType?: string } | undefined,
+) {
+  await page.addInitScript((value) => {
+    Object.defineProperty(navigator, "connection", { value, configurable: true });
+  }, connection);
+}
+
+for (const [caso, connection] of [
+  ["sin navigator.connection (iPhone, Firefox)", undefined],
+  ["sin tipo de red (escritorio)", { effectiveType: "4g" }],
+] as const) {
+  test(`la Precarga automática no se ofrece ${caso}`, async ({ page }) => {
+    const images = await startImageFixture();
+    try {
+      await serieConCapitulo(images);
+      await entrar(page);
+      // Encendida de antes: tampoco así se muestra algo que nunca se ejecuta.
+      await page.addInitScript(() => localStorage.setItem("manhwa-preload", "1"));
+      await simularRed(page, connection);
+      await page.goto("/");
+      await waitForServiceWorker(page);
+      await descargarCapitulo(page, "academia-de-la-ascension", "capitulo-1", 1);
+
+      await page.goto("/descargas");
+      await expect(page.getByTestId("descargas-uso")).toBeVisible();
+      await expect(page.getByRole("switch", { name: "Precarga automática" })).toHaveCount(0);
+      await expect(page.getByTestId("descargas-tope")).toHaveCount(0);
+    } finally {
+      await images.close();
+    }
+  });
+}
+
 test("la Precarga automática está apagada y solo se ofrece tras la primera Descarga manual", async ({
   page,
 }) => {
@@ -69,6 +105,8 @@ test("la Precarga automática está apagada y solo se ofrece tras la primera Des
   try {
     await serieConCapitulo(images);
     await entrar(page);
+    // Compatible, aunque ahora mismo no haya Wi-Fi.
+    await simularRed(page, { type: "cellular" });
     await page.goto("/");
     await waitForServiceWorker(page);
 
@@ -89,13 +127,14 @@ test("la Precarga automática está apagada y solo se ofrece tras la primera Des
   }
 });
 
-test("pulsar el interruptor de la Precarga automática la enciende y recuerda el ajuste", async ({
+test("en un dispositivo compatible se enciende la Precarga, se fija el tope y ambos se recuerdan", async ({
   page,
 }) => {
   const images = await startImageFixture();
   try {
     await serieConCapitulo(images);
     await entrar(page);
+    await simularRed(page, { type: "wifi" });
     await page.goto("/");
     await waitForServiceWorker(page);
     await descargarCapitulo(page, "academia-de-la-ascension", "capitulo-1", 1);
@@ -106,7 +145,16 @@ test("pulsar el interruptor de la Precarga automática la enciende y recuerda el
     // El Usuario pulsa el interruptor (la pista), no la etiqueta.
     await page.locator("#descargas .switch__control").click();
     await expect(ajuste).toBeChecked();
-    expect(await page.evaluate(() => localStorage.getItem("manhwa-preload"))).toBe("1");
+    await expect(page.getByText(/Las que descargas tú no se tocan/)).toBeVisible();
+
+    const tope = page.getByTestId("descargas-tope");
+    await tope.getByRole("button").click();
+    await page.getByRole("option", { name: "2 GB" }).click();
+    await expect(tope).toContainText("2 GB");
+
+    await page.reload();
+    await expect(ajuste).toBeChecked();
+    await expect(tope).toContainText("2 GB");
   } finally {
     await images.close();
   }

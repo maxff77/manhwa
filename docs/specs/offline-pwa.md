@@ -17,7 +17,7 @@ Spec del ticket [#9](https://github.com/maxff77/manhwa/issues/9). Qué funciona 
 **Precarga automática**: Descarga iniciada por la app sin una petición explícita, con permiso del Usuario.
 
 - Ajuste global, **apagado por defecto**; se ofrece en la primera Descarga manual.
-- Solo en Wi-Fi.
+- Solo en Wi-Fi. El ajuste y el tope están en la pantalla de Descargas y solo se muestran donde el dispositivo expone el tipo de red (`navigator.connection.type`, hoy Chrome en Android); donde no, la Precarga no se ofrece (#113).
 - Alcance: Series con lectura reciente (las últimas abiertas), el **próximo Capítulo no leído**, uno por Serie; al abrir la app o al terminar un Capítulo.
 - Tope de bytes para automáticas: **1 GB** por defecto (500 MB / 1 GB / 2 GB ajustable).
 - Lo automático es evictable; lo manual nunca se borra sin confirmación.
