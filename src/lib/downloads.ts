@@ -206,10 +206,10 @@ export async function markFailed(
   chapter: { id: string; number: number },
   title: string,
 ): Promise<DownloadRecord | undefined> {
-  const epoch = purges;
+  const stopped = stopGuard(chapter.id);
   try {
     const previous = await getDownload(chapter.id);
-    if (epoch !== purges || previous?.state === "listo" || previous?.state === "desactualizado") return;
+    if (stopped() || previous?.state === "listo" || previous?.state === "desactualizado") return;
     const record: DownloadRecord = {
       ...(previous ?? newDownload(slug, externalId, { series: { title }, chapter, pages: [] })),
       state: "error",
@@ -256,9 +256,30 @@ let queue: Promise<unknown> = Promise.resolve();
 
 /** Sube con cada purga: lo pedido antes de ella deja de escribir en el dispositivo. */
 let purges = 0;
-/** Corta las peticiones de Páginas en curso: sin esto una colgada detendría la purga. */
-let inFlight = new AbortController();
 export const purgeEpoch = () => purges;
+/** Sube al borrar o cancelar un Capítulo: lo pedido antes deja de escribirlo (#110). */
+const stops = new Map<string, number>();
+/** La Descarga de Páginas en marcha; la cadena solo deja una a la vez. */
+let active: { chapterId: string; abort: AbortController; done: Promise<unknown> } | null = null;
+
+/** Se toma antes de la primera espera: dice si desde entonces hubo purga o borrado. */
+function stopGuard(chapterId: string): () => boolean {
+  const epoch = purges;
+  const stop = stops.get(chapterId);
+  return () => epoch !== purges || stop !== stops.get(chapterId);
+}
+
+/**
+ * Corta las peticiones de un Capítulo y espera a que deje de escribir. Lo que de
+ * él estuviera esperando turno ya no empieza.
+ */
+export async function stopDownload(chapterId: string): Promise<void> {
+  stops.set(chapterId, (stops.get(chapterId) ?? 0) + 1);
+  const running = active;
+  if (running?.chapterId !== chapterId) return;
+  running.abort.abort();
+  await running.done.catch(() => {});
+}
 
 /**
  * Descarga las Páginas que falten, 4 en paralelo. Cada respuesta se guarda con
@@ -266,8 +287,18 @@ export const purgeEpoch = () => purges;
  * Content-Length (medido en tests/offline-pages.spec.ts).
  */
 export function downloadChapter(record: DownloadRecord): Promise<DownloadRecord> {
-  const epoch = purges;
-  const run = queue.then(() => downloadNow(record, epoch));
+  const stopped = stopGuard(record.chapterId);
+  const run = queue.then(async () => {
+    if (stopped()) return record;
+    const abort = new AbortController();
+    const done = downloadNow(record, stopped, abort.signal);
+    active = { chapterId: record.chapterId, abort, done };
+    try {
+      return await done;
+    } finally {
+      active = null;
+    }
+  });
   // Un fallo no debe bloquear la siguiente Descarga de la cola.
   queue = run.catch(() => {});
   return run;
@@ -275,11 +306,9 @@ export function downloadChapter(record: DownloadRecord): Promise<DownloadRecord>
 
 async function downloadNow(
   record: DownloadRecord,
-  epoch: number,
+  stopped: () => boolean,
+  signal: AbortSignal,
 ): Promise<DownloadRecord> {
-  const purged = () => epoch !== purges;
-  if (purged()) return record;
-  const { signal } = inFlight;
   // offline-pwa.md §Cuota: se pide almacenamiento persistente en la primera
   // Descarga manual. Best-effort: Chrome y Safari deciden solos, Firefox pregunta.
   if (record.origin === "manual") void navigator.storage?.persist?.().catch(() => {});
@@ -295,7 +324,7 @@ async function downloadNow(
     );
   }
   let current: DownloadRecord = { ...record, state: "descargando", bytes: 0 };
-  if (purged()) return record;
+  if (stopped()) return record;
   await putDownload(current);
   const pending = [] as DownloadPage[];
   for (const page of record.pages) {
@@ -319,14 +348,14 @@ async function downloadNow(
   let quota = false;
   let cursor = 0;
   const worker = async () => {
-    while (!failed && !purged() && cursor < pending.length) {
+    while (!failed && !stopped() && cursor < pending.length) {
       const page = pending[cursor++];
       try {
         const res = await fetch(pageKey(page.id), { signal });
         if (!res.ok) throw new Error(String(res.status));
         // El cuerpo entero da el tamaño real; el proxy no reenvía Content-Length.
         const blob = await res.blob();
-        if (purged()) return;
+        if (stopped()) return;
         await cache.put(
           pageKey(page.id),
           new Response(blob, {
@@ -353,8 +382,8 @@ async function downloadNow(
     state: failed ? "error" : "listo",
     reason: quota ? "cuota" : undefined,
   };
-  // Cortada por la purga, no fallida: sin estado "error" el llamador no avisa de un fallo.
-  if (purged()) return record;
+  // Cortada por purga o borrado, no fallida: sin estado "error" el llamador no avisa de un fallo.
+  if (stopped()) return record;
   await putDownload(current);
   return current;
 }
@@ -373,8 +402,7 @@ export async function deleteDownload(chapterId: string): Promise<void> {
 /** Cierre de sesión explícito (offline-pwa.md): se purgan todas las Descargas. */
 export async function purgeDownloads(): Promise<void> {
   purges++;
-  inFlight.abort();
-  inFlight = new AbortController();
+  active?.abort.abort();
   // Espera a la Descarga en curso: una escritura ya lanzada cae antes del borrado.
   // ponytail: solo esta pestaña; otra pestaña descargando necesitaría BroadcastChannel.
   await queue;

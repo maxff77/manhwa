@@ -3,12 +3,14 @@
 import { useSyncExternalStore } from "react";
 
 import {
+  deleteDownload,
   downloadChapter,
   getDownload,
   markFailed,
   newDownload,
   purgeEpoch,
   refreshReadMarks,
+  stopDownload,
 } from "@/lib/downloads";
 
 /**
@@ -118,6 +120,8 @@ interface Item extends Omit<Entry, "order"> {
   cancelled: boolean;
   /** Ya se están bajando sus Páginas: Cancelar la deja terminar. */
   started: boolean;
+  /** Borrar o cancelar este Capítulo: corta también la petición de su lista. */
+  abort: AbortController;
   saved: Promise<unknown>;
   settle: () => void;
 }
@@ -180,7 +184,7 @@ function push(items: NewItem[]): Promise<unknown> {
   const settled = items.map(
     (item) =>
       new Promise<void>((settle) => {
-        pending.push({ ...item, epoch: purgeEpoch(), cancelled: false, started: false, settle });
+        pending.push({ ...item, epoch: purgeEpoch(), cancelled: false, started: false, abort: new AbortController(), settle });
       }),
   );
   total += items.length;
@@ -230,6 +234,38 @@ export function cancelDownloads() {
   publish();
 }
 
+/** Saca de la Cola lo que coincida, corta sus peticiones y lo olvida de la Cola guardada. */
+async function unqueue(match: (item: Item) => boolean) {
+  const hit = (current ? [current, ...pending] : pending).filter(match);
+  total -= live().filter(match).length;
+  pending = pending.filter((i) => !match(i));
+  for (const item of hit) {
+    item.cancelled = true;
+    item.abort.abort();
+    // El que está en curso lo resuelve `drain` al soltarlo.
+    if (item !== current) item.settle();
+  }
+  publish();
+  await Promise.all(
+    hit.map(async (item) => {
+      await Promise.all([stopDownload(item.chapterId), item.saved]);
+      await dequeueDownloads([item.chapterId]);
+    }),
+  );
+}
+
+/**
+ * Borra o cancela un Capítulo concreto (#110): primero se cortan sus peticiones y
+ * sale de la Cola, después se borra, y nada vuelve a escribirlo.
+ */
+export async function removeDownload(chapterId: string): Promise<void> {
+  await unqueue((i) => i.chapterId === chapterId);
+  // También lo que no pasa por la Cola (Precarga).
+  await stopDownload(chapterId);
+  await dequeueDownloads([chapterId]);
+  await deleteDownload(chapterId);
+}
+
 async function drain() {
   if (draining) return;
   draining = true;
@@ -253,9 +289,11 @@ async function downloadItem(item: Item) {
   const purged = () => item.epoch !== purgeEpoch();
   await item.saved;
   if (item.cancelled || purged()) return;
-  const res = await fetch(`/api/series/${slug}/chapters/${encodeURIComponent(externalId)}/pages`).catch(
-    () => null,
-  );
+  const res = await fetch(`/api/series/${slug}/chapters/${encodeURIComponent(externalId)}/pages`, {
+    signal: item.abort.signal,
+  }).catch(() => null);
+  // Antes que nada: una petición cortada a propósito no es un fallo de red.
+  if (item.cancelled || purged()) return;
   // Sin red, 5xx, 408 y 429 son transitorios (igual que la cola de Progreso): lo
   // retomado se conserva para el próximo arranque en vez de perderse en silencio.
   if (item.resumed && (!res || res.status >= 500 || res.status === 408 || res.status === 429)) {
@@ -266,8 +304,6 @@ async function downloadItem(item: Item) {
     total -= later.length + 1;
     return;
   }
-  // Cancelar mientras se pedía la lista: este Capítulo ya no empieza.
-  if (item.cancelled || purged()) return;
   try {
     // Un 4xx no se arregla reintentando: queda en Error y sale de la cola.
     if (!res?.ok) throw new Error(String(res?.status));
@@ -287,7 +323,7 @@ async function downloadItem(item: Item) {
       else failed++;
     }
   } catch {
-    if (purged()) return;
+    if (purged() || item.abort.signal.aborted) return;
     failed++;
     if (number !== undefined && title !== undefined) {
       await markFailed(slug, externalId, { id: chapterId, number }, title);

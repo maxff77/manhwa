@@ -30,7 +30,7 @@ import {
   useDownloads,
   useDownloadsFailed,
 } from "@/lib/downloads";
-import { addDownloads, useDownloadQueue } from "@/lib/download-queue";
+import { addDownloads, removeDownload, useDownloadQueue } from "@/lib/download-queue";
 import { chapterNumber, countLabel } from "@/lib/format";
 import { iosWithoutInstall } from "@/lib/push-client";
 
@@ -106,7 +106,7 @@ export function DownloadsSection() {
     // Uno a uno: lo que falla se queda en la lista en vez de aparentar que se borró.
     const gone = new Set<string>();
     for (const row of doomed) {
-      const ok = await deleteDownload(row.chapterId).then(
+      const ok = await (target.kind === "one" ? removeDownload : deleteDownload)(row.chapterId).then(
         () => true,
         () => false,
       );
