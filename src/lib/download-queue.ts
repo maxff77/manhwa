@@ -255,15 +255,20 @@ async function unqueue(match: (item: Item) => boolean) {
   );
 }
 
+/** Deja de descargar un Capítulo sin borrar lo que ya hay en el dispositivo (#111). */
+export async function cancelDownload(chapterId: string): Promise<void> {
+  await unqueue((i) => i.chapterId === chapterId);
+  // También lo que no pasa por la Cola (Precarga).
+  await stopDownload(chapterId);
+  await dequeueDownloads([chapterId]);
+}
+
 /**
  * Borra o cancela un Capítulo concreto (#110): primero se cortan sus peticiones y
  * sale de la Cola, después se borra, y nada vuelve a escribirlo.
  */
 export async function removeDownload(chapterId: string): Promise<void> {
-  await unqueue((i) => i.chapterId === chapterId);
-  // También lo que no pasa por la Cola (Precarga).
-  await stopDownload(chapterId);
-  await dequeueDownloads([chapterId]);
+  await cancelDownload(chapterId);
   await deleteDownload(chapterId);
 }
 
@@ -337,7 +342,7 @@ async function downloadItem(item: Item) {
       origin: previous?.origin ?? "manual",
     });
     // La cuota llena tiene su propio aviso: no cuenta otra vez en el final.
-    if (result.state === "error") {
+    if (result.state === "error" || result.reason) {
       if (result.reason === "cuota") notify.quota();
       else failed++;
     }

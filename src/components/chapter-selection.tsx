@@ -25,7 +25,7 @@ type Selection = {
   /** Manifiesto local por `chapterId`: el estado no consulta a la Fuente. */
   records: ReadonlyMap<string, DownloadRecord>;
   /** Avance total de la Cola si lleva Capítulos de esta Serie, o null. */
-  running: { done: number; total: number } | null;
+  running: { done: number; total: number; chapterIds: ReadonlySet<string> } | null;
   toggle: (number: number) => void;
   /** Atajos: reemplazan la selección por los números dados. */
   selectNumbers: (numbers: number[]) => void;
@@ -348,7 +348,9 @@ export function ChapterState({ id, externalId }: { id: string; externalId: strin
     );
   }
   const text =
-    record.state === "listo"
+    record.incoming && running?.chapterIds.has(id)
+      ? `${record.incoming.done}/${record.incoming.pages.length}`
+      : record.state === "listo"
       ? record.origin === "auto"
         ? "Automática"
         : "Descargado"

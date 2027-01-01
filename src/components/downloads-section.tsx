@@ -25,6 +25,7 @@ import {
   getPreloadEnabled,
   getProgressMarks,
   getReadMarks,
+  isDownloading,
   PRELOAD_CAPS,
   refreshReadMarks,
   setPreloadCap,
@@ -33,7 +34,7 @@ import {
   useDownloadsFailed,
 } from "@/lib/downloads";
 import { SeriesCover } from "@/components/series-cover";
-import { addDownloads, removeDownload, removeSeries, useDownloadQueue } from "@/lib/download-queue";
+import { addDownloads, cancelDownload, removeDownload, removeSeries, useDownloadQueue } from "@/lib/download-queue";
 import { chapterNumber, countLabel } from "@/lib/format";
 import { pendingProgress } from "@/lib/progress-queue";
 import { iosWithoutInstall } from "@/lib/push-client";
@@ -283,6 +284,18 @@ export function DownloadsSection() {
                     <ul className="divide-y divide-separator border-y border-separator">
                       {group.rows.map((row) => {
                         const isRead = read[row.slug]?.includes(row.externalId) ?? false;
+                        const queued = queue?.chapterIds.has(row.chapterId) ?? false;
+                        const active = isDownloading(row.chapterId);
+                        const live = queued || active;
+                        const unfinished = row.state === "pendiente" || row.state === "descargando";
+                        const readable = row.state === "listo" || row.state === "desactualizado";
+                        const cancel = () => {
+                          // Con copia, o sin haber empezado, cancelar no borra nada (#111).
+                          if (readable || (queued && !active)) void cancelDownload(row.chapterId);
+                          // Interrumpida o retomada: hay Páginas guardadas que perder.
+                          else if (!active || row.resumed) askToRemove({ kind: "one", row });
+                          else void remove({ kind: "one", row });
+                        };
                         return (
                           <li
                             key={row.chapterId}
@@ -299,12 +312,14 @@ export function DownloadsSection() {
                               </span>
                               <span className="text-sm text-muted tabular-nums">
                                 {/* Solo las excepciones se nombran: listo y manual es lo normal. */}
-                                {row.state === "listo" ? null : (
+                                {row.state === "listo" && !(live && row.incoming) ? null : (
                                   <>
                                     <span className={row.state === "error" ? "text-danger" : undefined}>
-                                      {row.state === "descargando"
-                                        ? `Descargando ${row.done}/${row.pages.length}`
-                                        : STATE_LABEL[row.state]}
+                                      {live && row.incoming
+                                        ? `Actualizando ${row.incoming.done}/${row.incoming.pages.length}`
+                                        : row.state === "descargando"
+                                          ? `Descargando ${row.done}/${row.pages.length}`
+                                          : STATE_LABEL[row.state]}
                                     </span>
                                     {" · "}
                                   </>
@@ -353,16 +368,16 @@ export function DownloadsSection() {
                               <Dropdown.Popover placement="bottom end">
                                 <Dropdown.Menu
                                   onAction={(key) => {
-                                    // Sin terminar no hay copia que perder: se cancela sin confirmar.
-                                    if (key === "cancel") void remove({ kind: "one", row });
+                                    if (key === "cancel") cancel();
                                     else askToRemove({ kind: "one", row });
                                   }}
                                 >
-                                  {row.state === "pendiente" || row.state === "descargando" ? (
+                                  {unfinished || (live && readable) ? (
                                     <Dropdown.Item id="cancel" textValue="Cancelar">
                                       <Label>Cancelar</Label>
                                     </Dropdown.Item>
-                                  ) : (
+                                  ) : null}
+                                  {unfinished ? null : (
                                     <Dropdown.Item id="delete" textValue="Borrar" variant="danger">
                                       <Label>Borrar</Label>
                                     </Dropdown.Item>

@@ -39,6 +39,10 @@ export interface DownloadRecord {
   origin: "manual" | "auto";
   /** Por qué quedó en `error`: cuota de almacenamiento llena (#35). */
   reason?: "cuota";
+  /** Lo que se está bajando para sustituir una copia legible, que no se toca hasta tenerlo entero (#111). */
+  incoming?: { pages: DownloadPage[]; done: number };
+  /** La descarga siguió sobre Páginas que ya estaban guardadas: cancelarla las borra (#111). */
+  resumed?: boolean;
   updatedAt: number;
 }
 
@@ -323,6 +327,9 @@ function stopGuard(chapterId: string): () => boolean {
   return () => epoch !== purges || stop !== stops.get(chapterId);
 }
 
+/** Si sus Páginas se están bajando ahora mismo en esta pestaña. */
+export const isDownloading = (chapterId: string) => active?.chapterId === chapterId;
+
 /**
  * Corta las peticiones de un Capítulo y espera a que deje de escribir. Lo que de
  * él estuviera esperando turno ya no empieza.
@@ -363,23 +370,34 @@ async function downloadNow(
   stopped: () => boolean,
   signal: AbortSignal,
 ): Promise<DownloadRecord> {
+  const epoch = purges;
   // offline-pwa.md §Cuota: se pide almacenamiento persistente en la primera
   // Descarga manual. Best-effort: Chrome y Safari deciden solos, Firefox pregunta.
   if (record.origin === "manual") void navigator.storage?.persist?.().catch(() => {});
   const cache = await caches.open(PAGES_CACHE);
-  // Volver a descargar un Capítulo `desactualizado`: las Páginas que ya no
-  // están en el manifiesto fresco se borran de Cache Storage, o quedarían
-  // huérfanas para siempre (deleteDownload solo recorre record.pages).
   const previous = await getDownload(record.chapterId);
-  if (previous) {
-    const keep = new Set(record.pages.map((p) => p.id));
-    await Promise.all(
-      previous.pages.filter((p) => !keep.has(p.id)).map((p) => cache.delete(pageKey(p.id))),
-    );
-  }
-  let current: DownloadRecord = { ...record, state: "descargando", bytes: 0 };
+  // Una copia legible se queda como está hasta tener entera la nueva (#111).
+  const copy = previous?.state === "listo" || previous?.state === "desactualizado" ? previous : null;
+  const keep = new Set(record.pages.map((p) => p.id));
+  const copied = new Set(copy?.pages.map((p) => p.id));
+  const drop = (pages: DownloadPage[]) => Promise.all(pages.map((p) => cache.delete(pageKey(p.id))));
+  // Las Páginas que ya no están en el manifiesto fresco se borran de Cache Storage, o
+  // quedarían huérfanas para siempre.
+  await drop(
+    [...(previous?.incoming?.pages ?? []), ...(copy ? [] : (previous?.pages ?? []))].filter(
+      (p) => !keep.has(p.id) && !copied.has(p.id),
+    ),
+  );
+  let current: DownloadRecord = {
+    ...record,
+    state: "descargando",
+    bytes: 0,
+    resumed: !copy && (previous?.resumed || (previous?.done ?? 0) > 0),
+  };
+  const incoming = () => ({ pages: record.pages, done: current.done });
+  const save = () => putDownload(copy ? { ...copy, reason: undefined, incoming: incoming() } : current);
   if (stopped()) return record;
-  await putDownload(current);
+  await save();
   void saveCover(record.slug);
   const pending = [] as DownloadPage[];
   for (const page of record.pages) {
@@ -423,7 +441,7 @@ async function downloadNow(
           }),
         );
         current = { ...current, done: current.done + 1, bytes: current.bytes + blob.size };
-        await putDownload(current);
+        await save();
       } catch (error) {
         failed = true;
         // Cuota llena (#35): se distingue de un fallo de red para dar un rechazo claro.
@@ -437,9 +455,21 @@ async function downloadNow(
     state: failed ? "error" : "listo",
     reason: quota ? "cuota" : undefined,
   };
-  // Cortada por purga o borrado, no fallida: sin estado "error" el llamador no avisa de un fallo.
-  if (stopped()) return record;
+  if (stopped()) {
+    // Cancelada: la copia vuelve a quedar sola. Con purga no se escribe nada.
+    if (copy && epoch === purges) {
+      await drop(record.pages.filter((p) => !copied.has(p.id)));
+      await putDownload({ ...copy, incoming: undefined });
+    }
+    return record;
+  }
+  if (copy && failed) {
+    const kept: DownloadRecord = { ...copy, reason: current.reason, incoming: incoming() };
+    await putDownload(kept);
+    return kept;
+  }
   await putDownload(current);
+  if (copy) await drop(copy.pages.filter((p) => !keep.has(p.id)));
   return current;
 }
 
@@ -448,7 +478,8 @@ export async function deleteDownload(chapterId: string): Promise<void> {
   const record = await getDownload(chapterId);
   if (record) {
     const cache = await caches.open(PAGES_CACHE);
-    await Promise.all(record.pages.map((p) => cache.delete(pageKey(p.id))));
+    const pages = [...record.pages, ...(record.incoming?.pages ?? [])];
+    await Promise.all(pages.map((p) => cache.delete(pageKey(p.id))));
   }
   await withStore("readwrite", (s) => s.delete(chapterId));
   changed();

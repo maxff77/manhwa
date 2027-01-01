@@ -1,110 +1,11 @@
-import type { Page, Route } from "@playwright/test";
-
-import { prisma } from "../src/lib/db";
 import { expect, test } from "./support/db";
-import { lastEmailTo, linkFrom, signUp } from "./support/auth";
+import { dispositivo, entrar, frenarPaginas, irADescargas, pedirTodos, serieConCapitulos } from "./support/carreras";
 import { abrirDescargas, accionDeFila } from "./support/descargar";
-import { startImageFixture, type ImageFixture } from "./support/images";
-import { seedSeries } from "./support/seed";
+import { startImageFixture } from "./support/images";
 
 // Borrar y cancelar con la descarga en marcha (#110). Sin service worker: así
 // `page.route` ve las peticiones de Páginas y la prueba puede frenarlas.
 test.use({ viewport: { width: 1280, height: 900 } });
-
-const SERIE = "/series/academia-de-la-ascension";
-
-async function serieConCapitulos(images: ImageFixture, count: number) {
-  const serie = await seedSeries();
-  const source = await prisma.source.create({ data: { slug: "fake", name: "Fuente falsa" } });
-  await prisma.seriesSource.create({
-    data: { seriesId: serie.id, sourceId: source.id, externalId: "academia" },
-  });
-  for (let n = 1; n <= count; n++) {
-    const chapter = await prisma.chapter.create({
-      data: {
-        seriesId: serie.id,
-        sourceId: source.id,
-        externalId: `capitulo-${n}`,
-        number: n,
-        publishedAt: new Date(`2026-01-0${n}T12:00:00.000Z`),
-      },
-    });
-    await prisma.page.createMany({
-      data: [0, 1].map((position) => ({
-        chapterId: chapter.id,
-        position,
-        sourceUrl: images.url(`/academia/capitulo-${n}/${position}.png`),
-      })),
-    });
-  }
-}
-
-async function entrar(page: Page) {
-  const input = { email: "ana@example.com", password: "contrasena-larga-123", username: "ana_lectora" };
-  expect((await signUp(page.request, input)).status()).toBe(200);
-  const url = linkFrom(await lastEmailTo(page.request, input.email));
-  expect((await page.goto(url))?.status()).toBe(200);
-}
-
-/**
- * Deja pasar las primeras `libres` peticiones de Páginas y retiene las demás
- * hasta `soltar()`.
- */
-async function frenarPaginas(page: Page, libres = 0) {
-  const held: Route[] = [];
-  let seen = 0;
-  let open = false;
-  await page.route("**/api/offline/pages/**", async (route) => {
-    if (open || seen++ < libres) return route.continue();
-    held.push(route);
-  });
-  return {
-    retenidas: () => held.length,
-    soltar: async () => {
-      open = true;
-      // Una petición que la app ya cortó no se puede continuar.
-      await Promise.all(held.splice(0).map((route) => route.continue().catch(() => {})));
-    },
-  };
-}
-
-async function pedirTodos(page: Page, count: number) {
-  await page.goto(SERIE);
-  await page.getByRole("button", { name: "Seleccionar", exact: true }).click();
-  await page.getByRole("button", { name: "Todos", exact: true }).click();
-  await page.getByTestId("descarga-barra").getByRole("button", { name: `Descargar (${count})` }).click();
-}
-
-/** Va a Descargas sin recargar (la Cola sigue viva) y despliega la Serie. */
-async function irADescargas(page: Page) {
-  await page.getByRole("banner").getByRole("link", { name: "Biblioteca" }).first().click();
-  await page.getByTestId("descargas-resumen").click();
-  await page.getByRole("button", { name: /^Academia de la Ascensión/ }).click();
-}
-
-/** Lo que queda en el dispositivo: registros, Cola guardada y Páginas. */
-function dispositivo(page: Page) {
-  return page.evaluate(async () => {
-    const all = (name: string, store: string) =>
-      new Promise<string[]>((resolve, reject) => {
-        const open = indexedDB.open(name);
-        open.onerror = () => reject(open.error);
-        open.onsuccess = () => {
-          const db = open.result;
-          const keys = db.transaction(store).objectStore(store).getAll();
-          keys.onsuccess = () => {
-            db.close();
-            resolve((keys.result as Array<{ externalId: string }>).map((r) => r.externalId).sort());
-          };
-        };
-      });
-    return {
-      descargas: await all("manhwa-downloads", "chapters"),
-      cola: await all("manhwa-download-queue", "queue"),
-      paginas: (await (await caches.open("offline-pages")).keys()).length,
-    };
-  });
-}
 
 test("quitar un Capítulo que se está descargando no lo revive", async ({ page }) => {
   const images = await startImageFixture();

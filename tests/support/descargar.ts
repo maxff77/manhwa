@@ -38,3 +38,45 @@ export async function accionDeFila(page: Page, externalId: string, accion: "Borr
   await page.getByTestId(`descarga-${externalId}`).getByRole("button", { name: /^Acciones de / }).click();
   await page.getByRole("menuitem", { name: accion }).click();
 }
+
+/** Deja en el dispositivo registros sin descarga viva, como quedan al cerrar la app. */
+export async function sembrarDescargas(
+  page: Page,
+  rows: Array<{ n: number; state: string; origin?: "manual" | "auto"; reason?: string }>,
+) {
+  await page.goto("/descargas");
+  // La pantalla ya abrió la base: se puede escribir el manifiesto local.
+  await expect(page.getByText("No has descargado ningún Capítulo")).toBeVisible();
+  await page.evaluate(
+    (rows) =>
+      new Promise<void>((resolve, reject) => {
+        const open = indexedDB.open("manhwa-downloads");
+        open.onerror = () => reject(open.error);
+        open.onsuccess = () => {
+          const db = open.result;
+          const tx = db.transaction("chapters", "readwrite");
+          for (const { n, state, origin = "manual", reason } of rows) {
+            tx.objectStore("chapters").put({
+              chapterId: `c${n}`,
+              slug: "academia-de-la-ascension",
+              externalId: `capitulo-${n}`,
+              seriesTitle: "Academia de la Ascensión",
+              number: n,
+              pages: [],
+              state,
+              done: 0,
+              bytes: 0,
+              origin,
+              reason,
+              updatedAt: Date.now(),
+            });
+          }
+          tx.oncomplete = () => {
+            db.close();
+            resolve();
+          };
+        };
+      }),
+    rows,
+  );
+}
