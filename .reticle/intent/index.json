@@ -139,6 +139,12 @@
       "subject": "biblioteca-coleccion-anadir-quitar-borra"
     },
     {
+      "id": "inline:la-barra-muestra-el-logo-de-suki-junto-al-nombre-8e4df0c1",
+      "statement": "La barra muestra el logo de Suki junto al nombre y sigue enlazando al i…",
+      "status": "proved",
+      "subject": "catalogo"
+    },
+    {
       "id": "flow:coleccion-compartir-activar-desactivar-rotar",
       "statement": "A signed-in Usuario turns on Compartir con enlace and the public URL ap…",
       "status": "proved",
@@ -357,7 +363,7 @@
     {
       "id": "flow:drive-when-a-reader-scrolls-past-the-start-page-of-a-c",
       "statement": "When a reader scrolls past the start page of a Chapter, the app counts…",
-      "status": "proved",
+      "status": "proposed",
       "subject": "drive-when-a-reader-scrolls-past-the-sta"
     },
     {

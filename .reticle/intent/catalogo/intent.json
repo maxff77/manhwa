@@ -1,0 +1,31 @@
+{
+  "intents": {
+    "inline:la-barra-muestra-el-logo-de-suki-junto-al-nombre-8e4df0c1": {
+      "binding": {
+        "kind": "element",
+        "query": {
+          "name": "Suki",
+          "role": "link"
+        }
+      },
+      "declaredAt": 1798845149052,
+      "id": "inline:la-barra-muestra-el-logo-de-suki-junto-al-nombre-8e4df0c1",
+      "provenBy": {
+        "at": 1798845149107,
+        "grade": "presence",
+        "runId": "drive-573408f5de2e8135",
+        "verdictId": "reticle_wait_for:1798845149107"
+      },
+      "state": "proved",
+      "statement": "La barra muestra el logo de Suki junto al nombre y sigue enlazando al inicio",
+      "status": "proved",
+      "subject": "catalogo",
+      "surface": {
+        "route": "/catalogo"
+      },
+      "updatedAt": 1798845149126
+    }
+  },
+  "subject": "catalogo",
+  "version": 1
+}

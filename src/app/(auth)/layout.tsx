@@ -1,5 +1,6 @@
 import { SiteFooter } from "@/components/site-footer";
 import { SiteHeader } from "@/components/site-header";
+import { SukiMark } from "@/components/suki-mark";
 import { prisma } from "@/lib/db";
 import { coverUrl } from "@/lib/image-url";
 
@@ -57,7 +58,10 @@ export default async function AuthLayout({ children }: { children: React.ReactNo
             ))}
           </div>
           <div className="absolute inset-x-0 bottom-0 h-1/2 bg-linear-to-t from-background from-30% via-background/80 to-transparent" />
-          <p className="relative p-10 text-6xl font-semibold tracking-tight xl:p-14">Suki</p>
+          <p className="relative flex items-center gap-4 p-10 text-6xl font-semibold tracking-tight xl:p-14">
+            <SukiMark className="h-14 w-auto" />
+            Suki
+          </p>
         </aside>
         <main id="contenido" className="flex justify-center px-4 pt-8 pb-16 sm:px-6 lg:items-center lg:py-16">
           <div className="w-full max-w-sm">{children}</div>

@@ -1,6 +1,7 @@
 import NextLink from "next/link";
 
 import { NotificationBell } from "@/components/notification-bell";
+import { SukiMark } from "@/components/suki-mark";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { getSession } from "@/lib/session";
 
@@ -43,6 +44,7 @@ export async function SiteHeader({
             </NextLink>
           ) : (
             <NextLink href="/" className="nh-brand">
+              <SukiMark className="h-4.5 w-auto" />
               <span className="nh-wordmark">Suki</span>
             </NextLink>
           )}
