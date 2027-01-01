@@ -131,18 +131,18 @@ test("con sesión, la Serie marca y desmarca un Capítulo desde su menú", async
   await serieConCapitulos();
   await page.goto("/series/academia-de-la-ascension");
   const casilla = page.getByTestId("capitulo-capitulo-2");
-  await expect(casilla).toHaveAccessibleName("Capítulo 2 15 feb");
+  await expect(casilla).toHaveAccessibleName("Capítulo 2 feb ’26");
 
   await page.getByRole("button", { name: "Acciones del Capítulo 2" }).click();
   await page.getByRole("menuitem", { name: "Marcar como leído" }).click();
   // Señal y texto: «Leído» ocupa la línea de la fecha, que queda para el lector de pantalla.
-  await expect(casilla).toHaveAccessibleName(/^Capítulo 2 Leído\b.*15 feb$/);
+  await expect(casilla).toHaveAccessibleName(/^Capítulo 2 Leído\b.*feb ’26$/);
   await page.reload();
-  await expect(casilla).toHaveAccessibleName(/^Capítulo 2 Leído\b.*15 feb$/);
+  await expect(casilla).toHaveAccessibleName(/^Capítulo 2 Leído\b.*feb ’26$/);
 
   await page.getByRole("button", { name: "Acciones del Capítulo 2" }).click();
   await page.getByRole("menuitem", { name: "Desmarcar como leído" }).click();
-  await expect(casilla).toHaveAccessibleName("Capítulo 2 15 feb");
+  await expect(casilla).toHaveAccessibleName("Capítulo 2 feb ’26");
 });
 
 test("«Marcar anteriores como leídos» confirma con los pendientes y desaparece al día", async ({ page }) => {
@@ -204,6 +204,6 @@ test("el lector y el menú del Capítulo no ofrecen Descargar", async ({ page })
 test("sin sesión la lista de Capítulos no lleva menú ni marcas", async ({ page }) => {
   await serieConCapitulos();
   await page.goto("/series/academia-de-la-ascension");
-  await expect(page.getByTestId("capitulo-capitulo-2")).toHaveAccessibleName("Capítulo 2 15 feb");
+  await expect(page.getByTestId("capitulo-capitulo-2")).toHaveAccessibleName("Capítulo 2 feb ’26");
   await expect(page.getByRole("button", { name: /^Acciones del Capítulo/ })).toHaveCount(0);
 });
