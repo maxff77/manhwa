@@ -161,5 +161,5 @@ Modo de la página de una Serie en el que un Usuario marca Capítulos (por casil
 _Avoid_: lote, multiselección
 
 **Cola de descarga**:
-Capítulos pendientes de descargar, en orden de lectura y de uno en uno. Se guarda en el dispositivo, se retoma sola al reabrir la app y se purga al cerrar sesión y al borrar la cuenta. Un fallo deja en error solo a ese Capítulo; Cancelar quita lo que falta y conserva lo ya descargado.
+Capítulos pendientes de descargar, en orden de lectura y de uno en uno. Se guarda en el dispositivo, se retoma sola al reabrir la app y se purga al cerrar sesión y al borrar la cuenta. Un fallo deja en error solo a ese Capítulo; si ya tenía una copia legible y fallaba al actualizarla, la copia se conserva y se anota la causa. Cancelar la Cola quita lo que no ha empezado y el Capítulo en curso termina; cancelar un Capítulo concreto corta su descarga, conservando la copia legible si la había y descartando lo incompleto.
 _Avoid_: cola de bajada
