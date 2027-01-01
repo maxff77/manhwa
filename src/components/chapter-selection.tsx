@@ -4,7 +4,7 @@ import { Button, Checkbox } from "@heroui/react";
 import NextLink from "next/link";
 import { createContext, useContext, useEffect, useRef, useState } from "react";
 
-import { type DownloadRecord, isDownloading, useDownloads } from "@/lib/downloads";
+import { type DownloadRecord, isDownloading, stateText, useDownloads } from "@/lib/downloads";
 import { offerInstall } from "@/lib/install";
 import { addDownloads, cancelDownloads, useDownloadQueue } from "@/lib/download-queue";
 import { chapterNumber } from "@/lib/format";
@@ -357,20 +357,8 @@ export function ChapterState({ id, externalId }: { id: string; externalId: strin
       </span>
     );
   }
-  const text =
-    record.incoming && running?.chapterIds.has(id)
-      ? `${record.incoming.done}/${record.incoming.pages.length}`
-      : record.state === "listo"
-      ? record.origin === "auto"
-        ? "Automática"
-        : "Descargado"
-      : record.state === "descargando"
-        ? running?.chapterIds.has(id) || isDownloading(id)
-          ? `${record.done}/${record.pages.length}`
-          : "Interrumpido"
-        : record.state === "desactualizado"
-          ? "Desactualizado"
-          : "Pendiente";
+  const live = (running?.chapterIds.has(id) ?? false) || isDownloading(id);
+  const text = stateText(record, live, true) ?? (record.origin === "auto" ? "Automática" : "Descargado");
   return (
     <span
       data-testid={`capitulo-estado-${externalId}`}

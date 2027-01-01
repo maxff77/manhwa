@@ -29,6 +29,25 @@ export const REASON_LABEL: Record<FailureReason, string> = {
   fuente: "Falló la Fuente",
   cuota: "Sin espacio",
 };
+const STATE_LABEL: Record<Exclude<DownloadState, "listo">, string> = {
+  pendiente: "Pendiente",
+  descargando: "Descargando",
+  desactualizado: "Desactualizado",
+  error: "Error",
+};
+
+/**
+ * El estado en palabras, igual en Descargas y en la Serie; null si no hay nada que
+ * señalar. `live`: está en la Cola o bajando. `compact`: en la casilla solo cabe la cuenta.
+ */
+export function stateText(record: DownloadRecord, live: boolean, compact = false): string | null {
+  const count = (verb: string, done: number, total: number) => `${compact ? "" : `${verb} `}${done}/${total}`;
+  if (live && record.incoming) return count("Actualizando", record.incoming.done, record.incoming.pages.length);
+  if (record.state === "listo") return record.reason ? "Sin actualizar" : null;
+  if (record.state !== "descargando") return STATE_LABEL[record.state];
+  return live ? count("Descargando", record.done, record.pages.length) : "Interrumpido";
+}
+
 /** Causa según la respuesta; sin ella es la red. Lo demás (p. ej. sesión) queda sin causa. */
 export const failureReason = (status?: number): FailureReason | undefined =>
   status === undefined || status === 408 || status === 504
@@ -185,27 +204,31 @@ export async function saveCover(slug: string): Promise<void> {
   }
 }
 
+/** Un objeto por Serie en localStorage; sin almacenamiento cuenta como vacío. */
+function bySlug<T>(key: string) {
+  const all = (): Record<string, T> => {
+    try {
+      return JSON.parse(localStorage.getItem(key) ?? "{}") as Record<string, T>;
+    } catch {
+      return {};
+    }
+  };
+  const set = (slug: string, value: T): void => {
+    try {
+      localStorage.setItem(key, JSON.stringify({ ...all(), [slug]: value }));
+    } catch {
+      // ponytail: best-effort; sin almacenamiento no se sabe sin conexión.
+    }
+  };
+  return { all, set };
+}
+
 /**
  * Capítulos Leídos por Serie según la última vez con red (#108), para
  * distinguirlos sin conexión. La marca vive en la cuenta; esto es una copia.
  */
 const READ_KEY = "manhwa-read";
-
-export function getReadMarks(): Record<string, string[]> {
-  try {
-    return JSON.parse(localStorage.getItem(READ_KEY) ?? "{}") as Record<string, string[]>;
-  } catch {
-    return {};
-  }
-}
-
-export function setReadMarks(slug: string, externalIds: string[]): void {
-  try {
-    localStorage.setItem(READ_KEY, JSON.stringify({ ...getReadMarks(), [slug]: externalIds }));
-  } catch {
-    // ponytail: best-effort; sin almacenamiento no se distinguen sin conexión.
-  }
-}
+export const { all: getReadMarks, set: setReadMarks } = bySlug<string[]>(READ_KEY);
 
 export function addReadMark(slug: string, externalId: string): void {
   setReadMarks(slug, [...new Set([...(getReadMarks()[slug] ?? []), externalId])]);
@@ -213,22 +236,7 @@ export function addReadMark(slug: string, externalId: string): void {
 
 /** Número del Capítulo del Progreso por Serie, según la última vez con red (#112). */
 const PROGRESS_KEY = "manhwa-progress-seen";
-
-export function getProgressMarks(): Record<string, number> {
-  try {
-    return JSON.parse(localStorage.getItem(PROGRESS_KEY) ?? "{}") as Record<string, number>;
-  } catch {
-    return {};
-  }
-}
-
-export function setProgressMark(slug: string, number: number): void {
-  try {
-    localStorage.setItem(PROGRESS_KEY, JSON.stringify({ ...getProgressMarks(), [slug]: number }));
-  } catch {
-    // ponytail: best-effort, igual que los Leídos.
-  }
-}
+export const { all: getProgressMarks, set: setProgressMark } = bySlug<number>(PROGRESS_KEY);
 
 /** Trae los Leídos y el Progreso de esas Series. Sin red no toca nada: la copia del SW sería más vieja. */
 export async function refreshReadMarks(slugs: Iterable<string>): Promise<void> {

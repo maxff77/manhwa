@@ -1,6 +1,7 @@
 import type { Page } from "@playwright/test";
 
 import { prisma } from "../src/lib/db";
+import { serieConCapitulos } from "./support/carreras";
 import { expect, test } from "./support/db";
 import { lastEmailTo, linkFrom, signUp } from "./support/auth";
 import { startImageFixture, type ImageFixture } from "./support/images";
@@ -10,31 +11,6 @@ import { seedSeries } from "./support/seed";
 test.use({ serviceWorkers: "allow", viewport: { width: 1280, height: 900 } });
 
 const SERIE = "/series/academia-de-la-ascension";
-
-async function serieConCapitulos(images: ImageFixture, count: number) {
-  const serie = await seedSeries();
-  const source = await prisma.source.create({ data: { slug: "fake", name: "Fuente falsa" } });
-  await prisma.seriesSource.create({
-    data: { seriesId: serie.id, sourceId: source.id, externalId: "academia" },
-  });
-  for (let n = 1; n <= count; n++) {
-    await prisma.chapter.create({
-      data: {
-        seriesId: serie.id,
-        sourceId: source.id,
-        externalId: `capitulo-${n}`,
-        number: n,
-        publishedAt: new Date(`2026-01-0${n}T12:00:00.000Z`),
-        pages: {
-          create: [0, 1].map((position) => ({
-            position,
-            sourceUrl: images.url(`/academia/capitulo-${n}/${position}.png`),
-          })),
-        },
-      },
-    });
-  }
-}
 
 /**
  * Deja la Cola parada en el Capítulo 2 (su lista de Páginas no responde hasta

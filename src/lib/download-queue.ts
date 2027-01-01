@@ -119,7 +119,7 @@ export const failedMessage = (count: number) =>
 
 interface Item extends Omit<Entry, "order"> {
   /** Retomada de una apertura anterior: sin red se queda guardada en vez de fallar. */
-  resumed: boolean;
+  restored: boolean;
   /** Reintentar y retomar respetan el origen; pedirla por Selección la hace manual. */
   keepOrigin: boolean;
   epoch: number;
@@ -188,7 +188,7 @@ export function useDownloadQueue(): QueueState | null {
   return useSyncExternalStore(subscribe, () => state, () => null);
 }
 
-type NewItem = Pick<Item, "chapterId" | "slug" | "externalId" | "title" | "number" | "resumed" | "keepOrigin" | "saved">;
+type NewItem = Pick<Item, "chapterId" | "slug" | "externalId" | "title" | "number" | "restored" | "keepOrigin" | "saved">;
 
 /** Se resuelve cuando cada Capítulo termina o se cancela. */
 function push(items: NewItem[]): Promise<unknown> {
@@ -224,7 +224,7 @@ export function addDownloads(
       externalId: c.externalId,
       title,
       number: c.number,
-      resumed: false,
+      restored: false,
       keepOrigin: retry,
       saved,
     })),
@@ -341,9 +341,9 @@ async function downloadItem(item: Item) {
   if (item.cancelled || purged()) return;
   // Sin red, 5xx, 408 y 429 son transitorios (igual que la cola de Progreso): lo
   // retomado se conserva para el próximo arranque en vez de perderse en silencio.
-  if (item.resumed && (!res || res.status >= 500 || res.status === 408 || res.status === 429)) {
-    const later = pending.filter((i) => i.resumed);
-    pending = pending.filter((i) => !i.resumed);
+  if (item.restored && (!res || res.status >= 500 || res.status === 408 || res.status === 429)) {
+    const later = pending.filter((i) => i.restored);
+    pending = pending.filter((i) => !i.restored);
     later.forEach((i) => i.settle());
     item.cancelled = true;
     total -= later.length + 1;
@@ -399,7 +399,7 @@ export async function resumeDownloadQueue(onResume: (count: number) => void) {
     const entries = (await listDownloadQueue()).filter((e) => !isQueued(e.chapterId));
     if (entries.length === 0 || epoch !== purgeEpoch()) return;
     onResume(entries.length);
-    void push(entries.map((e) => ({ ...e, resumed: true, keepOrigin: true, saved: Promise.resolve() })));
+    void push(entries.map((e) => ({ ...e, restored: true, keepOrigin: true, saved: Promise.resolve() })));
   } finally {
     resuming = false;
   }

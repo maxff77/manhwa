@@ -34,6 +34,7 @@ import {
   refreshReadMarks,
   setPreloadCap,
   setPreloadEnabled,
+  stateText,
   useDownloads,
   useDownloadsFailed,
 } from "@/lib/downloads";
@@ -43,14 +44,6 @@ import { chapterNumber, countLabel } from "@/lib/format";
 import { exitMs } from "@/lib/motion";
 import { pendingProgress } from "@/lib/progress-queue";
 import { iosWithoutInstall } from "@/lib/push-client";
-
-const STATE_LABEL: Record<DownloadRecord["state"], string> = {
-  pendiente: "Pendiente",
-  descargando: "Descargando",
-  listo: "Listo",
-  desactualizado: "Desactualizado",
-  error: "Error",
-};
 
 /** Descargas de una Serie, en orden de lectura. */
 type SeriesGroup = { slug: string; title: string; rows: DownloadRecord[]; bytes: number };
@@ -327,6 +320,7 @@ export function DownloadsSection() {
                         const live = queued || active;
                         const unfinished = row.state === "pendiente" || row.state === "descargando";
                         const readable = isReadable(row);
+                        const status = stateText(row, live);
                         const action =
                           row.state === "error"
                             ? "Reintentar"
@@ -366,23 +360,15 @@ export function DownloadsSection() {
                               </span>
                               <span className="text-sm text-muted tabular-nums">
                                 {/* Solo las excepciones se nombran: listo y manual es lo normal. */}
-                                {row.state === "listo" && !row.reason && !(live && row.incoming) ? null : (
+                                {status ? (
                                   <>
                                     <span className={row.state === "error" || row.reason ? "text-danger" : undefined}>
-                                      {live && row.incoming
-                                        ? `Actualizando ${row.incoming.done}/${row.incoming.pages.length}`
-                                        : row.state === "descargando"
-                                          ? live
-                                            ? `Descargando ${row.done}/${row.pages.length}`
-                                            : "Interrumpido"
-                                          : row.state === "listo"
-                                            ? "Sin actualizar"
-                                            : STATE_LABEL[row.state]}
+                                      {status}
                                       {row.reason && !live ? ` · ${REASON_LABEL[row.reason]}` : null}
                                     </span>
                                     {" · "}
                                   </>
-                                )}
+                                ) : null}
                                 {formatBytes(row.bytes)}
                                 {row.origin === "auto" ? " · Automática" : null}
                                 {isRead ? " · Leído" : null}
