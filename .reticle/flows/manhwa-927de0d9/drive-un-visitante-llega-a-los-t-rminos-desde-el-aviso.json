@@ -1,0 +1,57 @@
+{
+  "version": 2,
+  "name": "drive-un-visitante-llega-a-los-t-rminos-desde-el-aviso",
+  "projectId": "manhwa-927de0d9",
+  "createdAt": 1798580856957,
+  "steps": [
+    {
+      "tool": "reticle_act",
+      "anchor": {
+        "kind": "role",
+        "role": "link",
+        "name": "Términos",
+        "nth": 0,
+        "of": 2
+      },
+      "args": {},
+      "action": "click",
+      "source": {
+        "file": "src/components/auth-form.tsx",
+        "line": 362
+      },
+      "expect": {
+        "kind": "allOf",
+        "predicates": [
+          {
+            "kind": "route",
+            "pathname": "/terminos"
+          },
+          {
+            "kind": "text",
+            "contains": "Fuentes externas"
+          }
+        ]
+      },
+      "page": "/entrar",
+      "endPage": "/terminos"
+    }
+  ],
+  "startPath": "/entrar",
+  "intent": "Un visitante llega a los Términos desde el aviso de la pantalla de entrada.",
+  "requires": [
+    {
+      "kind": "route",
+      "pathname": "/entrar"
+    }
+  ],
+  "ensures": [
+    {
+      "kind": "route",
+      "pathname": "/terminos"
+    }
+  ],
+  "author": {
+    "agent": "claude-code"
+  },
+  "intentId": "flow:drive-un-visitante-llega-a-los-t-rminos-desde-el-aviso"
+}

@@ -1,0 +1,30 @@
+{
+  "intents": {
+    "flow:drive-un-visitante-llega-a-los-t-rminos-desde-el-aviso": {
+      "declaredAt": 1798580858433,
+      "id": "flow:drive-un-visitante-llega-a-los-t-rminos-desde-el-aviso",
+      "state": "declared",
+      "statement": "Un visitante llega a los Términos desde el aviso de la pantalla de entrada.",
+      "status": "proposed",
+      "subject": "drive-un-visitante-llega-a-los-t-rminos",
+      "surface": {
+        "flow": "drive-un-visitante-llega-a-los-t-rminos-desde-el-aviso"
+      },
+      "updatedAt": 1798580858438
+    },
+    "flow:drive-un-visitante-llega-a-los-t-rminos-desde-el-pie-c": {
+      "declaredAt": 1798578777543,
+      "id": "flow:drive-un-visitante-llega-a-los-t-rminos-desde-el-pie-c",
+      "state": "declared",
+      "statement": "Un visitante llega a los Términos desde el pie común.",
+      "status": "proposed",
+      "subject": "drive-un-visitante-llega-a-los-t-rminos",
+      "surface": {
+        "flow": "drive-un-visitante-llega-a-los-t-rminos-desde-el-pie-c"
+      },
+      "updatedAt": 1798578777546
+    }
+  },
+  "subject": "drive-un-visitante-llega-a-los-t-rminos",
+  "version": 1
+}

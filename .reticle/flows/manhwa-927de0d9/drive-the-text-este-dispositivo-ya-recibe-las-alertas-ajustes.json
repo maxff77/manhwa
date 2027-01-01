@@ -1,0 +1,50 @@
+{
+  "version": 2,
+  "name": "drive-the-text-este-dispositivo-ya-recibe-las-alertas-ajustes",
+  "projectId": "manhwa-927de0d9",
+  "createdAt": 1798387706651,
+  "steps": [
+    {
+      "tool": "reticle_act",
+      "anchor": {
+        "kind": "role",
+        "role": "button",
+        "name": "Activar Alertas en este dispositivo",
+        "within": [
+          "region"
+        ]
+      },
+      "args": {},
+      "action": "click",
+      "source": {
+        "file": "src/components/account-settings.tsx",
+        "line": 361
+      },
+      "expect": {
+        "kind": "text",
+        "contains": "Este dispositivo ya recibe las Alertas de tus Series."
+      },
+      "timeoutMs": 45000,
+      "page": "/ajustes",
+      "writes": true
+    }
+  ],
+  "startPath": "/ajustes",
+  "intent": "The text \"Este dispositivo ya recibe las Alertas de tus Series.\" appears",
+  "intentDerived": true,
+  "requires": [
+    {
+      "kind": "route",
+      "pathname": "/ajustes"
+    }
+  ],
+  "ensures": [
+    {
+      "kind": "route",
+      "pathname": "/ajustes"
+    }
+  ],
+  "author": {
+    "agent": "claude-code"
+  }
+}

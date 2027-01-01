@@ -498,6 +498,28 @@
       },
       "updatedAt": 1796581415594
     },
+    "inline:un-visitante-abre-el-primer-cap-tulo-desde-la-p-ad9f6324": {
+      "binding": {
+        "kind": "route",
+        "pathname": "/series/jugador-de-nivel-maximo/capitulo/0"
+      },
+      "declaredAt": 1798515067287,
+      "id": "inline:un-visitante-abre-el-primer-cap-tulo-desde-la-p-ad9f6324",
+      "provenBy": {
+        "at": 1798515123331,
+        "grade": "presence",
+        "runId": "drive-c81c1001a4fbd103",
+        "verdictId": "reticle_assert:1798515123331"
+      },
+      "state": "proved",
+      "statement": "Un visitante abre el primer Capítulo desde la página de una Serie.",
+      "status": "proved",
+      "subject": "series",
+      "surface": {
+        "route": "/series/jugador-de-nivel-maximo/capitulo/0"
+      },
+      "updatedAt": 1798515123356
+    },
     "inline:una-tarjeta-de-serie-del-cat-logo-lleva-a-la-p-g-d38a2526": {
       "binding": {
         "kind": "allOf",

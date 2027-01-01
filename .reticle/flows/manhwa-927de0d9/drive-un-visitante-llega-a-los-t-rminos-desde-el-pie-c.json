@@ -1,0 +1,55 @@
+{
+  "version": 2,
+  "name": "drive-un-visitante-llega-a-los-t-rminos-desde-el-pie-c",
+  "projectId": "manhwa-927de0d9",
+  "createdAt": 1798578775866,
+  "steps": [
+    {
+      "tool": "reticle_act",
+      "anchor": {
+        "kind": "role",
+        "role": "link",
+        "name": "Términos"
+      },
+      "args": {},
+      "action": "click",
+      "source": {
+        "file": "src/components/site-footer.tsx",
+        "line": 10
+      },
+      "expect": {
+        "kind": "allOf",
+        "predicates": [
+          {
+            "kind": "route",
+            "pathname": "/terminos"
+          },
+          {
+            "kind": "text",
+            "contains": "Si estaba a la vista y tiene Respuestas que se ven"
+          }
+        ]
+      },
+      "page": "/contacto",
+      "endPage": "/terminos"
+    }
+  ],
+  "startPath": "/contacto",
+  "intent": "Un visitante llega a los Términos desde el pie común.",
+  "requires": [
+    {
+      "kind": "route",
+      "pathname": "/contacto"
+    }
+  ],
+  "ensures": [
+    {
+      "kind": "route",
+      "pathname": "/terminos"
+    }
+  ],
+  "author": {
+    "agent": "claude-code"
+  },
+  "intentId": "flow:drive-un-visitante-llega-a-los-t-rminos-desde-el-pie-c"
+}

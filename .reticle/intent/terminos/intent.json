@@ -1,0 +1,74 @@
+{
+  "intents": {
+    "inline:un-visitante-llega-a-los-t-rminos-desde-el-aviso-3847f825": {
+      "binding": {
+        "kind": "allOf",
+        "predicates": [
+          {
+            "kind": "route",
+            "pathname": "/terminos"
+          },
+          {
+            "contains": "Fuentes externas",
+            "kind": "text"
+          }
+        ]
+      },
+      "declaredAt": 1798578799065,
+      "id": "inline:un-visitante-llega-a-los-t-rminos-desde-el-aviso-3847f825",
+      "provenBy": {
+        "at": 1798578800087,
+        "grade": "presence",
+        "runId": "drive-70f6971d0e80dce4",
+        "verdictId": "reticle_act_and_wait:1798578800087"
+      },
+      "state": "proved",
+      "statement": "Un visitante llega a los Términos desde el aviso de la pantalla de entrada.",
+      "status": "proved",
+      "subject": "terminos",
+      "surface": {
+        "files": [
+          "src/components/auth-form.tsx"
+        ],
+        "route": "/terminos"
+      },
+      "updatedAt": 1798578800157
+    },
+    "inline:un-visitante-llega-a-los-t-rminos-desde-el-pie-c-d2109cc2": {
+      "binding": {
+        "kind": "allOf",
+        "predicates": [
+          {
+            "kind": "route",
+            "pathname": "/terminos"
+          },
+          {
+            "contains": "Si estaba a la vista y tiene Respuestas que se ven",
+            "kind": "text"
+          }
+        ]
+      },
+      "declaredAt": 1798578766906,
+      "id": "inline:un-visitante-llega-a-los-t-rminos-desde-el-pie-c-d2109cc2",
+      "provenBy": {
+        "at": 1798578767957,
+        "grade": "presence",
+        "runId": "drive-70f6971d0e80dce4",
+        "verdictId": "reticle_act_and_wait:1798578767957"
+      },
+      "state": "proved",
+      "statement": "Un visitante llega a los Términos desde el pie común.",
+      "status": "proved",
+      "subject": "terminos",
+      "surface": {
+        "files": [
+          "src/components/site-footer.tsx"
+        ],
+        "route": "/terminos"
+      },
+      "updatedAt": 1798578768034
+    }
+  },
+  "subject": "terminos",
+  "version": 1
+}

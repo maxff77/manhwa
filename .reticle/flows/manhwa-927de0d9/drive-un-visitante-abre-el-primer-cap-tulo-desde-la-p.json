@@ -1,0 +1,49 @@
+{
+  "version": 2,
+  "name": "drive-un-visitante-abre-el-primer-cap-tulo-desde-la-p",
+  "projectId": "manhwa-927de0d9",
+  "createdAt": 1798518126645,
+  "steps": [
+    {
+      "tool": "reticle_act",
+      "anchor": {
+        "kind": "role",
+        "role": "link",
+        "name": "Empezar a leer",
+        "nth": 0,
+        "of": 2
+      },
+      "args": {},
+      "action": "click",
+      "source": {
+        "file": "src/app/series/[slug]/page.tsx",
+        "line": 271
+      },
+      "expect": {
+        "kind": "route",
+        "pathname": "/series/jugador-de-nivel-maximo/capitulo/0"
+      },
+      "timeoutMs": 30000,
+      "page": "/catalogo",
+      "endPage": "/series/jugador-de-nivel-maximo/capitulo/0"
+    }
+  ],
+  "startPath": "/catalogo",
+  "intent": "Un visitante abre el primer Capítulo desde la página de una Serie.",
+  "requires": [
+    {
+      "kind": "route",
+      "pathname": "/catalogo"
+    }
+  ],
+  "ensures": [
+    {
+      "kind": "route",
+      "pathname": "/series/jugador-de-nivel-maximo/capitulo/0"
+    }
+  ],
+  "author": {
+    "agent": "claude-code"
+  },
+  "intentId": "flow:drive-un-visitante-abre-el-primer-cap-tulo-desde-la-p"
+}

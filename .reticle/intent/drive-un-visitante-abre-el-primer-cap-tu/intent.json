@@ -1,0 +1,18 @@
+{
+  "intents": {
+    "flow:drive-un-visitante-abre-el-primer-cap-tulo-desde-la-p": {
+      "declaredAt": 1798518131587,
+      "id": "flow:drive-un-visitante-abre-el-primer-cap-tulo-desde-la-p",
+      "state": "declared",
+      "statement": "Un visitante abre el primer Capítulo desde la página de una Serie.",
+      "status": "proposed",
+      "subject": "drive-un-visitante-abre-el-primer-cap-tu",
+      "surface": {
+        "flow": "drive-un-visitante-abre-el-primer-cap-tulo-desde-la-p"
+      },
+      "updatedAt": 1798518131632
+    }
+  },
+  "subject": "drive-un-visitante-abre-el-primer-cap-tu",
+  "version": 1
+}

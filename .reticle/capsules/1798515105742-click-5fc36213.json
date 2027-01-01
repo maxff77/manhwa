@@ -1,0 +1,25 @@
+{
+  "version": 1,
+  "origin": "failed-assert",
+  "expected": "route /series/jugador-de-nivel-maximo/capitulo/0",
+  "observed": "current route (no route change in the window) '/catalogo', expected '/series/jugador-de-nivel-maximo/capitulo/0'",
+  "steps": [
+    {
+      "tool": "reticle_act",
+      "anchor": {
+        "kind": "testid",
+        "value": "",
+        "source": {
+          "file": "src/app/series/[slug]/page.tsx",
+          "line": 271,
+          "column": 12
+        }
+      },
+      "action": "click"
+    }
+  ],
+  "id": "1798515105742-click-5fc36213",
+  "createdAt": 1798515105742,
+  "seen": 1,
+  "lastSeenAt": 1798515105742
+}
