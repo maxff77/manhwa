@@ -2,8 +2,10 @@
 
 import { Button, ProgressBar } from "@heroui/react";
 import { usePathname } from "next/navigation";
+import { useEffect, useState } from "react";
 
 import { cancelDownloads, type QueueState, useDownloadQueue } from "@/lib/download-queue";
+import { exitMs } from "@/lib/motion";
 
 const READER = /^\/series\/[^/]+\/capitulo\//;
 
@@ -53,19 +55,27 @@ export function QueueProgress({ queue, cancelLabel }: { queue: QueueState | null
 export function QueueNotice() {
   const pathname = usePathname();
   const queue = useDownloadQueue();
+  // Al vaciarse la Cola el aviso aún se pinta mientras sale.
+  const [shown, setShown] = useState(queue);
+  if (queue && queue !== shown) setShown(queue);
+  useEffect(() => {
+    if (queue) return;
+    const timer = setTimeout(() => setShown(null), exitMs());
+    return () => clearTimeout(timer);
+  }, [queue]);
   if (READER.test(pathname)) return null;
   return (
     <div data-testid="cola-aviso" className="[body:has([data-testid=descarga-barra])_&]:hidden">
       {/* La barra es fija: sin este hueco taparía el pie. */}
-      {queue ? <div aria-hidden="true" className="h-24" /> : null}
+      {shown ? <div aria-hidden="true" className="h-24" /> : null}
       <div
         className={
-          queue
-            ? "fixed inset-x-0 bottom-0 z-30 border-t border-separator bg-overlay pb-[env(safe-area-inset-bottom)] shadow-overlay"
+          shown
+            ? `fixed inset-x-0 bottom-0 z-30 border-t border-separator bg-overlay pb-[env(safe-area-inset-bottom)] shadow-overlay transition-[translate,opacity] duration-200 motion-reduce:transition-none ${queue ? "" : "pointer-events-none translate-y-full opacity-0"}`
             : "sr-only"
         }
       >
-        <QueueProgress queue={queue} cancelLabel="Cancelar" />
+        <QueueProgress queue={shown} cancelLabel="Cancelar" />
       </div>
     </div>
   );

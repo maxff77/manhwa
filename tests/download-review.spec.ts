@@ -176,3 +176,107 @@ test("un reintento en espera ofrece «Cancelar» y conserva su Error", async ({ 
     await images.close();
   }
 });
+
+/** Milisegundos desde que se pulsa hasta que `selector` sale del documento. */
+async function cuantoTardaEnSalir(page: Page, selector: string, accion: () => Promise<void>) {
+  await page.evaluate((selector) => {
+    const w = window as unknown as { salida: Promise<number> };
+    const node = document.querySelector(selector)!;
+    w.salida = new Promise((resolve) => {
+      let start = 0;
+      // El último toque antes de que salga es el que la provoca.
+      document.addEventListener("pointerup", () => (start = performance.now()), true);
+      new MutationObserver((_, observer) => {
+        if (node.isConnected) return;
+        observer.disconnect();
+        resolve(performance.now() - start);
+      }).observe(document.body, { childList: true, subtree: true });
+    });
+  }, selector);
+  await accion();
+  return page.evaluate(() => (window as unknown as { salida: Promise<number> }).salida);
+}
+
+for (const motion of ["no-preference", "reduce"] as const) {
+  const comprobar = (ms: number) =>
+    motion === "reduce" ? expect(ms).toBeLessThan(180) : expect(ms).toBeGreaterThanOrEqual(190);
+
+  test(`una fila borrada sale en unos 200 ms (movimiento: ${motion})`, async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: motion });
+    await entrar(page);
+    await sembrarDescargas(page, [
+      { n: 1, state: "listo", origin: "auto" },
+      { n: 2, state: "listo", origin: "auto" },
+    ]);
+    await abrirDescargas(page);
+    comprobar(
+      await cuantoTardaEnSalir(page, '[data-testid="descarga-capitulo-1"]', () =>
+        accionDeFila(page, "capitulo-1", "Borrar"),
+      ),
+    );
+  });
+
+  test(`el aviso de la Cola sale en unos 200 ms (movimiento: ${motion})`, async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: motion });
+    const images = await startImageFixture();
+    try {
+      await serieConCapitulos(images, 1);
+      await entrar(page);
+      const paginas = await frenarPaginas(page);
+      await pedirTodos(page, 1);
+      await irADescargas(page);
+      const aviso = page.getByTestId("cola-aviso");
+      await expect(aviso.getByRole("progressbar")).toBeVisible();
+      comprobar(
+        await cuantoTardaEnSalir(page, '[data-testid="cola-aviso"] [role="progressbar"]', () =>
+          aviso.getByRole("button", { name: "Cancelar" }).click(),
+        ),
+      );
+      await paginas.soltar();
+    } finally {
+      await images.close();
+    }
+  });
+}
+
+test("«Borrar todo de esta Serie» enseña el foco del teclado", async ({ page }) => {
+  await entrar(page);
+  await sembrarDescargas(page, [{ n: 1, state: "listo" }]);
+  await abrirDescargas(page);
+  await page.getByRole("link", { name: "Ver la Serie" }).focus();
+  await page.keyboard.press("Tab");
+  const boton = page.getByRole("button", { name: /^Borrar todo de esta Serie/ });
+  await expect(boton).toBeFocused();
+  await expect(boton).toHaveCSS("outline-style", "solid");
+  await expect(boton).toHaveCSS("outline-width", "2px");
+});
+
+test("el enlace «Error» de la cuadrícula tiene 44 px de área táctil", async ({ page }) => {
+  const images = await startImageFixture();
+  try {
+    await serieConCapitulos(images, 1);
+    await entrar(page);
+    await sembrarDescargas(page, [{ n: 1, state: "error", reason: "cuota", chapterId: await idDe(1) }]);
+    await page.goto(SERIE);
+    const enlace = page.getByRole("link", { name: /liberar espacio/ });
+    await enlace.scrollIntoViewIfNeeded();
+    // Lo que de verdad recibe el toque, a lo ancho y a lo alto del centro del texto.
+    const area = await enlace.evaluate((a) => {
+      const box = a.getBoundingClientRect();
+      const x = box.left + box.width / 2 - 4;
+      const y = box.top + box.height / 2;
+      const toca = (px: number, py: number) => document.elementFromPoint(px, py) === a;
+      let ancho = 0;
+      let alto = 0;
+      for (let d = -60; d <= 60; d++) {
+        if (toca(x + d, y)) ancho++;
+        if (toca(x, y + d)) alto++;
+      }
+      return { ancho, alto };
+    });
+    expect(area.ancho, "ancho").toBeGreaterThanOrEqual(44);
+    expect(area.alto, "alto").toBeGreaterThanOrEqual(44);
+  } finally {
+    await images.close();
+  }
+});

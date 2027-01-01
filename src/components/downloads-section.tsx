@@ -27,6 +27,7 @@ import {
   getReadMarks,
   isDownloading,
   isReadable,
+  listDownloads,
   newDownload,
   PRELOAD_CAPS,
   REASON_LABEL,
@@ -39,6 +40,7 @@ import {
 import { SeriesCover } from "@/components/series-cover";
 import { addDownloads, cancelDownload, discardDownload, removeDownload, removeSeries, useDownloadQueue } from "@/lib/download-queue";
 import { chapterNumber, countLabel } from "@/lib/format";
+import { exitMs } from "@/lib/motion";
 import { pendingProgress } from "@/lib/progress-queue";
 import { iosWithoutInstall } from "@/lib/push-client";
 
@@ -142,11 +144,25 @@ export function DownloadsSection() {
     if (slugs) void refreshReadMarks(slugs.split(" ")).then(load);
   }, [slugs]);
 
+  /** Filas (por `chapterId`) y Series (por slug) que están saliendo. */
+  const [leaving, setLeaving] = useState<ReadonlySet<string>>(() => new Set());
+  const leave = async <T,>(key: string, erase: () => Promise<T>): Promise<T> => {
+    setLeaving((keys) => new Set(keys).add(key));
+    await new Promise((resolve) => setTimeout(resolve, exitMs()));
+    try {
+      return await erase();
+    } finally {
+      // Tras esta lectura la pantalla ya tiene la lista nueva: lo borrado no reaparece un instante.
+      await listDownloads().catch(() => {});
+      setLeaving((keys) => new Set([...keys].filter((k) => k !== key)));
+    }
+  };
+
   const remove = async (target: Confirming) => {
     setRemoving(target);
     const ok = await (target.kind === "one"
-      ? removeDownload(target.row.chapterId).then(() => true)
-      : removeSeries(target.group.slug)
+      ? leave(target.row.chapterId, () => removeDownload(target.row.chapterId).then(() => true))
+      : leave(target.group.slug, () => removeSeries(target.group.slug))
     ).catch(() => false);
     setRemoving(null);
     // DESIGN.md: un fallo de escritura nunca es silencioso.
@@ -278,13 +294,16 @@ export function DownloadsSection() {
           {groups.map((group) => {
             const unsent = group.rows.find((r) => r.chapterId === pending[group.slug])?.number;
             const next = nextToRead(group.rows, read[group.slug], unsent ?? progress[group.slug]);
+            const groupLeaving = leaving.has(group.slug) || group.rows.every((r) => leaving.has(r.chapterId));
             return (
             <section
               key={group.slug}
               data-testid={`descargas-serie-${group.slug}`}
               aria-label={group.title}
-              className="rounded-2xl bg-surface shadow-surface"
+              inert={groupLeaving}
+              className={`grid rounded-2xl bg-surface shadow-surface transition-[grid-template-rows,opacity] duration-200 motion-reduce:transition-none ${groupLeaving ? "grid-rows-[0fr] opacity-0" : "grid-rows-[1fr]"}`}
             >
+              <div className="min-h-0 overflow-hidden">
               <Disclosure>
                 <Disclosure.Heading level={2}>
                   <Disclosure.Trigger className="flex min-h-16 w-full items-center gap-4 rounded-2xl px-5 py-3 text-left active:bg-default">
@@ -325,7 +344,7 @@ export function DownloadsSection() {
                           else if (!active || row.resumed) askToRemove({ kind: "one", row });
                           // `row` puede ir por detrás: se decide con lo guardado al cortar.
                           else
-                            void discardDownload(row.chapterId).catch(() =>
+                            void leave(row.chapterId, () => discardDownload(row.chapterId)).catch(() =>
                               toast.danger("No se pudo cancelar la Descarga. Inténtalo de nuevo."),
                             );
                         };
@@ -333,8 +352,10 @@ export function DownloadsSection() {
                           <li
                             key={row.chapterId}
                             data-testid={`descarga-${row.externalId}`}
-                            className="flex items-center gap-2 pr-3 has-[a:active]:bg-default"
+                            inert={leaving.has(row.chapterId)}
+                            className={`grid transition-[grid-template-rows,opacity] duration-200 motion-reduce:transition-none has-[a:active]:bg-default ${leaving.has(row.chapterId) ? "grid-rows-[0fr] opacity-0" : "grid-rows-[1fr]"}`}
                           >
+                            <div className="flex min-h-0 items-center gap-2 overflow-hidden pr-3">
                             {/* Toda la fila abre el lector (#108). */}
                             <NextLink
                               href={`/series/${row.slug}/capitulo/${row.externalId}`}
@@ -397,10 +418,19 @@ export function DownloadsSection() {
                                 isPending={removing?.kind === "one" && removing.row.chapterId === row.chapterId}
                                 aria-label={`Acciones de ${row.seriesTitle}, Capítulo ${chapterNumber.format(row.number)}`}
                               >
-                                <svg aria-hidden="true" viewBox="0 0 16 16" fill="currentColor" className="size-4">
-                                  <circle cx="8" cy="3" r="1.25" />
-                                  <circle cx="8" cy="8" r="1.25" />
-                                  <circle cx="8" cy="13" r="1.25" />
+                                <svg
+                                  aria-hidden="true"
+                                  viewBox="0 0 24 24"
+                                  fill="none"
+                                  stroke="currentColor"
+                                  strokeWidth="1.75"
+                                  strokeLinecap="round"
+                                  strokeLinejoin="round"
+                                  className="size-4"
+                                >
+                                  <circle cx="12" cy="5" r="1" />
+                                  <circle cx="12" cy="12" r="1" />
+                                  <circle cx="12" cy="19" r="1" />
                                 </svg>
                               </Button>
                               <Dropdown.Popover placement="bottom end">
@@ -423,6 +453,7 @@ export function DownloadsSection() {
                                 </Dropdown.Menu>
                               </Dropdown.Popover>
                             </Dropdown>
+                            </div>
                           </li>
                         );
                       })}
@@ -439,7 +470,8 @@ export function DownloadsSection() {
                         variant="ghost"
                         isPending={removing?.kind === "series" && removing.group.slug === group.slug}
                         // Área táctil de 44 px sin cambiar el tamaño visual (DESIGN.md §Interaction).
-                        className="relative after:absolute after:-inset-y-1.5 after:inset-x-0 after:content-['']"
+                        // HeroUI no pinta foco en `ghost`.
+                        className="relative after:absolute after:-inset-y-1.5 after:inset-x-0 after:content-[''] focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-focus"
                         onPress={() => askToRemove({ kind: "series", group })}
                         aria-label={`Borrar todo de esta Serie: ${group.title}`}
                       >
@@ -463,6 +495,7 @@ export function DownloadsSection() {
                   </NextLink>
                 </div>
               ) : null}
+              </div>
             </section>
             );
           })}

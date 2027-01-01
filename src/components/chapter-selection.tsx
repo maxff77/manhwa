@@ -331,7 +331,10 @@ export function ChapterState({ id, externalId }: { id: string; externalId: strin
         className="tile-state absolute right-1 bottom-0.5 z-20 flex items-center gap-0.5 text-xs text-danger tabular-nums"
       >
         {record.reason === "cuota" ? (
-          <NextLink href="/descargas" aria-label="Sin espacio: liberar espacio en Descargas" className="underline">
+          <NextLink href="/descargas" aria-label="Sin espacio: liberar espacio en Descargas"
+            // 44 px de área táctil; crece hacia la izquierda, que a la derecha está Reintentar.
+            className="relative underline after:absolute after:-inset-y-4 after:-left-7 after:right-0 after:content-['']"
+          >
             Error
           </NextLink>
         ) : (
