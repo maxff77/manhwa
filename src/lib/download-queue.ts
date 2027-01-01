@@ -5,6 +5,8 @@ import { useSyncExternalStore } from "react";
 import {
   deleteDownload,
   downloadChapter,
+  type FailureReason,
+  failureReason,
   getDownload,
   listDownloads,
   markFailed,
@@ -101,6 +103,7 @@ export async function purgeDownloadQueue() {
   pending.splice(0).forEach((item) => item.settle());
   if (current) current.cancelled = true;
   failed = 0;
+  reasons.clear();
   publish();
   await withStore("readwrite", (s) => s.clear()).catch(() => {
     // ponytail: best-effort, igual que la purga de Descargas y de Progreso.
@@ -140,12 +143,14 @@ let current: Item | null = null;
 let done = 0;
 let total = 0;
 let failed = 0;
+/** Causas de los fallos de esta tanda, para decir por qué si es una sola. */
+const reasons = new Set<FailureReason | undefined>();
 let draining = false;
 let state: QueueState | null = null;
 const listeners = new Set<() => void>();
 
 /** Los avisos los pinta la app, que está montada en todas las pantallas. */
-let notify = { failed: (_count: number) => {}, quota: () => {} };
+let notify = { failed: (_count: number, _reason?: FailureReason) => {}, quota: () => {} };
 export function setQueueNotifier(next: typeof notify) {
   notify = next;
 }
@@ -304,8 +309,9 @@ async function drain() {
     publish();
   }
   draining = false;
-  if (failed > 0) notify.failed(failed);
+  if (failed > 0) notify.failed(failed, reasons.size === 1 ? [...reasons][0] : undefined);
   failed = 0;
+  reasons.clear();
 }
 
 async function downloadItem(item: Item) {
@@ -344,13 +350,23 @@ async function downloadItem(item: Item) {
     // La cuota llena tiene su propio aviso: no cuenta otra vez en el final.
     if (result.state === "error" || result.reason) {
       if (result.reason === "cuota") notify.quota();
-      else failed++;
+      else {
+        failed++;
+        reasons.add(result.reason);
+      }
     }
-  } catch {
+  } catch (error) {
     if (purged() || item.abort.signal.aborted) return;
+    const reason =
+      error instanceof DOMException && error.name === "QuotaExceededError"
+        ? "cuota"
+        : !res?.ok
+          ? failureReason(res?.status)
+          : undefined;
     failed++;
+    reasons.add(reason);
     if (number !== undefined && title !== undefined) {
-      await markFailed(slug, externalId, { id: chapterId, number }, title);
+      await markFailed(slug, externalId, { id: chapterId, number }, title, reason);
     }
   }
   // Terminado (listo o en Error) sale de la cola guardada, salvo que se haya vuelto a pedir.

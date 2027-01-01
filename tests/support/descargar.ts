@@ -42,7 +42,7 @@ export async function accionDeFila(page: Page, externalId: string, accion: "Borr
 /** Deja en el dispositivo registros sin descarga viva, como quedan al cerrar la app. */
 export async function sembrarDescargas(
   page: Page,
-  rows: Array<{ n: number; state: string; origin?: "manual" | "auto"; reason?: string }>,
+  rows: Array<{ n: number; state: string; origin?: "manual" | "auto"; reason?: string; chapterId?: string }>,
 ) {
   await page.goto("/descargas");
   // La pantalla ya abrió la base: se puede escribir el manifiesto local.
@@ -55,9 +55,9 @@ export async function sembrarDescargas(
         open.onsuccess = () => {
           const db = open.result;
           const tx = db.transaction("chapters", "readwrite");
-          for (const { n, state, origin = "manual", reason } of rows) {
+          for (const { n, state, origin = "manual", reason, chapterId = `c${n}` } of rows) {
             tx.objectStore("chapters").put({
-              chapterId: `c${n}`,
+              chapterId,
               slug: "academia-de-la-ascension",
               externalId: `capitulo-${n}`,
               seriesTitle: "Academia de la Ascensión",

@@ -9,7 +9,7 @@ import {
   resumeDownloadQueue,
   setQueueNotifier,
 } from "@/lib/download-queue";
-import { listDownloads, preloadNext, refreshReadMarks, saveCover } from "@/lib/downloads";
+import { listDownloads, preloadNext, REASON_LABEL, refreshReadMarks, saveCover } from "@/lib/downloads";
 import { flushProgress } from "@/lib/progress-queue";
 
 /**
@@ -25,7 +25,11 @@ export function Preload() {
       .then((pending) => (pending.length === 0 ? preloadNext() : undefined))
       .catch(() => {});
     setQueueNotifier({
-      failed: (count) => toast.danger(failedMessage(count), { timeout: 10000 }),
+      failed: (count, reason) =>
+        toast.danger(failedMessage(count), {
+          timeout: 10000,
+          description: reason ? REASON_LABEL[reason] : undefined,
+        }),
       // Cuota llena (#35): rechazo claro con botón a Descargas para liberar espacio.
       quota: () =>
         toast.danger("No hay espacio en este dispositivo para guardar la Descarga", {

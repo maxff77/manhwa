@@ -27,6 +27,7 @@ import {
   getReadMarks,
   isDownloading,
   PRELOAD_CAPS,
+  REASON_LABEL,
   refreshReadMarks,
   setPreloadCap,
   setPreloadEnabled,
@@ -256,6 +257,12 @@ export function DownloadsSection() {
         </Card>
       ) : (
         <div className="flex max-w-2xl flex-col gap-3">
+          {rows.some((r) => r.reason === "cuota") ? (
+            <p className="text-sm text-danger" data-testid="descargas-sin-espacio">
+              No queda espacio en este dispositivo. Borra Descargas que ya no necesites y vuelve a
+              intentarlo.
+            </p>
+          ) : null}
           {groups.map((group) => {
             const unsent = group.rows.find((r) => r.chapterId === pending[group.slug])?.number;
             const next = nextToRead(group.rows, read[group.slug], unsent ?? progress[group.slug]);
@@ -289,6 +296,16 @@ export function DownloadsSection() {
                         const live = queued || active;
                         const unfinished = row.state === "pendiente" || row.state === "descargando";
                         const readable = row.state === "listo" || row.state === "desactualizado";
+                        const action =
+                          row.state === "error"
+                            ? "Reintentar"
+                            : live
+                              ? null
+                              : unfinished
+                                ? "Reanudar"
+                                : row.state === "desactualizado" || row.incoming
+                                  ? "Actualizar"
+                                  : null;
                         const cancel = () => {
                           // Con copia, o sin haber empezado, cancelar no borra nada (#111).
                           if (readable || (queued && !active)) void cancelDownload(row.chapterId);
@@ -312,14 +329,19 @@ export function DownloadsSection() {
                               </span>
                               <span className="text-sm text-muted tabular-nums">
                                 {/* Solo las excepciones se nombran: listo y manual es lo normal. */}
-                                {row.state === "listo" && !(live && row.incoming) ? null : (
+                                {row.state === "listo" && !row.reason && !(live && row.incoming) ? null : (
                                   <>
-                                    <span className={row.state === "error" ? "text-danger" : undefined}>
+                                    <span className={row.state === "error" || row.reason ? "text-danger" : undefined}>
                                       {live && row.incoming
                                         ? `Actualizando ${row.incoming.done}/${row.incoming.pages.length}`
                                         : row.state === "descargando"
-                                          ? `Descargando ${row.done}/${row.pages.length}`
-                                          : STATE_LABEL[row.state]}
+                                          ? live
+                                            ? `Descargando ${row.done}/${row.pages.length}`
+                                            : "Interrumpido"
+                                          : row.state === "listo"
+                                            ? "Sin actualizar"
+                                            : STATE_LABEL[row.state]}
+                                      {row.reason && !live ? ` · ${REASON_LABEL[row.reason]}` : null}
                                     </span>
                                     {" · "}
                                   </>
@@ -329,12 +351,12 @@ export function DownloadsSection() {
                                 {isRead ? " · Leído" : null}
                               </span>
                             </NextLink>
-                            {row.state === "error" ? (
+                            {action ? (
                               <Button
                                 size="sm"
                                 variant="secondary"
                                 className="relative after:absolute after:-inset-y-1.5 after:inset-x-0 after:content-['']"
-                                isPending={queue?.chapterIds.has(row.chapterId) ?? false}
+                                isPending={queued}
                                 onPress={() =>
                                   void addDownloads(
                                     row.slug,
@@ -343,9 +365,9 @@ export function DownloadsSection() {
                                     { retry: true },
                                   )
                                 }
-                                aria-label={`Reintentar la Descarga de ${row.seriesTitle}, Capítulo ${chapterNumber.format(row.number)}`}
+                                aria-label={`${action} la Descarga de ${row.seriesTitle}, Capítulo ${chapterNumber.format(row.number)}`}
                               >
-                                Reintentar
+                                {action}
                               </Button>
                             ) : null}
                             {/* Borrar no está a la vista (#110): la fila es para leer. */}

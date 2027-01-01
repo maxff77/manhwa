@@ -23,6 +23,20 @@ export interface DownloadPage {
 
 export type DownloadState = "pendiente" | "descargando" | "listo" | "desactualizado" | "error";
 
+export type FailureReason = "red" | "fuente" | "cuota";
+export const REASON_LABEL: Record<FailureReason, string> = {
+  red: "Falló la red",
+  fuente: "Falló la Fuente",
+  cuota: "Sin espacio",
+};
+/** Causa según la respuesta; sin ella es la red. Lo demás (p. ej. sesión) queda sin causa. */
+export const failureReason = (status?: number): FailureReason | undefined =>
+  status === undefined || status === 408 || status === 504
+    ? "red"
+    : status === 404 || status === 502
+      ? "fuente"
+      : undefined;
+
 export interface DownloadRecord {
   chapterId: string;
   slug: string;
@@ -37,8 +51,8 @@ export interface DownloadRecord {
   bytes: number;
   /** Manual (petición explícita) o automática (Precarga, aún no construida). */
   origin: "manual" | "auto";
-  /** Por qué quedó en `error`: cuota de almacenamiento llena (#35). */
-  reason?: "cuota";
+  /** Por qué falló la última vez (#111). Los registros antiguos no la traen. */
+  reason?: FailureReason;
   /** Lo que se está bajando para sustituir una copia legible, que no se toca hasta tenerlo entero (#111). */
   incoming?: { pages: DownloadPage[]; done: number };
   /** La descarga siguió sobre Páginas que ya estaban guardadas: cancelarla las borra (#111). */
@@ -261,15 +275,21 @@ export async function markFailed(
   externalId: string,
   chapter: { id: string; number: number },
   title: string,
+  reason?: FailureReason,
 ): Promise<DownloadRecord | undefined> {
   const stopped = stopGuard(chapter.id);
   try {
     const previous = await getDownload(chapter.id);
-    if (stopped() || previous?.state === "listo" || previous?.state === "desactualizado") return;
-    const record: DownloadRecord = {
-      ...(previous ?? newDownload(slug, externalId, { series: { title }, chapter, pages: [] })),
-      state: "error",
-    };
+    if (stopped() || previous?.state === "listo") return;
+    // Una copia desactualizada solo anota por qué no se pudo actualizar.
+    const record: DownloadRecord =
+      previous?.state === "desactualizado"
+        ? { ...previous, reason }
+        : {
+            ...(previous ?? newDownload(slug, externalId, { series: { title }, chapter, pages: [] })),
+            state: "error",
+            reason,
+          };
     await putDownload(record);
     return record;
   } catch {
@@ -418,14 +438,18 @@ async function downloadNow(
   }
   current = { ...current, done: record.pages.length - pending.length };
   let failed = false;
-  let quota = false;
+  let reason: FailureReason | undefined;
   let cursor = 0;
   const worker = async () => {
     while (!failed && !stopped() && cursor < pending.length) {
       const page = pending[cursor++];
       try {
         const res = await fetch(pageKey(page.id), { signal });
-        if (!res.ok) throw new Error(String(res.status));
+        if (!res.ok) {
+          failed = true;
+          reason ??= failureReason(res.status);
+          return;
+        }
         // El cuerpo entero da el tamaño real; el proxy no reenvía Content-Length.
         const blob = await res.blob();
         if (stopped()) return;
@@ -445,7 +469,8 @@ async function downloadNow(
       } catch (error) {
         failed = true;
         // Cuota llena (#35): se distingue de un fallo de red para dar un rechazo claro.
-        if (error instanceof DOMException && error.name === "QuotaExceededError") quota = true;
+        if (error instanceof DOMException && error.name === "QuotaExceededError") reason = "cuota";
+        else if (error instanceof TypeError) reason ??= "red";
       }
     }
   };
@@ -453,7 +478,7 @@ async function downloadNow(
   current = {
     ...current,
     state: failed ? "error" : "listo",
-    reason: quota ? "cuota" : undefined,
+    reason,
   };
   if (stopped()) {
     // Cancelada: la copia vuelve a quedar sola. Con purga no se escribe nada.

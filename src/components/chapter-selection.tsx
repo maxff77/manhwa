@@ -1,9 +1,10 @@
 "use client";
 
 import { Button, Checkbox } from "@heroui/react";
+import NextLink from "next/link";
 import { createContext, useContext, useEffect, useRef, useState } from "react";
 
-import { type DownloadRecord, useDownloads } from "@/lib/downloads";
+import { type DownloadRecord, isDownloading, useDownloads } from "@/lib/downloads";
 import { offerInstall } from "@/lib/install";
 import { addDownloads, cancelDownloads, useDownloadQueue } from "@/lib/download-queue";
 import { chapterNumber } from "@/lib/format";
@@ -329,7 +330,13 @@ export function ChapterState({ id, externalId }: { id: string; externalId: strin
         data-testid={`capitulo-estado-${externalId}`}
         className="tile-state absolute right-1 bottom-0.5 z-20 flex items-center gap-0.5 text-xs text-danger tabular-nums"
       >
-        Error
+        {record.reason === "cuota" ? (
+          <NextLink href="/descargas" aria-label="Sin espacio: liberar espacio en Descargas" className="underline">
+            Error
+          </NextLink>
+        ) : (
+          "Error"
+        )}
         <Button
           isIconOnly
           size="sm"
@@ -355,7 +362,9 @@ export function ChapterState({ id, externalId }: { id: string; externalId: strin
         ? "Automática"
         : "Descargado"
       : record.state === "descargando"
-        ? `${record.done}/${record.pages.length}`
+        ? running?.chapterIds.has(id) || isDownloading(id)
+          ? `${record.done}/${record.pages.length}`
+          : "Interrumpido"
         : record.state === "desactualizado"
           ? "Desactualizado"
           : "Pendiente";
