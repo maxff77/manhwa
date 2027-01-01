@@ -60,6 +60,10 @@ export interface DownloadRecord {
   updatedAt: number;
 }
 
+/** Hay una copia entera en el dispositivo que se puede leer. */
+export const isReadable = (record?: DownloadRecord) =>
+  record?.state === "listo" || record?.state === "desactualizado";
+
 const DB_NAME = "manhwa-downloads";
 const STORE = "chapters";
 export const PAGES_CACHE = "offline-pages";
@@ -277,7 +281,7 @@ export async function markFailed(
   title: string,
   reason?: FailureReason,
 ): Promise<DownloadRecord | undefined> {
-  const stopped = stopGuard(chapter.id);
+  const stopped = stopGuard(slug, chapter.id);
   try {
     const previous = await getDownload(chapter.id);
     if (stopped() || previous?.state === "listo") return;
@@ -337,14 +341,28 @@ export const purgeEpoch = () => purges;
 let coverRequests = new AbortController();
 /** Sube al borrar o cancelar un Capítulo: lo pedido antes deja de escribirlo (#110). */
 const stops = new Map<string, number>();
+/** Sube al borrar todo de una Serie: alcanza también a lo que aún no tiene registro. */
+const seriesStops = new Map<string, number>();
+export function stopSeries(slug: string): void {
+  seriesStops.set(slug, (seriesStops.get(slug) ?? 0) + 1);
+}
 /** La Descarga de Páginas en marcha; la cadena solo deja una a la vez. */
 let active: { chapterId: string; abort: AbortController; done: Promise<unknown> } | null = null;
 
 /** Se toma antes de la primera espera: dice si desde entonces hubo purga o borrado. */
-function stopGuard(chapterId: string): () => boolean {
+function stopGuard(slug: string, chapterId: string): () => boolean {
   const epoch = purges;
   const stop = stops.get(chapterId);
-  return () => epoch !== purges || stop !== stops.get(chapterId);
+  const series = seriesStops.get(slug);
+  return () => epoch !== purges || stop !== stops.get(chapterId) || series !== seriesStops.get(slug);
+}
+
+/** Como `stopGuard`, para quien aún no sabe qué Capítulo va a pedir (la Precarga). */
+function deletionGuard(): (slug: string, chapterId: string) => boolean {
+  const chapters = new Map(stops);
+  const series = new Map(seriesStops);
+  return (slug, chapterId) =>
+    chapters.get(chapterId) !== stops.get(chapterId) || series.get(slug) !== seriesStops.get(slug);
 }
 
 /** Si sus Páginas se están bajando ahora mismo en esta pestaña. */
@@ -368,7 +386,7 @@ export async function stopDownload(chapterId: string): Promise<void> {
  * Content-Length (medido en tests/offline-pages.spec.ts).
  */
 export function downloadChapter(record: DownloadRecord): Promise<DownloadRecord> {
-  const stopped = stopGuard(record.chapterId);
+  const stopped = stopGuard(record.slug, record.chapterId);
   const run = queue.then(async () => {
     if (stopped()) return record;
     const abort = new AbortController();
@@ -397,7 +415,7 @@ async function downloadNow(
   const cache = await caches.open(PAGES_CACHE);
   const previous = await getDownload(record.chapterId);
   // Una copia legible se queda como está hasta tener entera la nueva (#111).
-  const copy = previous?.state === "listo" || previous?.state === "desactualizado" ? previous : null;
+  const copy = previous && isReadable(previous) ? previous : null;
   const keep = new Set(record.pages.map((p) => p.id));
   const copied = new Set(copy?.pages.map((p) => p.id));
   const drop = (pages: DownloadPage[]) => Promise.all(pages.map((p) => cache.delete(pageKey(p.id))));
@@ -633,6 +651,7 @@ function connectionType(): string | undefined {
 export async function preloadNext(): Promise<void> {
   if (!getPreloadEnabled() || !onWifi()) return;
   const epoch = purges;
+  const deleted = deletionGuard();
   const res = await fetch("/api/preload/next").catch(() => null);
   if (!res?.ok) return;
   const { chapters } = (await res.json()) as {
@@ -647,6 +666,8 @@ export async function preloadNext(): Promise<void> {
     const existing = await getDownload(manifest.chapter.id);
     // Tras la última espera: downloadChapter toma el contador al llamarlo.
     if (epoch !== purges) return;
+    // Lo borrado mientras se preguntaba no vuelve.
+    if (deleted(slug, manifest.chapter.id)) continue;
     // Se salta lo que ya existe, salvo una automática que quedó a medias o vieja:
     // esa se reintenta (una manual nunca se toca sin petición del Usuario).
     if (existing && !(existing.origin === "auto" && existing.state !== "listo" && existing.state !== "descargando")) {

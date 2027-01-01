@@ -8,12 +8,14 @@ import {
   type FailureReason,
   failureReason,
   getDownload,
+  isReadable,
   listDownloads,
   markFailed,
   newDownload,
   purgeEpoch,
   refreshReadMarks,
   stopDownload,
+  stopSeries,
 } from "@/lib/downloads";
 
 /**
@@ -136,6 +138,8 @@ export interface QueueState {
   total: number;
   chapterIds: ReadonlySet<string>;
   slugs: ReadonlySet<string>;
+  /** Lo pedido que aún no ha terminado, para darle fila en Descargas. */
+  items: ReadonlyArray<Pick<Item, "chapterId" | "slug" | "externalId" | "title" | "number">>;
 }
 
 let pending: Item[] = [];
@@ -169,6 +173,7 @@ function publish() {
       total,
       chapterIds: new Set(items.map((i) => i.chapterId)),
       slugs: new Set(items.map((i) => i.slug)),
+      items,
     };
   }
   for (const listener of listeners) listener();
@@ -278,10 +283,20 @@ export async function removeDownload(chapterId: string): Promise<void> {
 }
 
 /**
+ * «Cancelar» de algo a medias: corta y borra lo incompleto. Si la copia terminó
+ * mientras tanto se queda: una completa no se borra sin confirmar.
+ */
+export async function discardDownload(chapterId: string): Promise<void> {
+  await cancelDownload(chapterId);
+  if (!isReadable(await getDownload(chapterId))) await deleteDownload(chapterId);
+}
+
+/**
  * Borrar todo de una Serie (#110): lo pendiente sale de la Cola antes de borrar, o la
  * volvería a llenar. Devuelve false si algo no se pudo borrar.
  */
 export async function removeSeries(slug: string): Promise<boolean> {
+  stopSeries(slug);
   await unqueue((i) => i.slug === slug);
   // Se relee: la lista pudo crecer con la confirmación abierta.
   const rows = (await listDownloads()).filter((r) => r.slug === slug);

@@ -124,6 +124,31 @@ test("«Continuar» abre sin conexión el primer Capítulo descargado no Leído"
   }
 });
 
+test("un Capítulo terminado sin conexión deja de salir en «Continuar»", async ({ page, context }) => {
+  const images = await startImageFixture();
+  try {
+    await serieConCapitulos(images, { capitulos: 3 });
+    await prepara(page);
+    for (const n of [1, 2, 3]) await descargarCapitulo(page, SLUG, `capitulo-${n}`, n);
+    await marcarLeido(page, 1);
+    await abrirDescargas(page);
+    await expect(continuar(page)).toHaveText("Continuar · Cap. 2");
+
+    await context.setOffline(true);
+    await continuar(page).click();
+    await expect(page.getByTestId("lector-posicion")).toContainText("Capítulo 2 · 1/2");
+    await expect(async () => {
+      await page.mouse.wheel(0, 4000);
+      await expect(page.getByTestId("lector-posicion")).toContainText("2/2", { timeout: 500 });
+    }).toPass();
+    await abrirDescargas(page);
+    await expect(continuar(page)).toHaveText("Continuar · Cap. 3");
+    await context.setOffline(false);
+  } finally {
+    await images.close();
+  }
+});
+
 test("con todo Leído, «Continuar» sigue desde el Progreso, también el pendiente de enviar", async ({
   page,
   context,

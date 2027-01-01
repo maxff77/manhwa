@@ -390,14 +390,12 @@ export function Reader() {
       if (!loggedInRef.current || readRef.current.has(externalId)) return;
       readRef.current = new Set(readRef.current).add(externalId);
       setRead(readRef.current);
+      // En el dispositivo se anota ya: sin conexión «Continuar» no vuelve a ofrecerlo.
+      addReadMark(slug, externalId);
       void fetch(`/api/series/${slug}/chapters/${encodeURIComponent(externalId)}/read`, {
         method: "PUT",
         keepalive: true,
-      })
-        .then((res) => {
-          if (res.ok) addReadMark(slug, externalId);
-        })
-        .catch(() => {});
+      }).catch(() => {});
     };
     // Progreso del servidor para este Capítulo (#29): la Página manda sobre
     // el offset local cuando el servidor dice otra Página (otro dispositivo).

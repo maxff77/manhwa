@@ -26,6 +26,8 @@ import {
   getProgressMarks,
   getReadMarks,
   isDownloading,
+  isReadable,
+  newDownload,
   PRELOAD_CAPS,
   REASON_LABEL,
   refreshReadMarks,
@@ -35,7 +37,7 @@ import {
   useDownloadsFailed,
 } from "@/lib/downloads";
 import { SeriesCover } from "@/components/series-cover";
-import { addDownloads, cancelDownload, removeDownload, removeSeries, useDownloadQueue } from "@/lib/download-queue";
+import { addDownloads, cancelDownload, discardDownload, removeDownload, removeSeries, useDownloadQueue } from "@/lib/download-queue";
 import { chapterNumber, countLabel } from "@/lib/format";
 import { pendingProgress } from "@/lib/progress-queue";
 import { iosWithoutInstall } from "@/lib/push-client";
@@ -72,7 +74,7 @@ function groupBySeries(rows: DownloadRecord[]): SeriesGroup[] {
  * se sabe, el primero desde el Progreso, o el primero. `rows` va en orden de lectura.
  */
 function nextToRead(rows: DownloadRecord[], read: string[] | undefined, from: number | undefined) {
-  const readable = rows.filter((r) => r.state === "listo" || r.state === "desactualizado");
+  const readable = rows.filter(isReadable);
   return (
     (read && readable.find((r) => !read.includes(r.externalId))) ??
     readable.find((r) => from !== undefined && r.number >= from) ??
@@ -91,8 +93,18 @@ type Confirming = { kind: "one"; row: DownloadRecord } | { kind: "series"; group
  * selección múltiple.
  */
 export function DownloadsSection() {
-  const rows = useDownloads();
+  const stored = useDownloads();
   const queue = useDownloadQueue();
+  // Lo que espera turno aún no tiene registro: su fila sale de la Cola.
+  const known = new Set(stored?.map((r) => r.chapterId));
+  const rows = stored && [
+    ...stored,
+    ...(queue?.items ?? []).flatMap((i) =>
+      known.has(i.chapterId) || i.title === undefined || i.number === undefined
+        ? []
+        : [newDownload(i.slug, i.externalId, { series: { title: i.title }, chapter: { id: i.chapterId, number: i.number }, pages: [] })],
+    ),
+  ];
   const unreadable = useDownloadsFailed();
   /** Leídos según lo último que supo el dispositivo (#108). */
   const [read, setRead] = useState<Record<string, string[]>>({});
@@ -153,9 +165,9 @@ export function DownloadsSection() {
 
   return (
     <section id="descargas" aria-label="Tus Descargas" className="flex flex-col gap-4">
-      {rows && rows.length > 0 ? (
+      {stored && stored.length > 0 ? (
         <p className="text-sm text-muted tabular-nums" data-testid="descargas-uso">
-          {countLabel(rows.length)} · {formatBytes(total)}
+          {countLabel(stored.length)} · {formatBytes(total)}
         </p>
       ) : null}
       {/* Aviso persistente mientras la app no esté instalada (offline-pwa.md §Cuota). */}
@@ -175,7 +187,7 @@ export function DownloadsSection() {
       {/* Se ofrece una vez hecha la primera Descarga (offline-pwa.md). */}
       {/* También con el ajuste encendido: si el Usuario borra todas las Descargas, el
           interruptor no puede desaparecer con la precarga aún activa. */}
-      {wifiKnown && ((rows && rows.length > 0) || preload) ? (
+      {wifiKnown && ((stored && stored.length > 0) || preload) ? (
         <Switch
           isSelected={preload}
           onChange={(on) => {
@@ -276,7 +288,7 @@ export function DownloadsSection() {
               <Disclosure>
                 <Disclosure.Heading level={2}>
                   <Disclosure.Trigger className="flex min-h-16 w-full items-center gap-4 rounded-2xl px-5 py-3 text-left active:bg-default">
-                    <SeriesCover slug={group.slug} title={group.title} rows={rows} />
+                    <SeriesCover slug={group.slug} title={group.title} rows={stored} />
                     <span className="min-w-0 flex-1">
                       <span className="block text-base font-semibold tracking-tight">{group.title}</span>{" "}
                       <span className="block text-sm text-muted tabular-nums">
@@ -295,7 +307,7 @@ export function DownloadsSection() {
                         const active = isDownloading(row.chapterId);
                         const live = queued || active;
                         const unfinished = row.state === "pendiente" || row.state === "descargando";
-                        const readable = row.state === "listo" || row.state === "desactualizado";
+                        const readable = isReadable(row);
                         const action =
                           row.state === "error"
                             ? "Reintentar"
@@ -308,10 +320,14 @@ export function DownloadsSection() {
                                   : null;
                         const cancel = () => {
                           // Con copia, o sin haber empezado, cancelar no borra nada (#111).
-                          if (readable || (queued && !active)) void cancelDownload(row.chapterId);
+                          if (readable || row.state === "error" || (queued && !active)) void cancelDownload(row.chapterId);
                           // Interrumpida o retomada: hay Páginas guardadas que perder.
                           else if (!active || row.resumed) askToRemove({ kind: "one", row });
-                          else void remove({ kind: "one", row });
+                          // `row` puede ir por detrás: se decide con lo guardado al cortar.
+                          else
+                            void discardDownload(row.chapterId).catch(() =>
+                              toast.danger("No se pudo cancelar la Descarga. Inténtalo de nuevo."),
+                            );
                         };
                         return (
                           <li
@@ -394,7 +410,7 @@ export function DownloadsSection() {
                                     else askToRemove({ kind: "one", row });
                                   }}
                                 >
-                                  {unfinished || (live && readable) ? (
+                                  {unfinished || live ? (
                                     <Dropdown.Item id="cancel" textValue="Cancelar">
                                       <Label>Cancelar</Label>
                                     </Dropdown.Item>
