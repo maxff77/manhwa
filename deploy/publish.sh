@@ -50,6 +50,12 @@ docker compose up -d
 for i in $(seq "${HEALTH_TRIES:-60}"); do
   if docker compose exec -T app node -e 'fetch("http://127.0.0.1:3000/api/health",{signal:AbortSignal.timeout(5000)}).then(r=>process.exit(r.ok?0:1),()=>process.exit(1))' </dev/null >/dev/null 2>&1; then
     echo "publicado $sha"
+    # Analíticas (#118): solo si el `.env` tiene su clave, y un fallo no deshace lo publicado.
+    if grep -q '^UMAMI_DB_PASSWORD=.' .env; then
+      # Con límite: una descarga colgada no retiene el cerrojo. (En el ensayo en macOS no hay `timeout`.)
+      limit=$(command -v timeout >/dev/null && echo "timeout 300" || true)
+      $limit docker compose --profile stats up -d umami </dev/null || echo "AVISO: Umami no arrancó; Suki queda publicado" >&2
+    fi
     # El disco es compartido: quedan las 3 imágenes más nuevas; una anterior se vuelve a descargar.
     docker images "$repo" --format '{{.Tag}}' | tail -n +4 | while read -r old; do
       [ "$old" = "$sha" ] || docker rmi "$repo:$old" >/dev/null || true

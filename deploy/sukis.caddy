@@ -10,3 +10,10 @@ sukis.net {
 www.sukis.net {
 	redir https://sukis.net{uri} permanent
 }
+
+# Panel y rastreador de Umami (#118). Cambiar UMAMI_PORT por el del `.env` (3001 si no está).
+stats.sukis.net {
+	reverse_proxy 127.0.0.1:UMAMI_PORT {
+		header_up X-Forwarded-For {remote_host}
+	}
+}

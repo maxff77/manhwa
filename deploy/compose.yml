@@ -1,5 +1,6 @@
 # Producción (#97). Junto a este archivo va un `.env` con POSTGRES_PASSWORD (hex),
-# BETTER_AUTH_SECRET y SUKI_PORT; nunca se publica.
+# BETTER_AUTH_SECRET y SUKI_PORT; nunca se publica. Para Umami, además UMAMI_DB_PASSWORD (hex),
+# UMAMI_APP_SECRET y, si el 3001 está ocupado, UMAMI_PORT.
 name: suki
 
 x-app: &app
@@ -47,6 +48,56 @@ services:
       retries: 15
     volumes:
       - db-data:/var/lib/postgresql/data
+
+  # Analíticas (#118). Perfil aparte: `up -d` no los toca, así que Umami nunca frena una
+  # publicación de Suki. publish.sh los arranca cuando Suki ya responde.
+  # Crea el rol y la base de Umami dentro del PostgreSQL existente; se puede repetir.
+  umami-db:
+    image: postgres:17-alpine
+    profiles: [stats]
+    restart: "no"
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      PGHOST: db
+      PGUSER: suki
+      PGPASSWORD: ${POSTGRES_PASSWORD:?}
+      UMAMI_DB_PASSWORD: ${UMAMI_DB_PASSWORD:-}
+      UMAMI_APP_SECRET: ${UMAMI_APP_SECRET:-}
+    command:
+      - sh
+      - -c
+      - |
+        [ -n "$$UMAMI_DB_PASSWORD" ] || { echo "falta UMAMI_DB_PASSWORD" >&2; exit 1; }
+        [ -n "$$UMAMI_APP_SECRET" ] || { echo "falta UMAMI_APP_SECRET" >&2; exit 1; }
+        psql -d suki -v ON_ERROR_STOP=1 -v pw="$$UMAMI_DB_PASSWORD" <<'SQL'
+        SELECT 'CREATE ROLE umami LOGIN' WHERE NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'umami')\gexec
+        ALTER ROLE umami PASSWORD :'pw';
+        SELECT 'CREATE DATABASE umami OWNER umami' WHERE NOT EXISTS (SELECT FROM pg_database WHERE datname = 'umami')\gexec
+        REVOKE CONNECT ON DATABASE suki FROM PUBLIC;
+        SQL
+
+  umami:
+    # 3.6.0. El digest fija la imagen; antes de cambiarla, volver a comprobar SALT_ROTATION.
+    image: ghcr.io/umami-software/umami:3.6.0@sha256:6c97d5c762d554d881027383a507fe1de3817be51d918b8247beac4ad64c6eb6
+    profiles: [stats]
+    restart: unless-stopped
+    mem_limit: 512m
+    depends_on:
+      umami-db:
+        condition: service_completed_successfully
+    environment:
+      DATABASE_URL: postgresql://umami:${UMAMI_DB_PASSWORD:-}@db:5432/umami
+      APP_SECRET: ${UMAMI_APP_SECRET:-}
+      # La clave de visitante cambia cada día. Un valor mal escrito la deja fija para siempre.
+      SALT_ROTATION: day
+      DISABLE_TELEMETRY: 1
+      # La IP del visitante es la que pone Caddy, no una cabecera que mande el cliente.
+      CLIENT_IP_HEADER: x-forwarded-for
+    # Solo en local: la única entrada es el proxy HTTPS del servidor.
+    ports:
+      - "127.0.0.1:${UMAMI_PORT:-3001}:3000"
 
   warp:
     image: ghcr.io/mon-ius/docker-warp-socks@sha256:9ad399bb095bec432fb4233c2521d17fa50fa45e5a077122a7b06bb5d2194bbd

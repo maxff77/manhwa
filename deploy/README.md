@@ -101,6 +101,31 @@ Las Alertas terminan bien aunque fallen Series: mirar `failed` y `BLOCKED` en
 
    Debe responder `UPDATE 1`; con `UPDATE 0`, revisar el correo (en minúsculas).
 
+## Analíticas: Umami (#118)
+
+Umami corre junto a Suki, con su base `umami` en el mismo PostgreSQL. `publish.sh` lo arranca
+después de Suki; si falla, Suki queda publicado y sale un `AVISO`.
+
+1. En `DIR/.env`: `UMAMI_DB_PASSWORD` y `UMAMI_APP_SECRET`, cada uno con `openssl rand -hex 32`
+   (la de la base en hex porque va dentro de una URL). `UMAMI_PORT` solo si el 3001 está ocupado.
+2. Copiar `publish.sh` de nuevo (no se actualiza solo) y publicar. Con el script anterior Suki se
+   publica igual, pero Umami no arranca.
+3. Antes de abrirlo a internet, cambiar la contraseña inicial (`admin` / `umami`): con
+   `ssh -L 3001:127.0.0.1:3001 HOST` (el segundo 3001 es `UMAMI_PORT`), entrar en `http://localhost:3001` y cambiarla en el perfil.
+4. DNS: registro de `stats.sukis.net` hacia el servidor, como el de `sukis.net`.
+5. Añadir el bloque `stats.sukis.net` de `sukis.caddy` al Caddy (`caddy validate` y recargar).
+
+Suki no envía nada hasta que `DIR/.env` tenga `UMAMI_SCRIPT_URL` y `UMAMI_WEBSITE_ID`: no
+ponerlos antes del borrado a 12 meses (#119). Encender es el #121.
+
+La base `umami` aún no entra en las copias (#119).
+
+El `AVISO` solo sale si Umami no llega a arrancar: si arranca y luego se cae, se ve en
+`docker compose --profile stats ps`. Al volver a una versión anterior a #118, su contenedor sigue
+corriendo fuera del compose; se para con `docker stop suki-umami-1`.
+
+Comprobar: `docker compose --profile stats ps`; registros con `docker compose logs umami umami-db`.
+
 ## Volver a la versión anterior
 
 Apagar `PUBLISH` (si no, el siguiente push vuelve a publicar) y correr en el servidor, con el

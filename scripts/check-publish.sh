@@ -19,7 +19,7 @@ cleanup() {
   status=$?
   if [ "$status" -ne 0 ] && [ -f "$DIR/compose.yml" ]; then (cd "$DIR" && docker compose logs --tail 30) || true; fi
   docker rm -f "$COMPOSE_PROJECT_NAME-r2" >/dev/null 2>&1 || true
-  if [ -f "$DIR/compose.yml" ]; then (cd "$DIR" && docker compose down -v >/dev/null 2>&1) || true; fi
+  if [ -f "$DIR/compose.yml" ]; then (cd "$DIR" && docker compose --profile stats down -v >/dev/null 2>&1) || true; fi
   docker rmi "$REPO:$V1" "$REPO:$V2" "$REPO:$BAD" "$REPO:$NOMIG" >/dev/null 2>&1 || true
   rm -rf "$DIR"
 }
@@ -43,7 +43,7 @@ versions
 
 install -m 755 deploy/publish.sh "$DIR/publish.sh"
 install -m 755 deploy/backup.sh "$DIR/backup.sh"
-printf 'POSTGRES_PASSWORD=abc123\nBETTER_AUTH_SECRET=secreto-de-la-comprobacion-de-32-caracteres\nSUKI_PORT=3199\n' >"$DIR/.env"
+printf 'POSTGRES_PASSWORD=abc123\nBETTER_AUTH_SECRET=secreto-de-la-comprobacion-de-32-caracteres\nSUKI_PORT=3199\nUMAMI_PORT=3198\n' >"$DIR/.env"
 
 echo "== solo se acepta un commit"
 if publish 'x; touch /tmp/no' 2>/dev/null; then fail "aceptó una orden que no es un commit"; fi
@@ -146,5 +146,48 @@ docker rm -f "$R2" >/dev/null
 publish "$V1"
 [ "$(running)" = "$V1" ] || fail "una caída de R2 frenó la publicación"
 if "$DIR/backup.sh" 2>/dev/null; then fail "dio por buena una copia que no llegó a R2"; fi
+
+echo "== Umami que no arranca no frena la publicación"
+printf 'UMAMI_DB_PASSWORD=def456\nUMAMI_APP_SECRET=secreto-de-umami-de-la-comprobacion\n' >>"$DIR/.env"
+printf 'services:\n  umami:\n    image: suki-no-existe.invalid/umami\n' >"$DIR/compose.override.yml"
+out=$(publish "$V2" 2>&1) || fail "Umami frenó la publicación: $out"
+grep -q 'AVISO: Umami' <<<"$out" || fail "no avisó de que Umami no arrancó"
+[ "$(running)" = "$V2" ] || fail "no corre la versión publicada"
+rm "$DIR/compose.override.yml"
+
+echo "== Umami de verdad arranca con su base y recibe una visita"
+publish "$V1"
+# Segunda vez sobre el mismo volumen: crear la base es repetible.
+publish "$V2"
+# Desde la app, como lo vería la red interna. Entra, crea el sitio y envía una visita.
+(cd "$DIR" && docker compose exec -T app node -e '
+const base = "http://umami:3000/api";
+const call = async (path, body, token) => {
+  const res = await fetch(base + path, { method: "POST", signal: AbortSignal.timeout(5000), body: JSON.stringify(body),
+    headers: { "content-type": "application/json", "user-agent": "Mozilla/5.0 (X11; Linux x86_64) Firefox/128.0", ...(token && { authorization: `Bearer ${token}` }) } });
+  if (!res.ok) throw new Error(`${path}: ${res.status}`);
+  return res.json();
+};
+(async () => {
+  for (let i = 0; ; i++) {
+    try { await fetch(base + "/heartbeat").then((r) => { if (!r.ok) throw new Error(); }); break; }
+    catch (error) { if (i > 90) throw error; await new Promise((done) => setTimeout(done, 1000)); }
+  }
+  const { token } = await call("/auth/login", { username: "admin", password: "umami" });
+  const { id } = await call("/websites", { name: "ensayo", domain: "sukis.net" }, token);
+  await call("/send", { type: "event", payload: { website: id, url: "/ensayo", hostname: "sukis.net" } });
+})().catch((error) => { console.error(error.message); process.exitCode = 1; });
+' </dev/null) || fail "Umami no recibió la visita"
+umami_sql() { (cd "$DIR" && docker compose exec -T db psql -U suki -d umami -tAc "$1"); }
+[ "$(umami_sql "SELECT count(*) FROM website_event WHERE url_path = '/ensayo'")" = 1 ] || fail "la visita no quedó en la base de Umami"
+[ "$(cd "$DIR" && docker compose exec -T umami printenv SALT_ROTATION)" = day ] || fail "la clave de visitante no rota cada día"
+if (cd "$DIR" && docker compose exec -T -e PGPASSWORD=def456 db psql -h 127.0.0.1 -U umami -d suki -tAc 'SELECT 1') >/dev/null 2>&1; then
+  fail "el rol de Umami puede entrar en la base de Suki"
+fi
+
+echo "== con Umami caído, Suki sigue"
+(cd "$DIR" && docker compose stop umami)
+(cd "$DIR" && docker compose exec -T app node -e 'fetch("http://127.0.0.1:3000/api/health").then(r=>process.exit(r.ok?0:1),()=>process.exit(1))' </dev/null) \
+  || fail "Suki no responde sin Umami"
 
 echo "OK"
