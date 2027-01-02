@@ -1,0 +1,63 @@
+{
+  "version": 2,
+  "name": "drive-al-navegar-dentro-de-la-app-con-umami-configurad",
+  "projectId": "manhwa-927de0d9",
+  "createdAt": 1798852980603,
+  "steps": [
+    {
+      "tool": "reticle_act",
+      "anchor": {
+        "kind": "role",
+        "role": "link",
+        "name": "Privacidad"
+      },
+      "args": {},
+      "action": "click",
+      "source": {
+        "file": "src/components/site-footer.tsx",
+        "line": 10
+      },
+      "expect": {
+        "kind": "allOf",
+        "predicates": [
+          {
+            "kind": "route",
+            "pathname": "/privacidad"
+          },
+          {
+            "kind": "text",
+            "contains": "Estadísticas de visitas"
+          },
+          {
+            "kind": "net",
+            "method": "POST",
+            "urlContains": "localhost:3999/api/send",
+            "status": 200
+          }
+        ]
+      },
+      "timeoutMs": 25000,
+      "page": "/contacto",
+      "endPage": "/privacidad",
+      "writes": true
+    }
+  ],
+  "startPath": "/contacto",
+  "intent": "Al navegar dentro de la app con Umami configurado, la visita se envía a Umami y la privacidad describe las estadísticas",
+  "requires": [
+    {
+      "kind": "route",
+      "pathname": "/contacto"
+    }
+  ],
+  "ensures": [
+    {
+      "kind": "route",
+      "pathname": "/privacidad"
+    }
+  ],
+  "author": {
+    "agent": "claude-code"
+  },
+  "intentId": "flow:drive-al-navegar-dentro-de-la-app-con-umami-configurad"
+}

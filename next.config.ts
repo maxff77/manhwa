@@ -2,21 +2,6 @@ import { withReticle } from '@reticlehq/next';
 import { withSerwist } from "@serwist/turbopack";
 import type { NextConfig } from "next";
 
-// Todas las imágenes salen de nuestro origen (#59): si algo apunta al dominio
-// de la Fuente, el navegador lo bloquea.
-const csp = [
-  "default-src 'self'",
-  "img-src 'self' data: blob:",
-  "script-src 'self' 'unsafe-inline' 'unsafe-eval'",
-  "style-src 'self' 'unsafe-inline'",
-  "font-src 'self' data:",
-  "connect-src 'self' ws: wss:",
-  "worker-src 'self' blob:",
-  "object-src 'none'",
-  "base-uri 'self'",
-  "frame-ancestors 'none'",
-].join("; ");
-
 const nextConfig: NextConfig = {
   // El celular abre la app por la IP de la LAN. Sin esto, Next rechaza el
   // upgrade del WebSocket de HMR con una respuesta que no es HTTP (medido:
@@ -31,9 +16,10 @@ const nextConfig: NextConfig = {
   serverExternalPackages: ["@prisma/adapter-pg", "pg"],
   async headers() {
     return [
+      // El resto de la CSP la pone src/proxy.ts, que no pasa por /api.
       {
-        source: "/:path*",
-        headers: [{ key: "Content-Security-Policy", value: csp }],
+        source: "/api/:path*",
+        headers: [{ key: "Content-Security-Policy", value: "default-src 'self'; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'" }],
       },
       // Fuera de Google: cuenta, zonas personales, enlaces compartidos y el lector.
       ...[

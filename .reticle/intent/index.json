@@ -235,6 +235,12 @@
       "subject": "drive-after-confirming-in-the-dialog-the"
     },
     {
+      "id": "flow:drive-al-navegar-dentro-de-la-app-con-umami-configurad",
+      "statement": "Al navegar dentro de la app con Umami configurado, la visita se envía a…",
+      "status": "proposed",
+      "subject": "drive-al-navegar-dentro-de-la-app-con-um"
+    },
+    {
       "id": "flow:drive-borrar-una-descarga-desde-la-biblioteca-elimina",
       "statement": "Borrar una Descarga desde la Biblioteca elimina su fila y deja la secci…",
       "status": "proposed",
@@ -443,6 +449,12 @@
       "statement": "Al escribir @ en un Comentario se sugiere a un participante del Hilo y…",
       "status": "proved",
       "subject": "mencionar-participante-del-hilo"
+    },
+    {
+      "id": "inline:al-navegar-dentro-de-la-app-con-umami-configurad-1176da6d",
+      "statement": "Al navegar dentro de la app con Umami configurado, la visita se envía a…",
+      "status": "proved",
+      "subject": "privacidad"
     },
     {
       "id": "flow:progreso-leer-salir-volver",

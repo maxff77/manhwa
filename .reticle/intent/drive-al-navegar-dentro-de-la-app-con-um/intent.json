@@ -1,0 +1,21 @@
+{
+  "intents": {
+    "flow:drive-al-navegar-dentro-de-la-app-con-umami-configurad": {
+      "binding": {
+        "flow": "drive-al-navegar-dentro-de-la-app-con-umami-configurad"
+      },
+      "declaredAt": 1798852982026,
+      "id": "flow:drive-al-navegar-dentro-de-la-app-con-umami-configurad",
+      "state": "bound",
+      "statement": "Al navegar dentro de la app con Umami configurado, la visita se envía a Umami y la privacidad describe las estadísticas",
+      "status": "proposed",
+      "subject": "drive-al-navegar-dentro-de-la-app-con-um",
+      "surface": {
+        "flow": "drive-al-navegar-dentro-de-la-app-con-umami-configurad"
+      },
+      "updatedAt": 1798852982040
+    }
+  },
+  "subject": "drive-al-navegar-dentro-de-la-app-con-um",
+  "version": 1
+}

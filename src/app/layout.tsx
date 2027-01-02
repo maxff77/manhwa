@@ -40,6 +40,8 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
     <html lang="es" suppressHydrationWarning>
       <body className={`${geist.variable} bg-background font-sans text-foreground antialiased`}>{process.env.NEXT_PUBLIC_RETICLE_TOKEN ? <ReticleDev /> : null}
         <Providers>{children}</Providers>
+        {/* Estadísticas (#116): vacío si Umami no está configurado. */}
+        <script src="/estadisticas" async />
       </body>
     </html>
   );

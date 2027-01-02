@@ -1,0 +1,46 @@
+{
+  "intents": {
+    "inline:al-navegar-dentro-de-la-app-con-umami-configurad-1176da6d": {
+      "binding": {
+        "kind": "allOf",
+        "predicates": [
+          {
+            "kind": "route",
+            "pathname": "/privacidad"
+          },
+          {
+            "contains": "Estadísticas de visitas",
+            "kind": "text"
+          },
+          {
+            "kind": "net",
+            "method": "POST",
+            "status": 200,
+            "urlContains": "localhost:3999/api/send"
+          }
+        ]
+      },
+      "declaredAt": 1798852286581,
+      "id": "inline:al-navegar-dentro-de-la-app-con-umami-configurad-1176da6d",
+      "provenBy": {
+        "at": 1798853784690,
+        "grade": "net",
+        "runId": "drive-80a4143b6e4f4130",
+        "verdictId": "reticle_act_and_wait:1798853784690"
+      },
+      "state": "proved",
+      "statement": "Al navegar dentro de la app con Umami configurado, la visita se envía a Umami y la privacidad describe las estadísticas",
+      "status": "proved",
+      "subject": "privacidad",
+      "surface": {
+        "files": [
+          "src/components/site-footer.tsx"
+        ],
+        "route": "/privacidad"
+      },
+      "updatedAt": 1798853784723
+    }
+  },
+  "subject": "privacidad",
+  "version": 1
+}

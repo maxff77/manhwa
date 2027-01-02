@@ -20,6 +20,42 @@ const BASE_URL = `http://127.0.0.1:${PORT}`;
 process.env.BETTER_AUTH_SECRET ??= "test-secret-de-32-caracteres-minimo-ok";
 process.env.BETTER_AUTH_URL ??= BASE_URL;
 
+// Segundo servidor, el mismo build con Umami configurado (#116). El principal va sin él.
+export const UMAMI_APP_URL = `http://127.0.0.1:${PORT + 1}`;
+export const UMAMI_PORT = PORT + 2;
+export const UMAMI_WEBSITE_ID = "00000000-0000-4000-8000-000000000116";
+
+const app = {
+  command: `npm run start -- -p ${PORT}`,
+  url: BASE_URL,
+  reuseExistingServer: false,
+  timeout: 120_000,
+  env: {
+    DATABASE_URL,
+    SOURCE_ADAPTER: "fake",
+    // Vacías a propósito: un .env local con Umami no debe llegar a este servidor (#116).
+    UMAMI_SCRIPT_URL: "",
+    UMAMI_WEBSITE_ID: "",
+    // Listados de Páginas para probar la apertura real de un Capítulo (#85).
+    FAKE_FIXTURES_FILE: "tests/support/fake-fixtures.json",
+    BETTER_AUTH_SECRET: process.env.BETTER_AUTH_SECRET,
+    BETTER_AUTH_URL: BASE_URL,
+    EMAIL_SENDER: "fake",
+    // Los envíos push se capturan en /api/test/pushes en vez de salir (#83).
+    PUSH_SENDER: "fake",
+    COMMENT_IMAGES_DIR: process.env.COMMENT_IMAGES_DIR,
+    // Proveedor OAuth falso (#27): los callbacks recorren el camino real
+    // de Better Auth contra un proveedor local servido por la propia app.
+    OAUTH_PROVIDER: "fake",
+    // VAPID para que /api/push/vapid sirva la clave pública y el cliente
+    // pueda suscribirse en los tests de push (push-subscriptions, push-sw).
+    // Se generan una vez con `npx web-push generate-vapid-keys`.
+    VAPID_PUBLIC_KEY: process.env.VAPID_PUBLIC_KEY ?? "BFuv9bHD-ZhHGE0YHZLu9ONXXi1bbykinQDSn5eiUIXxRQ8F9bYWTppFXVt_yaGgq1Cgcc23WNggPNoz7fC3mPQ",
+    VAPID_PRIVATE_KEY: process.env.VAPID_PRIVATE_KEY ?? "DBVZam_TT6cAjFXe76xaBlTfPmTyKjO9pVUNcsxn5ns",
+    VAPID_SUBJECT: process.env.VAPID_SUBJECT ?? "mailto:test@example.com",
+  },
+};
+
 export default defineConfig({
   testDir: "./tests",
   // El smoke contra Olympus (tests/smoke) usa red real y lo corre una persona:
@@ -41,31 +77,18 @@ export default defineConfig({
     serviceWorkers: "block",
   },
   projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
-  webServer: {
-    command: `npm run start -- -p ${PORT}`,
-    url: BASE_URL,
-    reuseExistingServer: false,
-    timeout: 120_000,
-    env: {
-      DATABASE_URL,
-      SOURCE_ADAPTER: "fake",
-      // Listados de Páginas para probar la apertura real de un Capítulo (#85).
-      FAKE_FIXTURES_FILE: "tests/support/fake-fixtures.json",
-      BETTER_AUTH_SECRET: process.env.BETTER_AUTH_SECRET,
-      BETTER_AUTH_URL: BASE_URL,
-      EMAIL_SENDER: "fake",
-      // Los envíos push se capturan en /api/test/pushes en vez de salir (#83).
-      PUSH_SENDER: "fake",
-      COMMENT_IMAGES_DIR: process.env.COMMENT_IMAGES_DIR,
-      // Proveedor OAuth falso (#27): los callbacks recorren el camino real
-      // de Better Auth contra un proveedor local servido por la propia app.
-      OAUTH_PROVIDER: "fake",
-      // VAPID para que /api/push/vapid sirva la clave pública y el cliente
-      // pueda suscribirse en los tests de push (push-subscriptions, push-sw).
-      // Se generan una vez con `npx web-push generate-vapid-keys`.
-      VAPID_PUBLIC_KEY: process.env.VAPID_PUBLIC_KEY ?? "BFuv9bHD-ZhHGE0YHZLu9ONXXi1bbykinQDSn5eiUIXxRQ8F9bYWTppFXVt_yaGgq1Cgcc23WNggPNoz7fC3mPQ",
-      VAPID_PRIVATE_KEY: process.env.VAPID_PRIVATE_KEY ?? "DBVZam_TT6cAjFXe76xaBlTfPmTyKjO9pVUNcsxn5ns",
-      VAPID_SUBJECT: process.env.VAPID_SUBJECT ?? "mailto:test@example.com",
+  webServer: [
+    app,
+    {
+      ...app,
+      command: `npm run start -- -p ${PORT + 1}`,
+      url: UMAMI_APP_URL,
+      env: {
+        ...app.env,
+        BETTER_AUTH_URL: UMAMI_APP_URL,
+        UMAMI_SCRIPT_URL: `http://127.0.0.1:${UMAMI_PORT}/script.js`,
+        UMAMI_WEBSITE_ID,
+      },
     },
-  },
+  ],
 });

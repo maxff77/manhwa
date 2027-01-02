@@ -16,7 +16,9 @@ const SHELLS = ["~offline", "~reader", "descargas"];
 
 function shellEntry(page: string, assets: string) {
   const source = readFileSync(`src/app/${page}/page.tsx`, "utf-8");
-  const revision = createHash("sha256").update(source).update(assets).digest("hex").slice(0, 16);
+  // El layout es de servidor: cambiarlo no renombra chunks, pero sí cambia el HTML (#116).
+  const layout = readFileSync("src/app/layout.tsx", "utf-8");
+  const revision = createHash("sha256").update(source).update(layout).update(assets).digest("hex").slice(0, 16);
   return { url: `/${page}`, revision, size: 0 };
 }
 

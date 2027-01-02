@@ -32,6 +32,10 @@ export default function PrivacyPage() {
       <h2>En tu dispositivo</h2>
       <p>Usamos una cookie para mantener tu sesión. En tu navegador se guardan las Descargas, qué Capítulos de esas Series tienes Leídos, tus preferencias, el Progreso pendiente de enviar, tu posición en cada Capítulo, los Capítulos contados hoy y el identificador y la caducidad de tu sesión. La posición y los Capítulos contados siguen ahí al cerrar sesión o borrar la cuenta; se quitan borrando los datos del sitio en tu navegador.</p>
 
+      <h2>Estadísticas de visitas</h2>
+      <p>Contamos las visitas con Umami, instalado en nuestro propio servidor, sin cookies. Se recoge la página visitada, la página o campaña desde la que llegas, la fecha y la duración de la visita, el idioma, el tamaño de pantalla, el navegador, el tipo de dispositivo y el país y la ciudad aproximados. No enviamos tu nombre, tu email ni tu identificador, y de las direcciones quitamos las claves de los enlaces y el texto de las Búsquedas.</p>
+      <p>La clave que distingue a cada visitante cambia cada día: no te reconocemos de un día a otro. Estos datos se conservan 12 meses.</p>
+
       <h2>Con quién se comparte</h2>
       <p>No vendemos tus datos. Intervienen los proveedores que hacen funcionar el servicio: el envío de correo (Resend), el almacenamiento de Imágenes adjuntas (Cloudflare R2), Google o Discord si entras con ellos, y el servicio push de tu navegador.</p>
 
