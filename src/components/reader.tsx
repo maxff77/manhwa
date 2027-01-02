@@ -19,7 +19,7 @@ import {
 } from "@/lib/downloads";
 import { offerInstall } from "@/lib/install";
 import { dropProgress, enqueueProgress } from "@/lib/progress-queue";
-import { countReading } from "@/lib/readings";
+import { countFinished, countReading } from "@/lib/readings";
 import { chapterNumber } from "@/lib/format";
 
 interface ManifestPage {
@@ -508,6 +508,8 @@ export function Reader() {
       const end = reachedEnd(y);
       if (end && !atEnd) {
         markRead();
+        // Solo si en esta visita se bajó de verdad: no hay terminado sin empezado (#117).
+        if (pastStart) countFinished(chapterId);
         offerInstall("chapter");
       }
       atEnd = end;

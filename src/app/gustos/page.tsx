@@ -2,6 +2,7 @@ import { buttonVariants } from "@heroui/react";
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 
+import { NewAccount } from "@/components/new-account";
 import { SiteHeader } from "@/components/site-header";
 import { genreLabel } from "@/lib/format";
 import { getSession } from "@/lib/session";
@@ -35,6 +36,7 @@ export default async function TastesPage({ searchParams }: { searchParams: Promi
   return (
     <div className="flex min-h-dvh flex-col">
       <SiteHeader />
+      <NewAccount />
       <main id="contenido" className="mx-auto w-full max-w-4xl flex-1 px-4 pt-8 pb-16 sm:px-6">
         <h1 className="text-3xl font-semibold tracking-tight">¿Qué te gusta?</h1>
         <p className="mt-2 text-muted">Elige Series que conozcas, géneros o ambos. Con eso armamos tu inicio.</p>

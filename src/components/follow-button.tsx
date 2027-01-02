@@ -4,6 +4,7 @@ import { Alert, Button, Switch, toast } from "@heroui/react";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, useTransition } from "react";
 import { pushMessage, subscribeToPush, type PushResult } from "@/lib/push-client";
+import { track } from "@/lib/track";
 
 /**
  * Seguir / dejar de seguir una Serie (#30). El estado inicial lo resuelve el
@@ -48,8 +49,10 @@ export function FollowButton({
   const followAndAsk = () =>
     startTransition(async () => {
       const res = await fetch(`/api/series/${slug}/follow`, { method: "PUT" }).catch(() => null);
-      if (res?.ok) await askPush();
-      else toast.danger("No se pudo seguir la Serie. Inténtalo de nuevo.");
+      if (res?.ok) {
+        if (res.headers.has("Follow-Created")) track("seguimiento");
+        await askPush();
+      } else toast.danger("No se pudo seguir la Serie. Inténtalo de nuevo.");
       router.refresh();
     });
 

@@ -56,7 +56,8 @@ export async function PUT(request: Request, { params }: Params) {
       data: { nextCheckAt: new Date() },
     });
   }
-  return new NextResponse(null, { status: 204 });
+  // Una pestaña vieja repite el PUT: solo el que crea cuenta como Seguimiento (#117).
+  return new NextResponse(null, { status: 204, headers: existing ? {} : { "Follow-Created": "1" } });
 }
 
 /** Deja de seguir la Serie (#30). Idempotente; no toca el estado de sondeo. */

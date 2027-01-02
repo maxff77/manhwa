@@ -37,6 +37,10 @@ function install(src: string, websiteId: string) {
   script.src = src;
   script.dataset.websiteId = websiteId;
   script.dataset.beforeSend = "sukiBeforeSend";
+  // Las acciones de antes de cargar (src/lib/track.ts).
+  script.onload = () => {
+    for (const name of window.sukiPending?.splice(0) ?? []) window.umami?.track(name);
+  };
   document.head.append(script);
 }
 

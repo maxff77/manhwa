@@ -3,6 +3,7 @@
  * un Capítulo (si se cierra, vuelve a la semana), al descargar y desde Ajustes.
  */
 import { iosWithoutInstall } from "@/lib/push-client";
+import { track } from "@/lib/track";
 
 export type InstallReason = "chapter" | "download" | "settings";
 export type InstallPlatform = "android" | "ios" | "in-app";
@@ -55,6 +56,7 @@ if (typeof window !== "undefined") {
   window.addEventListener("appinstalled", () => {
     promptEvent = null;
     write(INSTALLED_KEY, "1");
+    track("app-instalada");
     if (invite) invite = { ...invite, open: false };
     emit();
   });

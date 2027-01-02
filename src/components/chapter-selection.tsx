@@ -8,6 +8,7 @@ import { type DownloadRecord, isDownloading, stateText, useDownloads } from "@/l
 import { offerInstall } from "@/lib/install";
 import { addDownloads, cancelDownloads, useDownloadQueue } from "@/lib/download-queue";
 import { chapterNumber } from "@/lib/format";
+import { track } from "@/lib/track";
 import { QueueProgress } from "@/components/queue-notice";
 
 /**
@@ -89,6 +90,8 @@ export function SelectionProvider({
   const run = async (chosen: ChapterInfo[], retrying = false) => {
     if (chosen.length === 0 || running) return;
     const request = ++requests.current;
+    // Una por petición; Reintentar es la misma Descarga (#117).
+    if (!retrying) track("descarga-pedida");
     await addDownloads(slug, title, chosen, { retry: retrying });
     // Cancelar ya salió del modo: lo marcado después no es de esta petición.
     if (!retrying && request === requests.current) exit();

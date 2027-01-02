@@ -1,11 +1,15 @@
 import { readFileSync } from "node:fs";
 import { createServer, type Server } from "node:http";
 
-import type { Page } from "@playwright/test";
+import { devices, type Page } from "@playwright/test";
 
 import { UMAMI_APP_URL, UMAMI_PORT, UMAMI_WEBSITE_ID } from "../playwright.config";
+import { prisma } from "../src/lib/db";
 import { verifiedUser } from "./support/auth";
 import { expect, test } from "./support/db";
+import { abrirDescargas, descargarCapitulo } from "./support/descargar";
+import { startImageFixture, type ImageFixture } from "./support/images";
+import { seedSeries } from "./support/seed";
 
 // #116: con Umami configurado (segundo servidor de la app) las visitas salen sin datos personales.
 
@@ -14,6 +18,31 @@ type Sent = { type: string; payload: { url: string; referrer: string; title: str
 const script = readFileSync("tests/support/umami-3.6.0-script.js");
 let sent: Sent[] = [];
 let umami: Server;
+
+const READER = { email: "accion@example.com", password: "clave-larga-117", username: "accion117" };
+const SLUG = "academia-de-la-ascension";
+
+/** Serie con dos Capítulos de 30 Páginas servidas por el fixture local. */
+async function serieLegible(images: ImageFixture) {
+  const serie = await seedSeries();
+  const source = await prisma.source.create({ data: { slug: "fake", name: "Fuente falsa" } });
+  await prisma.seriesSource.create({ data: { seriesId: serie.id, sourceId: source.id, externalId: "academia" } });
+  const chapters: Array<{ id: string }> = [];
+  for (const n of [1, 2]) {
+    const chapter = await prisma.chapter.create({
+      data: { seriesId: serie.id, sourceId: source.id, externalId: `capitulo-${n}`, number: n },
+    });
+    await prisma.page.createMany({
+      data: Array.from({ length: 30 }, (_, position) => ({
+        chapterId: chapter.id,
+        position,
+        sourceUrl: images.url(`/academia/capitulo-${n}/${position}.png`),
+      })),
+    });
+    chapters.push(chapter);
+  }
+  return { serie, chapters };
+}
 
 /** Umami falso: sirve el rastreador real y anota lo que recibe. */
 function startUmami() {
@@ -122,6 +151,182 @@ test.describe("con Umami", () => {
     expect(sent).toEqual([]);
   });
 
+  const events = () => sent.flatMap(({ payload }) => (payload.name ? [payload.name] : []));
+
+  test("una Búsqueda se registra una vez y sin su texto", async ({ page }) => {
+    await seedSeries();
+    await page.goto("/catalogo");
+    await expectVisits(page, ["/catalogo"]);
+    const search = page.getByRole("searchbox", { name: "Buscar Series" });
+    await search.fill("busqueda-secreta");
+    await search.press("Enter");
+    await expect(page).toHaveURL(/q=busqueda-secreta/);
+    // Repetir Enter con el mismo texto no es otra Búsqueda.
+    await search.press("Enter");
+    await expect.poll(events).toEqual(["busqueda"]);
+    await page.waitForTimeout(800);
+    expect(events()).toEqual(["busqueda"]);
+    expect(JSON.stringify(sent)).not.toContain("secreta");
+  });
+
+  /** Espera las acciones y deja pasar un margen para cazar repetidas. */
+  async function expectEvents(page: Page, expected: string[]) {
+    await expect.poll(events).toEqual(expected);
+    await page.waitForTimeout(800);
+    expect(events()).toEqual(expected);
+  }
+
+  test("una cuenta creada con email se registra una vez y sin sus datos", async ({ page }) => {
+    await page.goto("/registro");
+    await page.getByLabel("Email").fill(READER.email);
+    await page.getByLabel("Nombre de usuario").fill(READER.username);
+    await page.getByLabel("Contraseña", { exact: true }).fill(READER.password);
+    await page.getByRole("button", { name: "Crear cuenta" }).click();
+    await expect(page.getByRole("heading", { name: "Revisa tu email" })).toBeVisible();
+    await expectEvents(page, ["cuenta-creada"]);
+    for (const secret of [READER.email, READER.username]) expect(JSON.stringify(sent)).not.toContain(secret);
+  });
+
+  test("una cuenta creada con Google se registra una vez; volver a entrar no", async ({ page, context }) => {
+    await page.goto("/entrar");
+    await page.getByRole("button", { name: "Continuar con Google" }).click();
+    await expect(page.getByRole("button", { name: "Saltar" })).toBeVisible();
+    await expectEvents(page, ["cuenta-creada"]);
+    await page.reload();
+    await expectEvents(page, ["cuenta-creada"]);
+    await context.clearCookies();
+    await page.goto("/entrar");
+    await page.getByRole("button", { name: "Continuar con Google" }).click();
+    await expect(page.getByRole("button", { name: "Saltar" })).toBeVisible();
+    await expectEvents(page, ["cuenta-creada"]);
+  });
+
+  test("un Seguimiento se registra una vez; dejar de seguir no", async ({ page }) => {
+    await seedSeries();
+    await verifiedUser(page.request, READER);
+    await page.goto(`/series/${SLUG}`);
+    const follow = page.getByTestId("seguir-serie");
+    await follow.click();
+    await expect(follow).toHaveText("Siguiendo");
+    await expectEvents(page, ["seguimiento"]);
+    await follow.click();
+    await expect(follow).toHaveText("Seguir");
+    await expectEvents(page, ["seguimiento"]);
+  });
+
+  test("una pestaña que aún muestra Seguir no repite el Seguimiento", async ({ page, context }) => {
+    await seedSeries();
+    await verifiedUser(page.request, READER);
+    const stale = await context.newPage();
+    await stale.goto(`/series/${SLUG}`);
+    await page.goto(`/series/${SLUG}`);
+    await page.getByTestId("seguir-serie").click();
+    await expect(page.getByTestId("seguir-serie")).toHaveText("Siguiendo");
+    await expectEvents(page, ["seguimiento"]);
+    await stale.getByTestId("seguir-serie").click();
+    await expect(stale.getByTestId("seguir-serie")).toHaveText("Siguiendo");
+    await expectEvents(page, ["seguimiento"]);
+  });
+
+  test("un Capítulo empezado y terminado se registran una vez cada uno", async ({ page }) => {
+    const images = await startImageFixture();
+    try {
+      await serieLegible(images);
+      const go = async (pagina: number) => {
+        await page.getByTestId(`pagina-${pagina}`).evaluate((el) => el.scrollIntoView());
+        await expect(page.getByTestId("lector-posicion")).toContainText(`${pagina + 1}/30`);
+      };
+      await page.goto(`/series/${SLUG}/capitulo/capitulo-1`);
+      await expect(page.getByTestId("lector-posicion")).toContainText("/30");
+      await expectEvents(page, []);
+      await go(12);
+      await expectEvents(page, ["capitulo-empezado"]);
+      await go(29);
+      await expectEvents(page, ["capitulo-empezado", "capitulo-terminado"]);
+      await go(5);
+      await go(29);
+      // Otro día (sin marcas), reabierto en la última Página: subir y bajar no es terminarlo de nuevo.
+      await page.evaluate(() => {
+        localStorage.removeItem("suki:lecturas");
+        localStorage.removeItem("suki:terminados");
+      });
+      await page.reload();
+      await expect(page.getByTestId("lector-posicion")).toContainText("30/30");
+      await go(5);
+      await go(29);
+      await expectEvents(page, ["capitulo-empezado", "capitulo-terminado"]);
+    } finally {
+      await images.close();
+    }
+  });
+
+  test.describe("Descargas", () => {
+    test.use({ serviceWorkers: "allow" });
+
+    test("una Descarga pedida se registra una vez", async ({ page }) => {
+      const images = await startImageFixture();
+      try {
+        await serieLegible(images);
+        await verifiedUser(page.request, READER);
+        await page.goto("/");
+        await page.evaluate(() => navigator.serviceWorker.ready);
+        await descargarCapitulo(page, SLUG, "capitulo-1", 1);
+        await expectEvents(page, ["descarga-pedida"]);
+      } finally {
+        await images.close();
+      }
+    });
+
+    test("la Precarga automática no cuenta como Descarga pedida", async ({ page }) => {
+      const images = await startImageFixture();
+      try {
+        const { serie, chapters } = await serieLegible(images);
+        await verifiedUser(page.request, READER);
+        const user = await prisma.user.findUniqueOrThrow({ where: { email: READER.email } });
+        await prisma.progress.create({ data: { userId: user.id, seriesId: serie.id, chapterId: chapters[0].id, page: 2 } });
+        await page.addInitScript(() => {
+          localStorage.setItem("manhwa-preload", "1");
+          Object.defineProperty(navigator, "connection", { value: { type: "wifi" }, configurable: true });
+        });
+        await page.goto("/");
+        await expect
+          .poll(() => page.evaluate(async () => (await (await caches.open("offline-pages")).keys()).length), { timeout: 20_000 })
+          .toBe(30);
+        await abrirDescargas(page);
+        await expect(page.getByTestId("descarga-capitulo-2")).toContainText("Automática");
+        await expectEvents(page, []);
+      } finally {
+        await images.close();
+      }
+    });
+  });
+
+  test.describe("en Android", () => {
+    const { defaultBrowserType: _, ...pixel } = devices["Pixel 7"];
+    test.use(pixel);
+
+    test("la app instalada se registra una vez", async ({ page }) => {
+      await page.goto("/contacto");
+      await expectVisits(page, ["/contacto"]);
+      await page.evaluate(() => window.dispatchEvent(new Event("appinstalled")));
+      await expectEvents(page, ["app-instalada"]);
+    });
+  });
+
+  test("un dispositivo excluido no envía acciones", async ({ page }) => {
+    await seedSeries();
+    await page.addInitScript(() => localStorage.setItem("umami.disabled", "1"));
+    const loaded = page.waitForResponse((res) => res.url().endsWith("/script.js"));
+    await page.goto("/catalogo");
+    await loaded;
+    const search = page.getByRole("searchbox", { name: "Buscar Series" });
+    await search.fill("academia");
+    await search.press("Enter");
+    await expect(page).toHaveURL(/q=academia/);
+    await page.waitForTimeout(800);
+    expect(sent).toEqual([]);
+  });
+
   test("la CSP admite el origen de Umami", async ({ request }) => {
     const csp = (await request.get("/")).headers()["content-security-policy"];
     for (const directive of ["script-src", "connect-src"]) {
@@ -144,7 +349,12 @@ test("sin configurar no se carga ni se envía nada", async ({ page, request }) =
   page.on("request", (req) => {
     if (new URL(req.url()).port === String(UMAMI_PORT)) external.push(req.url());
   });
-  await page.goto("/contacto");
+  await seedSeries();
+  await page.goto("/catalogo");
+  const search = page.getByRole("searchbox", { name: "Buscar Series" });
+  await search.fill("academia");
+  await search.press("Enter");
+  await expect(page).toHaveURL(/q=academia/);
   await page.waitForLoadState("networkidle");
   expect(external).toEqual([]);
   expect((await (await request.get("/estadisticas")).text()).trim()).toBe("");

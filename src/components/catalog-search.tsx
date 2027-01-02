@@ -2,7 +2,9 @@
 
 import { Label, SearchField } from "@heroui/react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useState, useTransition } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
+
+import { track } from "@/lib/track";
 
 /**
  * Buscador del Catálogo: la consulta vive en la URL (`/catalogo?q=...`), así que se
@@ -17,10 +19,17 @@ export function CatalogSearch() {
   // Estado local de escritura: el valor viaja a la URL al enviar (Enter o limpiar),
   // no en cada tecla. Se sincroniza con la URL cuando esta cambia (atrás/adelante).
   const [value, setValue] = useState(q);
-  useEffect(() => setValue(q), [q]);
+  // Repetir Enter con el mismo texto no es otra Búsqueda (#117).
+  const searched = useRef(q);
+  useEffect(() => {
+    setValue(q);
+    searched.current = q;
+  }, [q]);
 
   function submit(next: string) {
     setValue(next);
+    if (next.trim() && next.trim() !== searched.current.trim()) track("busqueda");
+    searched.current = next;
     startTransition(() => {
       const query = new URLSearchParams(params.toString());
       query.delete("cursor");

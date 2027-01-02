@@ -23,6 +23,7 @@ import {
 } from "@/components/auth-parts";
 import { TEXT_LINK } from "@/components/text-link";
 import { authClient } from "@/lib/auth-client";
+import { track } from "@/lib/track";
 
 /** Traduce los códigos de Better Auth y del callback OAuth a mensajes del producto (#26, #27). */
 function mensaje(code: string | undefined): string {
@@ -67,6 +68,11 @@ function next(): string {
 function throughTastes(): string {
   const to = next();
   return to === "/" ? "/gustos" : `/gustos?next=${encodeURIComponent(to)}`;
+}
+
+/** `alta` avisa a /gustos de que la cuenta es nueva (#117). */
+function asNewAccount(path: string): string {
+  return `${path}${path.includes("?") ? "&" : "?"}alta=1`;
 }
 
 async function sendVerification(email: string): Promise<string | null> {
@@ -130,7 +136,7 @@ export function AuthForm({ mode }: { mode: "registro" | "login" }) {
     await authClient.signIn.social({
       provider,
       callbackURL: next(),
-      newUserCallbackURL: throughTastes(),
+      newUserCallbackURL: asNewAccount(throughTastes()),
       errorCallbackURL: window.location.pathname,
     });
     setPending(null);
@@ -165,6 +171,7 @@ export function AuthForm({ mode }: { mode: "registro" | "login" }) {
       return;
     }
     if (registro) {
+      track("cuenta-creada");
       setPending(null);
       setSentTo(email);
       return;
